@@ -126,11 +126,27 @@ fn emit_data_inc(
     level_palettes: &[[u8; 32]],
     levels: &[Level],
     bank_map: Option<&[u8]>,
-) -> String {
-    let mut s = String::with_capacity(16384);
+) -> Result<String, String> {
+    let mut s = String::with_capacity(20480);
     let mut title_bytes = spec.title.as_bytes().to_vec();
     title_bytes.push(0);
     format_bytes(&mut s, "TITLE_STR", &title_bytes);
+    let mut story_bytes = spec.story_line.as_deref().unwrap_or("").as_bytes().to_vec();
+    story_bytes.push(0);
+    format_bytes(&mut s, "STORY_STR", &story_bytes);
+    let mut npc_bytes = spec.npc_text.as_deref().unwrap_or("SEEK THE KEY AND THE EXIT!").as_bytes().to_vec();
+    npc_bytes.push(0);
+    format_bytes(&mut s, "NPC_STR", &npc_bytes);
+    let mut end_bytes = spec.ending_text.as_deref().unwrap_or("PEACE RETURNS TO THE REALM!").as_bytes().to_vec();
+    end_bytes.push(0);
+    format_bytes(&mut s, "END_STR", &end_bytes);
+    s.push('\n');
+
+    let music_spec = match spec.music {
+        Some(ref m) => m.clone(),
+        None => crate::music::default_music_for_genre(&spec.genre),
+    };
+    s.push_str(&crate::music::emit_music_inc(&music_spec, &spec.genre)?);
     s.push('\n');
 
     s.push_str("PALETTES:\n");
@@ -187,7 +203,7 @@ fn emit_data_inc(
     if bank_map.is_some() {
         s.push_str(".segment \"RODATA\"\n");
     }
-    s
+    Ok(s)
 }
 
 fn run_tool(bin: &str, args: &[&str], workdir: &Path) -> Result<(), String> {
@@ -257,7 +273,7 @@ pub fn build_rom_with_tools(
         "top-down" => levels
             .iter()
             .enumerate()
-            .flat_map(|(i, lv)| crate::level::lint_topdown(lv, i))
+            .flat_map(|(i, lv)| crate::level::lint_topdown_with_rooms(lv, i, spec.room_cols))
             .map(|issue| issue.format_issue())
             .collect(),
         _ => vec![],
@@ -288,11 +304,16 @@ pub fn build_rom_with_tools(
     };
 
     let res = (|| -> Result<BuildOutput, String> {
-        let mut config_inc = format!("MIRRORING = {}\nNUM_LEVELS = {}\n", spec.mirroring_bit(), levels.len());
+        let mut config_inc = format!(
+            "MIRRORING = {}\nNUM_LEVELS = {}\nROOM_COLS = {}\n",
+            spec.mirroring_bit(),
+            levels.len(),
+            spec.room_cols.unwrap_or(0)
+        );
         if is_m30 {
             let _ = writeln!(config_inc, "PRG_BANKS = {prg_banks}");
         }
-        let data_inc = emit_data_inc(spec, &chr, &level_palettes, &levels, bank_map.as_deref());
+        let data_inc = emit_data_inc(spec, &chr, &level_palettes, &levels, bank_map.as_deref())?;
 
         let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
             fs::write(workdir.join(name), bytes).map_err(crate::io_err)

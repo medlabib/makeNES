@@ -9,7 +9,7 @@ Canonical project instructions for **Claude Code**, **OpenAI Codex**, **xAI Grok
 - **Genres:** `platformer` (`asm/platformer.s`), `top-down` (`asm/topdown.s`), `shmup` (`asm/shmup.s`)
 - **Mappers:** `nrom` (iNES 1.0, Mapper 0, 32 KB PRG + 8 KB CHR-ROM, max 4 levels) and `unrom512` (NES 2.0, Mapper 30, CHR-RAM, up to 16 levels)
 - **MCP Server:** `cargo run --quiet -- mcp --root .` (exposes `nes_forge_plan`, `nes_forge_build`, `nes_forge_validate`, `nes_forge_preview`)
-- **Skills (`skills/`):** `nes-pixel-art`, `nes-music`, `nes-level-design`, `nes-6502-physics`, `nes-game-qa`
+- **Skills (`skills/`):** `nes-pixel-art`, `nes-music`, `nes-level-design`, `nes-6502-physics`, `nes-game-qa`, `nes-storytelling`
 
 ## Essential Commands
 

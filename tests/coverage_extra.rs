@@ -1,4 +1,4 @@
-use nes_forge::{build, cli, hardware, level, mcp, png_import, preview, spec, validate};
+use nes_forge::{build, chr, cli, hardware, level, mcp, music, png_import, preview, spec, validate};
 use serde_json::json;
 use std::ffi::OsString;
 use std::fs;
@@ -475,6 +475,291 @@ fn cli_remaining_branches_and_exit_failure() {
 
     let _ = level::Level::parse_many("..P..X..\n########\n---\n\n---\n..P..X..\n########\n", "platformer").unwrap();
     let _ = hardware::FlashTarget::parse("inlretro").unwrap();
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
+    let dir = tmp_dir("phase6");
+
+    // 1. src/music.rs: sharp/flat aliases, invalid tokens, 32-step auto-tiling, bad lengths/tempo/jingles.
+    for (tok, expect) in [
+        ("D#3", 3u8),
+        ("G#3", 7),
+        ("A#3", 9),
+        ("D#4", 13),
+        ("Gb4", 16),
+        ("G#4", 18),
+        ("A#4", 20),
+        ("D#5", 24),
+        ("-", 0),
+    ] {
+        assert_eq!(music::parse_note(tok).unwrap(), expect, "note {tok}");
+    }
+    assert!(music::parse_note("Z9").is_err());
+    assert!(music::parse_drum("X").is_err());
+
+    let short_song = music::SongSpec {
+        tempo: 8,
+        lead: vec!["C4".into(); 31],
+        harm: vec!["-".into(); 32],
+        bass: vec!["C3".into(); 32],
+        drum: vec!["K".into(); 32],
+    };
+    assert!(music::compile_song(&short_song, "short").is_err());
+    let bad_tempo = music::SongSpec { tempo: 2, lead: vec!["-".into(); 32], ..short_song.clone() };
+    assert!(music::compile_song(&bad_tempo, "tempo").is_err());
+    let ok_32 = music::SongSpec { tempo: 8, lead: vec!["C4".into(); 32], ..short_song };
+    let compiled_32 = music::compile_song(&ok_32, "ok32").unwrap();
+    assert_eq!(compiled_32.lead[0], compiled_32.lead[32]);
+
+    let bad_jingle = music::MusicSpec {
+        main: ok_32.clone(),
+        alt: None,
+        boss: None,
+        win_jingle: Some(vec![]),
+        die_jingle: None,
+    };
+    assert!(music::compile_music(&bad_jingle, "platformer").is_err());
+    let default_jingles = music::MusicSpec {
+        main: ok_32.clone(),
+        alt: None,
+        boss: None,
+        win_jingle: None,
+        die_jingle: None,
+    };
+    assert!(music::compile_music(&default_jingles, "platformer").is_ok());
+
+    let good_music = music::MusicSpec {
+        main: ok_32,
+        alt: None,
+        boss: None,
+        win_jingle: Some(vec!["C4".into(), "E4".into()]),
+        die_jingle: Some(vec!["E4".into(), "C4".into()]),
+    };
+
+    // 2. src/spec.rs + src/build.rs custom music + src/png_import.rs boss.png + src/chr.rs boss_frames.
+    let mut sp = spec::plan("cat platformer", Some(7));
+    sp.mt_palettes = Some(vec![0; 9]);
+    assert!(sp.validate().is_err());
+    sp.mt_palettes = Some(vec![0; 13]);
+    sp.music = Some(good_music.clone());
+    sp.story_line = Some("SAVE THE STARS".into());
+    sp.npc_text = Some("FIND THE KEY!".into());
+    sp.ending_text = Some("PEACE RETURNS.".into());
+    sp.room_cols = Some(2);
+    assert!(sp.validate().is_ok());
+
+    let mut bad_sp = sp.clone();
+    bad_sp.room_cols = Some(0);
+    assert!(bad_sp.validate().is_err());
+    bad_sp.room_cols = Some(5);
+    assert!(bad_sp.validate().is_err());
+    bad_sp.room_cols = Some(2);
+    bad_sp.npc_text = Some("".into());
+    assert!(bad_sp.validate().is_err());
+    bad_sp.npc_text = Some("A".repeat(29));
+    assert!(bad_sp.validate().is_err());
+    bad_sp.npc_text = Some("BAD,COMMA".into());
+    assert!(bad_sp.validate().is_err());
+
+    let asset_dir = dir.join("assets");
+    fs::create_dir_all(&asset_dir).unwrap();
+    fs::copy("games/crypt_of_embers/assets/boss.png", asset_dir.join("boss.png")).unwrap();
+    let ov = png_import::load_assets(&asset_dir, 0x0F).unwrap();
+    assert!(ov.boss_frames.is_some());
+    let built_chr = chr::build_chr(&sp, Some(&ov)).unwrap();
+    assert!(built_chr.spr_tiles_used > 0);
+    let built = build::build_rom_with_assets(&sp, None, Some(&ov), None).unwrap();
+    assert!(built.rom.len() == 40976);
+
+    // 3. src/level.rs: JSON kinds 2..=4, mt 10..=12, ASCII ?/U/C/J/G/M, 2D top-down BFS edges.
+    let lj = level::LevelJson {
+        width: 16,
+        height: 1,
+        grid: vec![vec![0, 10, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+        entities: vec![
+            level::EntityJson { col: 4, row: 0, kind: 2 },
+            level::EntityJson { col: 5, row: 0, kind: 3 },
+            level::EntityJson { col: 6, row: 0, kind: 4 },
+        ],
+        start: level::EntityJson { col: 0, row: 0, kind: 0 },
+    };
+    let parsed_j = level::Level::from_json(&lj).unwrap();
+    assert_eq!(parsed_j.ents.len(), 3);
+
+    let plat_ascii = "................\n..P.?UC.J.G.M.X.\n################\n";
+    assert_eq!(level::Level::parse_for_genre(plat_ascii, "platformer").unwrap().ents.len(), 3);
+    let td_ascii = "################\n#P..C..J..G...X#\n################\n";
+    assert_eq!(level::Level::parse_for_genre(td_ascii, "top-down").unwrap().ents.len(), 2);
+
+    // 2x2 top-down grid (64 cols) with open seam between col 31 & 32 AND open north/south doorways.
+    let mut g2d = vec![[nes_forge::art::TD_WALL; level::ROWS]; 64];
+    for col in &mut g2d {
+        for cell in &mut col[1..14] {
+            *cell = 0;
+        }
+    }
+    // Open south of room 0 (col 7, row 14) -> north of room 2 (col 39, row 0),
+    // and south of room 1 (col 23, row 14) -> north of room 3 (col 55, row 0).
+    g2d[7][14] = 0;
+    g2d[39][0] = 0;
+    g2d[23][14] = 0;
+    g2d[55][0] = 0;
+    g2d[58][7] = nes_forge::art::TD_EXIT;
+    let lv2d = level::Level { grid: g2d.clone(), ents: vec![], start: (3, 7) };
+    assert!(level::lint_topdown_with_rooms(&lv2d, 0, Some(2)).is_empty());
+    // Also traverse south-to-north (room 2 -> room 0) and cover room 1 -> room 3 transition.
+    g2d[5][7] = nes_forge::art::TD_EXIT;
+    let lv2d_north = level::Level { grid: g2d, ents: vec![], start: (39, 7) };
+    assert!(level::lint_topdown_with_rooms(&lv2d_north, 0, Some(2)).is_empty());
+
+    // 4. src/validate.rs: parse_replay errors + validate_replay_with_mesen branches.
+    assert!(validate::parse_replay("{bad").is_err());
+    assert!(validate::parse_replay(r#"{"frames":0}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":7201}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"inputs":[{"from":6,"to":5,"buttons":["a"]}]}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"inputs":[{"from":0,"to":12,"buttons":["a"]}]}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"inputs":[{"from":0,"to":5,"buttons":["turbo"]}]}"#).is_err());
+    let valid_rep = validate::parse_replay(
+        r#"{"frames":20,"inputs":[{"from":1,"to":5,"buttons":["START"]}],"expect":{"max_lag":0,"max_sprites":8,"min_apu_writes":1,"visual_change":true}}"#,
+    )
+    .unwrap();
+    assert_eq!(valid_rep.inputs[0].buttons, vec!["start"]);
+
+    let rom_path = dir.join("p6.nes");
+    let dbg_path = dir.join("p6.dbg");
+    fs::write(&rom_path, &built.rom).unwrap();
+    fs::write(&dbg_path, &built.dbg).unwrap();
+
+    // Mesen absent -> warn.
+    let warn_chk = validate::validate_replay_with_mesen(&rom_path, Some(&built.dbg), &valid_rep, None).unwrap();
+    assert_eq!(warn_chk.status, "warn");
+
+    // Fake script exiting with no metrics -> fail.
+    let fake_empty = dir.join("fake_empty.sh");
+    fs::write(&fake_empty, "#!/bin/sh\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&fake_empty, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let empty_chk = validate::validate_replay_with_mesen(&rom_path, Some(&built.dbg), &valid_rep, Some(&fake_empty)).unwrap();
+    assert_eq!(empty_chk.status, "fail");
+    assert!(empty_chk.detail.contains("without replay metrics"));
+
+    // Fake script writing failing metrics for every single ReplayExpect field + bad_pal + unknown key.
+    let fake_fail = dir.join("fake_fail.sh");
+    fs::write(
+        &fake_fail,
+        "#!/bin/sh\nMF=$(grep '^local metrics_file' \"$6\" | cut -d'\"' -f2)\nprintf 'max_spr=12\\nbad_pal=true\\napu_writes=2\\nsig_first=1\\nsig_last=1\\nscore=0\\nlevel=0\\nstate=9\\nlag=3\\nunknown=1\\nignored\\n' > \"$MF\"\nexit 0\n",
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&fake_fail, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let strict_rep = validate::ReplaySpec {
+        frames: 20,
+        inputs: vec![],
+        expect: validate::ReplayExpect {
+            min_score: Some(10),
+            level_at_least: Some(1),
+            state_in: Some(vec![1]),
+            max_lag: Some(0),
+            max_sprites: Some(8),
+            min_apu_writes: Some(10),
+            visual_change: Some(true),
+        },
+    };
+    let fail_chk = validate::validate_replay_with_mesen(&rom_path, Some(&built.dbg), &strict_rep, Some(&fake_fail)).unwrap();
+    assert_eq!(fail_chk.status, "fail");
+    for needle in ["illegal palette", "score=", "level=", "state=", "lag=", "max_spr=", "apu_writes=", "visual_change="] {
+        assert!(fail_chk.detail.contains(needle), "missing {needle} in {}", fail_chk.detail);
+    }
+
+    // Real Mesen 2 pass with and without .dbg (including min_score=0 and level_at_least=0 pass arms).
+    let pass_dbg = validate::validate_replay(&rom_path, Some(&built.dbg), &validate::parse_replay(r#"{"frames":60,"inputs":[{"from":15,"to":20,"buttons":["start"]}],"expect":{"min_score":0,"level_at_least":0,"max_lag":0,"max_sprites":8,"min_apu_writes":1,"visual_change":true,"state_in":[1]}}"#).unwrap()).unwrap();
+    assert_eq!(pass_dbg.status, "pass", "{pass_dbg:?}");
+    let pass_nodbg = validate::validate_replay(&rom_path, None, &validate::parse_replay(r#"{"frames":20}"#).unwrap()).unwrap();
+    assert_eq!(pass_nodbg.status, "pass", "{pass_nodbg:?}");
+
+    // 5. src/cli.rs: --music (ok + invalid JSON) and --replay (pass + fail) on Build & Validate.
+    let music_path = dir.join("music.json");
+    let bad_music_path = dir.join("bad_music.json");
+    let pass_rp = dir.join("pass_replay.json");
+    let fail_rp = dir.join("fail_replay.json");
+    let cli_rom = dir.join("cli_p6.nes");
+    fs::write(&music_path, serde_json::to_string(&good_music).unwrap()).unwrap();
+    fs::write(&bad_music_path, "{not-json").unwrap();
+    fs::write(&pass_rp, r#"{"frames":60,"inputs":[{"from":15,"to":20,"buttons":["start"]}],"expect":{"max_lag":0,"max_sprites":8,"min_apu_writes":1}}"#).unwrap();
+    fs::write(&fail_rp, r#"{"frames":30,"expect":{"min_score":9999}}"#).unwrap();
+
+    assert!(cli::run_args(&os(&[
+        "nes-forge", "build", "--idea", "cat platformer", "--music", bad_music_path.to_str().unwrap(),
+        "-o", cli_rom.to_str().unwrap(),
+    ]))
+    .is_err());
+    assert!(cli::run_args(&os(&[
+        "nes-forge", "build", "--idea", "cat platformer", "--music", music_path.to_str().unwrap(),
+        "--replay", pass_rp.to_str().unwrap(), "-o", cli_rom.to_str().unwrap(),
+    ]))
+    .unwrap());
+    assert!(!cli::run_args(&os(&[
+        "nes-forge", "build", "--idea", "cat platformer", "--music", music_path.to_str().unwrap(),
+        "--replay", fail_rp.to_str().unwrap(), "-o", cli_rom.to_str().unwrap(),
+    ]))
+    .unwrap());
+    assert!(cli::run_args(&os(&[
+        "nes-forge", "validate", cli_rom.to_str().unwrap(), "--genre", "platformer",
+        "--replay", pass_rp.to_str().unwrap(),
+    ]))
+    .unwrap());
+    assert!(!cli::run_args(&os(&[
+        "nes-forge", "validate", cli_rom.to_str().unwrap(), "--genre", "platformer",
+        "--replay", fail_rp.to_str().unwrap(),
+    ]))
+    .unwrap());
+
+    // 6. src/mcp.rs: music (ok + invalid JSON + escape err) and replay (pass + fail + err).
+    let r_bm_ok = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","music":"music.json","output":"mcp_m.nes"}}}).to_string(),
+        &dir,
+    )
+    .unwrap();
+    assert!(r_bm_ok.contains("\"isError\":false"), "{r_bm_ok}");
+    let r_bm_bad = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","music":"bad_music.json","output":"mcp_m3.nes"}}}).to_string(),
+        &dir,
+    )
+    .unwrap();
+    assert!(r_bm_bad.contains("\"isError\":true"), "{r_bm_bad}");
+    let r_bm_err = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","music":"../nope.json","output":"mcp_m2.nes"}}}).to_string(),
+        &dir,
+    )
+    .unwrap();
+    assert!(r_bm_err.contains("\"isError\":true"), "{r_bm_err}");
+    let r_vr_ok = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"mcp_m.nes","replay":"pass_replay.json"}}}).to_string(),
+        &dir,
+    )
+    .unwrap();
+    assert!(r_vr_ok.contains("\"isError\":false") && r_vr_ok.contains("emu_replay"), "{r_vr_ok}");
+    let r_vr_fail = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"mcp_m.nes","replay":"fail_replay.json"}}}).to_string(),
+        &dir,
+    )
+    .unwrap();
+    assert!(r_vr_fail.contains("\\\"passed\\\": false") || r_vr_fail.contains("\"passed\":false"), "{r_vr_fail}");
+    let r_vr_err = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"mcp_m.nes","replay":"../nope.json"}}}).to_string(),
+        &dir,
+    )
+    .unwrap();
+    assert!(r_vr_err.contains("\"isError\":true"), "{r_vr_err}");
 
     let _ = fs::remove_dir_all(&dir);
 }

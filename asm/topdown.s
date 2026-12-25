@@ -21,27 +21,43 @@ PPUDATA   = $2007
 OAMDMA    = $4014
 JOY1      = $4016
 
-PAD_A     = $80
-PAD_START = $10
-PAD_U     = $08
-PAD_D     = $04
-PAD_L     = $02
-PAD_R     = $01
+PAD_A      = $80
+PAD_B      = $40
+PAD_SELECT = $20
+PAD_START  = $10
+PAD_U      = $08
+PAD_D      = $04
+PAD_L      = $02
+PAD_R      = $01
 
-ST_TITLE = 0
-ST_PLAY  = 1
-ST_DYING = 2
-ST_MSG   = 3
-ST_PAUSE = 4
+ST_TITLE  = 0
+ST_PLAY   = 1
+ST_DYING  = 2
+ST_MSG    = 3
+ST_PAUSE  = 4
+ST_DIALOG = 5
+ST_END    = 6
 
 MAX_ENT   = 6
+MAX_EB    = 2
+MAX_VFX   = 2
 
-SPR_PLAYER   = $80
-SPR_PLAYER_B = $84
-SPR_ENEMY    = $88
-SPR_ENEMY_B  = $8C
-SPR_HEART    = $90
-SPR_KEY      = $93
+SPR_PLAYER     = $80
+SPR_PLAYER_B   = $84
+SPR_ENEMY      = $88
+SPR_ENEMY_B    = $8C
+SPR_HEART      = $90
+SPR_ORB        = $92
+SPR_KEY        = $93
+SPR_BOOM0      = $A0
+SPR_BOOM1      = $A4
+SPR_SLASH_H    = $A8
+SPR_SLASH_V    = $A9
+SPR_HEART_DROP = $AB
+SPR_PIP        = $AC
+SPR_CURSOR     = $AF
+SPR_BOSS       = $B0
+SPR_BOSS_B     = $B4
 
 SFX_TALK    = 0
 SFX_COLLECT = 1
@@ -64,6 +80,8 @@ tmp:          .res 4
 ptr:          .res 2
 ent_ptr:      .res 2
 msg_ptr:      .res 2
+mus_ptr:      .res 2
+pal_ptr:      .res 2
 cam_lo:       .res 1
 cam_hi:       .res 1
 level_cols:   .res 1
@@ -101,6 +119,27 @@ mus_idx:      .res 1
 mus_t:        .res 1
 jingle_mode:  .res 1
 jingle_idx:   .res 1
+fade_level:   .res 1
+fade_dirty:   .res 1
+fade_t:       .res 1
+hitstop:      .res 1
+cur_song:     .res 1
+p1_env:       .res 1
+p2_env:       .res 1
+two_player:   .res 1
+cur_player:   .res 1
+prev_thous:   .res 1
+atk_t:        .res 1
+atk_x:        .res 1
+atk_y:        .res 1
+atk_dir:      .res 1
+kill_cnt:     .res 1
+drop_alive:   .res 1
+drop_x:       .res 1
+drop_y:       .res 1
+drop_room:    .res 1
+boss_idx:     .res 1
+dlg_opened:   .res 1
 score:        .res 4
 
 .segment "OAM"
@@ -126,6 +165,19 @@ e_xlo:    .res MAX_ENT
 e_y:      .res MAX_ENT
 e_dir:    .res MAX_ENT
 e_room:   .res MAX_ENT
+e_type:   .res MAX_ENT
+e_hp:     .res MAX_ENT
+e_flash:  .res MAX_ENT
+e_cd:     .res MAX_ENT
+eb_alive: .res MAX_EB
+eb_x:     .res MAX_EB
+eb_y:     .res MAX_EB
+eb_vx:    .res MAX_EB
+eb_vy:    .res MAX_EB
+vfx_t:    .res MAX_VFX
+vfx_x:    .res MAX_VFX
+vfx_y:    .res MAX_VFX
+hiscore:  .res 4
 str_buf:  .res 12
 
 .segment "LEVEL"
@@ -169,12 +221,24 @@ reset:
     jsr upload_chr_ram
 .endif
     jsr silence_apu
-    jsr load_palette
+    lda #0
+    jsr load_level_palette
     lda #$88
     sta ctrl_sh
     jsr goto_title
 main_loop:
     jsr read_pad
+    ; Non-blocking palette fade-in tick
+    lda fade_level
+    beq @no_fade
+    dec fade_t
+    bne @no_fade
+    lda #4
+    sta fade_t
+    dec fade_level
+    lda #1
+    sta fade_dirty
+@no_fade:
     lda state
     cmp #ST_PLAY
     bne @not_play
@@ -199,14 +263,51 @@ main_loop:
     sta state
     jmp @done
 @not_pause:
+    cmp #ST_DIALOG
+    bne @not_dlg
+    lda pad_new
+    and #(PAD_A | PAD_B | PAD_START)
+    beq @done
+    jsr ppu_off
+    jsr draw_room
+    lda #ST_PLAY
+    sta state
+    jsr draw_sprites
+    jsr ppu_on
+    jmp @done
+@not_dlg:
     cmp #ST_DYING
     bne @not_die
     jsr dying_frame
     jmp @done
 @not_die:
     cmp #ST_TITLE
-    bne @wait_start
+    bne @not_title
+    lda pad_new
+    and #PAD_SELECT
+    beq @tspr
+    lda two_player
+    eor #1
+    sta two_player
+@tspr:
     jsr draw_title_sprite
+    jmp @wait_start
+@not_title:
+    cmp #ST_END
+    bne @chk_cont
+    jsr draw_title_sprite
+    jmp @wait_start
+@chk_cont:
+    cmp #ST_MSG
+    bne @wait_start
+    lda next_state
+    cmp #2
+    bne @wait_start
+    lda pad_new
+    and #PAD_SELECT
+    beq @wait_start
+    jsr goto_title
+    jmp @done
 @wait_start:
     lda pad_new
     and #PAD_START
@@ -262,6 +363,35 @@ nmi:
     lda #>oam
     sta OAMDMA
     jsr flush_vram
+    lda fade_dirty
+    beq @chk_shim
+    jsr apply_fade_pal
+    jmp @do_scroll
+@chk_shim:
+    lda state
+    cmp #ST_PLAY
+    bne @do_scroll
+    lda fade_level
+    bne @do_scroll
+    lda frame
+    and #31
+    bne @do_scroll
+    lda PPUSTATUS
+    lda #$3F
+    sta PPUADDR
+    lda #$09
+    sta PPUADDR
+    lda frame
+    and #32
+    beq @sh0
+    ldy #10
+    jmp @sh_w
+@sh0:
+    ldy #9
+@sh_w:
+    lda (pal_ptr),y
+    sta PPUDATA
+@do_scroll:
     jsr set_scroll
     lda mask_sh
     sta PPUMASK
@@ -410,18 +540,57 @@ hide_sprites:
     bne @l
     rts
 
-load_palette:
+apply_fade_pal:
+    lda fade_level
+    asl
+    asl
+    asl
+    asl
+    sta nmi_tmp
     lda PPUSTATUS
     lda #$3F
     sta PPUADDR
     lda #0
     sta PPUADDR
-    ldx #0
-@l:
-    lda PALETTES,x
+    ldy #0
+@fl:
+    lda (pal_ptr),y
+    sec
+    sbc nmi_tmp
+    bcs @ok
+    lda #$0F
+@ok:
+    cmp #$0D
+    bne @ok2
+    lda #$0F
+@ok2:
     sta PPUDATA
-    inx
-    cpx #32
+    iny
+    cpy #32
+    bne @fl
+    lda #0
+    sta fade_dirty
+    rts
+
+load_level_palette:
+    tax
+    lda LVL_PAL_LO,x
+    sta ptr
+    sta pal_ptr
+    lda LVL_PAL_HI,x
+    sta ptr+1
+    sta pal_ptr+1
+    lda PPUSTATUS
+    lda #$3F
+    sta PPUADDR
+    lda #0
+    sta PPUADDR
+    ldy #0
+@l:
+    lda (ptr),y
+    sta PPUDATA
+    iny
+    cpy #32
     bne @l
     rts
 
@@ -495,13 +664,21 @@ print_center:
 read_pad:
     lda pad
     sta pad_prev
+    ldx #0
+    lda state
+    cmp #ST_PLAY
+    bne @rp
+    lda two_player
+    beq @rp
+    ldx cur_player
+@rp:
     lda #1
     sta JOY1
     sta pad
     lsr a
     sta JOY1
 @l:
-    lda JOY1
+    lda JOY1,x
     lsr a
     rol pad
     bcc @l
@@ -591,21 +768,55 @@ update_audio:
     lda state
     cmp #ST_PLAY
     beq @play
+    cmp #ST_DIALOG
+    beq @play
     rts
 @play:
+    ; Software volume decay envelopes every 2 frames when channel is not SFX-ducked
+    lda frame
+    and #1
+    bne @no_env
+    lda sfx_p1_t
+    bne @env2
+    ldx p1_env
+    cpx #5
+    bcs @env2
+    inx
+    stx p1_env
+    lda ENV_LEAD,x
+    sta $4000
+@env2:
+    lda sfx_p2_t
+    bne @no_env
+    ldx p2_env
+    cpx #3
+    bcs @no_env
+    inx
+    stx p2_env
+    lda ENV_HARM,x
+    sta $4004
+@no_env:
     dec mus_t
     beq @tick
     rts
 @tick:
-    lda #10
+    ldx cur_song
+    lda SONG_TEMPO,x
     sta mus_t
-    ldx mus_idx
+    ; Pulse 1 melody (64-step pattern, 25% duty)
     lda sfx_p1_t
     bne @harm
-    lda BGM_LEAD,x
+    lda SONG_LEAD_LO,x
+    sta mus_ptr
+    lda SONG_LEAD_HI,x
+    sta mus_ptr+1
+    ldy mus_idx
+    lda (mus_ptr),y
     beq @m_rest
     tay
-    lda #$94
+    lda #0
+    sta p1_env
+    lda ENV_LEAD
     sta $4000
     lda #$08
     sta $4001
@@ -615,15 +826,26 @@ update_audio:
     sta $4003
     jmp @harm
 @m_rest:
+    lda #5
+    sta p1_env
     lda #$30
     sta $4000
 @harm:
+    ; Pulse 2 arpeggio harmony (12.5% duty)
+    ldx cur_song
     lda sfx_p2_t
     bne @bass
-    lda BGM_HARM,x
+    lda SONG_HARM_LO,x
+    sta mus_ptr
+    lda SONG_HARM_HI,x
+    sta mus_ptr+1
+    ldy mus_idx
+    lda (mus_ptr),y
     beq @h_rest
     tay
-    lda #$52
+    lda #0
+    sta p2_env
+    lda ENV_HARM
     sta $4004
     lda #$08
     sta $4005
@@ -633,10 +855,19 @@ update_audio:
     sta $4007
     jmp @bass
 @h_rest:
+    lda #3
+    sta p2_env
     lda #$30
     sta $4004
 @bass:
-    lda BGM_BASS,x
+    ; Triangle bass
+    ldx cur_song
+    lda SONG_BASS_LO,x
+    sta mus_ptr
+    lda SONG_BASS_HI,x
+    sta mus_ptr+1
+    ldy mus_idx
+    lda (mus_ptr),y
     beq @b_rest
     tay
     lda #$81
@@ -650,9 +881,16 @@ update_audio:
     lda #0
     sta $4008
 @drum:
+    ; Noise drums (0=rest, 1=kick, 2=snare, 3=hat)
+    ldx cur_song
     lda sfx_noise_t
     bne @adv
-    lda BGM_DRUM,x
+    lda SONG_DRUM_LO,x
+    sta mus_ptr
+    lda SONG_DRUM_HI,x
+    sta mus_ptr+1
+    ldy mus_idx
+    lda (mus_ptr),y
     beq @adv
     cmp #1
     beq @kick
@@ -666,24 +904,24 @@ update_audio:
     sta $400F
     jmp @adv
 @kick:
-    lda #$17
+    lda #$18
     sta $400C
     lda #$0E
     sta $400E
-    lda #$16
+    lda #$18
     sta $400F
     jmp @adv
 @snare:
-    lda #$19
+    lda #$1A
     sta $400C
     lda #$07
     sta $400E
-    lda #$18
+    lda #$20
     sta $400F
 @adv:
-    inx
-    txa
-    and #$1F
+    inc mus_idx
+    lda mus_idx
+    and #$3F
     sta mus_idx
     rts
 
@@ -697,31 +935,26 @@ step_jingle:
     lda #$30
     sta $4000
     sta $400C
+    ldx jingle_idx
     lda jingle_mode
     cmp #1
     beq @win
+    cmp #3
+    beq @oneup
     lda #9
     sta mus_t
-    ldx jingle_idx
     lda JINGLE_DIE,x
-    cmp #$FF
-    beq @stop
-    tay
-    lda #$98
-    sta $4004
-    lda #$08
-    sta $4005
-    lda NOTE_LO,y
-    sta $4006
-    lda NOTE_HI,y
-    sta $4007
-    inc jingle_idx
-    rts
+    jmp @play_j
 @win:
-    lda #8
+    lda #7
     sta mus_t
-    ldx jingle_idx
     lda JINGLE_WIN,x
+    jmp @play_j
+@oneup:
+    lda #5
+    sta mus_t
+    lda JINGLE_1UP,x
+@play_j:
     cmp #$FF
     beq @stop
     tay
@@ -847,17 +1080,55 @@ goto_title:
     inx
     bne @torches
 @td_done:
+    ; HI 0000 on row 4
+    ldx #0
+@hc:
+    lda STR_HI,x
+    sta str_buf,x
+    inx
+    cpx #3
+    bne @hc
+    ldy #0
+@hd:
+    lda hiscore,y
+    clc
+    adc #$30
+    sta str_buf,x
+    inx
+    iny
+    cpy #4
+    bne @hd
+    lda #0
+    sta str_buf,x
+    lda #<str_buf
+    sta ptr
+    lda #>str_buf
+    sta ptr+1
+    lda #4
+    jsr print_center
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
     sta ptr+1
-    lda #10
+    lda #9
     jsr print_center
-    lda #<STR_PRESS
+    lda #<STORY_STR
     sta ptr
-    lda #>STR_PRESS
+    lda #>STORY_STR
     sta ptr+1
-    lda #18
+    lda #12
+    jsr print_center
+    lda #<STR_1P
+    sta ptr
+    lda #>STR_1P
+    sta ptr+1
+    lda #19
+    jsr print_center
+    lda #<STR_2P
+    sta ptr
+    lda #>STR_2P
+    sta ptr+1
+    lda #21
     jsr print_center
     lda #ST_TITLE
     sta state
@@ -883,7 +1154,31 @@ draw_title_sprite:
     sta tmp+2
     lda #0
     sta tmp+3
-    jmp draw16
+    jsr draw16
+    lda state
+    cmp #ST_TITLE
+    bne @done
+    ldy oam_i
+    lda two_player
+    beq @c1p
+    lda #167
+    jmp @cw
+@c1p:
+    lda #151
+@cw:
+    sta oam,y
+    lda #SPR_CURSOR
+    sta oam+1,y
+    lda #2
+    sta oam+2,y
+    lda #84
+    sta oam+3,y
+    tya
+    clc
+    adc #4
+    sta oam_i
+@done:
+    rts
 
 show_message:
     jsr ppu_off
@@ -893,8 +1188,38 @@ show_message:
     sta ptr
     lda msg_ptr+1
     sta ptr+1
-    lda #11
+    lda #10
     jsr print_center
+    jsr print_score_line
+    lda next_state
+    cmp #2
+    beq @cont_msg
+    lda #<STR_PRESS
+    sta ptr
+    lda #>STR_PRESS
+    sta ptr+1
+    lda #19
+    jsr print_center
+    jmp @m_done
+@cont_msg:
+    lda #<STR_CONT
+    sta ptr
+    lda #>STR_CONT
+    sta ptr+1
+    lda #18
+    jsr print_center
+    lda #<STR_SEL
+    sta ptr
+    lda #>STR_SEL
+    sta ptr+1
+    lda #20
+    jsr print_center
+@m_done:
+    lda #ST_MSG
+    sta state
+    jmp screen_common
+
+print_score_line:
     ldx #0
 @c:
     lda STR_SCORE,x
@@ -918,47 +1243,89 @@ show_message:
     sta ptr
     lda #>str_buf
     sta ptr+1
-    lda #15
+    lda #14
+    jmp print_center
+
+show_ending:
+    jsr ppu_off
+    lda #$FF
+    jsr clear_nt
+    lda #<STR_CONGRATS
+    sta ptr
+    lda #>STR_CONGRATS
+    sta ptr+1
+    lda #7
+    jsr print_center
+    lda #<END_STR
+    sta ptr
+    lda #>END_STR
+    sta ptr+1
+    lda #10
+    jsr print_center
+    jsr print_score_line
+    lda #<STR_CREDITS
+    sta ptr
+    lda #>STR_CREDITS
+    sta ptr+1
+    lda #18
     jsr print_center
     lda #<STR_PRESS
     sta ptr
     lda #>STR_PRESS
     sta ptr+1
-    lda #19
+    lda #20
     jsr print_center
-    lda #ST_MSG
+    lda #0
+    sta next_state
+    lda #ST_END
     sta state
+    jsr screen_common
+    jmp draw_title_sprite
+
 screen_common:
     lda #0
     sta cam_lo
     sta cam_hi
+    sta fade_level
+    sta fade_dirty
     jsr hide_sprites
     jmp ppu_on
 
 start_pressed:
     lda state
     cmp #ST_TITLE
-    bne @msg
+    beq @new_game
+    cmp #ST_END
+    beq @title
+    lda next_state
+    cmp #2
+    beq @continue
+    cmp #1
+    beq @go_lvl
+@title:
+    jmp goto_title
+@new_game:
+    lda #0
+    sta level
+    sta cur_player
+    sta keys
+    sta interact_cnt
+    sta kill_cnt
+@continue:
     lda #3
     sta lives
     lda #0
-    sta level
     sta score
     sta score+1
     sta score+2
     sta score+3
-    sta keys
-    sta interact_cnt
+@go_lvl:
     jmp start_level
-@msg:
-    lda next_state
-    beq @title
-    jmp start_level
-@title:
-    jmp goto_title
 
 start_level:
     jsr ppu_off
+    lda level
+    jsr load_level_palette
 .ifdef MAPPER_30
     ldx level
     lda LVL_BANK,x
@@ -1025,6 +1392,13 @@ start_level:
     sta facing
     sta moving
     sta invuln
+    sta hitstop
+    sta atk_t
+    sta drop_alive
+    sta eb_alive
+    sta eb_alive+1
+    sta vfx_t
+    sta vfx_t+1
     sta patch_n
     sta col_flag
     sta mus_idx
@@ -1032,9 +1406,30 @@ start_level:
     sta sfx_p1_t
     sta sfx_p2_t
     sta sfx_noise_t
+    sta p1_env
+    sta p2_env
+    lda level
+    and #1
+    sta cur_song
     lda #1
     sta mus_t
+    lda #3
+    sta fade_level
+    lda #1
+    sta fade_dirty
+    lda #4
+    sta fade_t
     jsr load_entities
+    ; Switch to boss theme immediately if player spawns in boss room
+    ldx boss_idx
+    cpx #$FF
+    beq @no_bs
+    lda e_room,x
+    cmp room
+    bne @no_bs
+    lda #2
+    sta cur_song
+@no_bs:
     jsr draw_room
     lda #ST_PLAY
     sta state
@@ -1042,10 +1437,14 @@ start_level:
     jmp ppu_on
 
 load_entities:
+    lda #$FF
+    sta boss_idx
     lda #0
     ldx #MAX_ENT-1
 @clr:
     sta e_alive,x
+    sta e_flash,x
+    sta e_cd,x
     dex
     bpl @clr
     ldx #0
@@ -1069,6 +1468,11 @@ load_entities:
     sta e_xlo,x
     iny
     lda (ent_ptr),y
+    sta tmp
+    and #$E0
+    sta e_type,x
+    lda tmp
+    and #$0F
     asl
     asl
     asl
@@ -1078,6 +1482,23 @@ load_entities:
     lda #1
     sta e_alive,x
     sta e_dir,x
+    lda e_type,x
+    cmp #$20
+    beq @hp_boss
+    cmp #$40
+    beq @hp_guard
+    lda #1
+    jmp @set_hp
+@hp_guard:
+    lda #3
+    jmp @set_hp
+@hp_boss:
+    stx boss_idx
+    lda #45
+    sta e_cd,x
+    lda #6
+@set_hp:
+    sta e_hp,x
     inx
     cpx #MAX_ENT
     bne @loop
@@ -1391,6 +1812,8 @@ is_solid:
     beq @yes
     cmp #8
     beq @yes
+    cmp #9
+    beq @yes
     clc
     rts
 @yes:
@@ -1433,11 +1856,84 @@ blocked_at:
     sec
     rts
 
+.if ROOM_COLS > 0
+; Returns A = room % ROOM_COLS
+room_mod_col:
+    lda room
+@m:
+    cmp #ROOM_COLS
+    bcc @r
+    sec
+    sbc #ROOM_COLS
+    jmp @m
+@r:
+    rts
+.endif
+
+enter_room:
+    ; Clear active fireballs when changing rooms and toggle boss music
+    lda #0
+    sta eb_alive
+    sta eb_alive+1
+    lda level
+    and #1
+    sta cur_song
+    ldx boss_idx
+    cpx #$FF
+    beq @no_boss
+    lda e_alive,x
+    beq @no_boss
+    lda e_room,x
+    cmp room
+    bne @no_boss
+    lda #2
+    sta cur_song
+@no_boss:
+    jsr ppu_off
+    jsr draw_room
+    jmp ppu_on
+
+; Input: tmp = x, tmp+1 = y
+spawn_vfx:
+    ldx #0
+@f:
+    lda vfx_t,x
+    beq @got
+    inx
+    cpx #MAX_VFX
+    bne @f
+    ldx #0
+@got:
+    lda #12
+    sta vfx_t,x
+    lda tmp
+    sta vfx_x,x
+    lda tmp+1
+    sta vfx_y,x
+    rts
+
 play_frame:
     lda invuln
     beq @ninv
     dec invuln
 @ninv:
+    lda atk_t
+    beq @natk
+    dec atk_t
+@natk:
+    ldx #MAX_VFX-1
+@vd:
+    lda vfx_t,x
+    beq @vn
+    dec vfx_t,x
+@vn:
+    dex
+    bpl @vd
+    lda hitstop
+    beq @no_hs
+    dec hitstop
+    jmp draw_sprites
+@no_hs:
     lda #0
     sta moving
     ; Normalize 4/8-way movement: cardinal = 1.50 px ($0180), diagonal = 1.00 px/axis ($0100 -> 1.41 px)
@@ -1460,7 +1956,9 @@ play_frame:
     ; Right / Left
     lda pad
     and #PAD_R
-    beq @left
+    bne @do_right
+    jmp @left
+@do_right:
     lda #0
     sta facing
     lda #1
@@ -1473,7 +1971,14 @@ play_frame:
     adc #1
     sta px_lo
     cmp #240
-    bcc @chk_x
+    bcc @chk_x_j
+.if ROOM_COLS > 0
+    jsr room_mod_col
+    clc
+    adc #1
+    cmp #ROOM_COLS
+    bcs @clamp_r
+.endif
     lda room
     clc
     adc #1
@@ -1489,18 +1994,19 @@ play_frame:
     sta px_lo
     jmp @done_x
 @ok_r:
-    jsr ppu_off
-    jsr draw_room
-    jsr ppu_on
+    jsr enter_room
     jmp @done_x
 @clamp_r:
     lda #239
     sta px_lo
+@chk_x_j:
     jmp @chk_x
 @left:
     lda pad
     and #PAD_L
-    beq @done_x
+    bne @do_left
+    jmp @done_x
+@do_left:
     lda #1
     sta facing
     sta moving
@@ -1512,8 +2018,13 @@ play_frame:
     sbc #1
     sta px_lo
     bcs @chk_x
+.if ROOM_COLS > 0
+    jsr room_mod_col
+    beq @clamp_l
+.else
     lda room
     beq @clamp_l
+.endif
     dec room
     lda #224
     sta px_lo
@@ -1524,9 +2035,7 @@ play_frame:
     sta px_lo
     jmp @done_x
 @ok_l:
-    jsr ppu_off
-    jsr draw_room
-    jsr ppu_on
+    jsr enter_room
     jmp @done_x
 @clamp_l:
     lda #0
@@ -1542,7 +2051,11 @@ play_frame:
     sta tmp+3
     lda pad
     and #PAD_D
-    beq @up
+    bne @do_down
+    jmp @up
+@do_down:
+    lda #2
+    sta facing
     lda #1
     sta moving
     lda py_sub
@@ -1553,14 +2066,42 @@ play_frame:
     adc #1
     sta py
     cmp #224
-    bcc @chk_y
+    bcc @chk_y_j
+.if ROOM_COLS > 0
+    lda room
+    clc
+    adc #ROOM_COLS
+    cmp num_rooms
+    bcs @clamp_d
+    sta room
+    lda #12
+    sta py
+    jsr blocked_at
+    bcc @ok_d
+    lda room
+    sec
+    sbc #ROOM_COLS
+    sta room
+    lda tmp+3
+    sta py
+    jmp @done_y
+@ok_d:
+    jsr enter_room
+    jmp @done_y
+.endif
+@clamp_d:
     lda #223
     sta py
+@chk_y_j:
     jmp @chk_y
 @up:
     lda pad
     and #PAD_U
-    beq @done_y
+    bne @do_up
+    jmp @done_y
+@do_up:
+    lda #3
+    sta facing
     lda #1
     sta moving
     lda py_sub
@@ -1570,6 +2111,34 @@ play_frame:
     lda py
     sbc #1
     sta py
+.if ROOM_COLS > 0
+    lda room
+    cmp #ROOM_COLS
+    bcc @up_clamp_chk
+    lda py
+    cmp #8
+    bcs @chk_y
+    lda room
+    sec
+    sbc #ROOM_COLS
+    sta room
+    lda #220
+    sta py
+    jsr blocked_at
+    bcc @ok_u
+    lda room
+    clc
+    adc #ROOM_COLS
+    sta room
+    lda tmp+3
+    sta py
+    jmp @done_y
+@ok_u:
+    jsr enter_room
+    jmp @done_y
+@up_clamp_chk:
+.endif
+    lda py
     cmp #16
     bcs @chk_y
     lda #16
@@ -1597,7 +2166,7 @@ play_frame:
     jsr add_score
     lda #SFX_COLLECT
     jsr play_sfx
-    jmp @interact
+    jmp @drop_chk
 @n4:
     cmp #7
     bne @n7
@@ -1605,22 +2174,58 @@ play_frame:
     inc keys
     lda #SFX_COLLECT
     jsr play_sfx
-    jmp @interact
+    jmp @drop_chk
 @n7:
     cmp #5
-    bne @interact
+    bne @drop_chk
     jmp reach_exit
+@drop_chk:
+    lda drop_alive
+    beq @interact
+    lda drop_room
+    cmp room
+    bne @interact
+    lda drop_x
+    sec
+    sbc px_lo
+    clc
+    adc #8
+    cmp #23
+    bcs @interact
+    lda drop_y
+    sec
+    sbc py
+    clc
+    adc #8
+    cmp #23
+    bcs @interact
+    lda #0
+    sta drop_alive
+    lda lives
+    cmp #5
+    bcs @drop_sfx
+    inc lives
+@drop_sfx:
+    lda #SFX_COLLECT
+    jsr play_sfx
 @interact:
     lda pad_new
     and #PAD_A
     beq @ents
     jsr check_interact
+    lda state
+    cmp #ST_DIALOG
+    beq @dlg_out
 @ents:
     jsr update_entities
+    jsr update_fireballs
+@dlg_out:
     jmp draw_sprites
 
 check_interact:
-    ; Check 4 cardinal probes around the player for NPC (8) or Door (6), guarding 8-bit wraparound.
+    lda #0
+    sta dlg_opened
+    ; Probe 4 cardinal directions for NPC (8), Door (6), or Chest (9), guarding 8-bit wraparound.
     lda px_lo
     clc
     adc #20
@@ -1631,6 +2236,9 @@ check_interact:
     adc #8
     sta qy
     jsr try_interact
+    lda dlg_opened
+    beq @p_left
+    rts
 @p_left:
     lda px_lo
     sec
@@ -1642,6 +2250,9 @@ check_interact:
     adc #8
     sta qy
     jsr try_interact
+    lda dlg_opened
+    beq @p_down
+    rts
 @p_down:
     lda py
     clc
@@ -1653,54 +2264,193 @@ check_interact:
     adc #8
     sta qx_lo
     jsr try_interact
+    lda dlg_opened
+    beq @p_up
+    rts
 @p_up:
     lda py
     sec
     sbc #4
-    bcc @melee
+    bcc @slash
     sta qy
     lda px_lo
     clc
     adc #8
     sta qx_lo
     jsr try_interact
-@melee:
-    ; Also defeat any enemy within melee range in current room.
+    lda dlg_opened
+    beq @slash
+    rts
+@slash:
+    ; Start visible directional sword slash
+    lda #10
+    sta atk_t
+    lda facing
+    sta atk_dir
+    cmp #0
+    bne @sf1
+    lda px_lo
+    clc
+    adc #16
+    sta atk_x
+    lda py
+    clc
+    adc #4
+    sta atk_y
+    jmp @sf_sfx
+@sf1:
+    cmp #1
+    bne @sf2
+    lda px_lo
+    sec
+    sbc #8
+    bcs @sf1x
+    lda #0
+@sf1x:
+    sta atk_x
+    lda py
+    clc
+    adc #4
+    sta atk_y
+    jmp @sf_sfx
+@sf2:
+    cmp #2
+    bne @sf3
+    lda px_lo
+    clc
+    adc #4
+    sta atk_x
+    lda py
+    clc
+    adc #16
+    sta atk_y
+    jmp @sf_sfx
+@sf3:
+    lda px_lo
+    clc
+    adc #4
+    sta atk_x
+    lda py
+    sec
+    sbc #8
+    bcs @sf3y
+    lda #0
+@sf3y:
+    sta atk_y
+@sf_sfx:
+    lda #SFX_ATTACK
+    jsr play_sfx
+    ; Damage enemies overlapping sword slash or immediate melee range
     ldx #0
 @e:
     lda e_alive,x
-    beq @en
+    bne @e_on
+    jmp @en
+@e_on:
     lda e_room,x
     cmp room
-    bne @en
+    beq @e_rm
+    jmp @en
+@e_rm:
     lda e_xlo,x
     sec
-    sbc px_lo
+    sbc atk_x
     clc
-    adc #20
-    cmp #41
-    bcs @en
+    adc #18
+    cmp #37
+    bcc @e_yok
+    jmp @en
+@e_yok:
     lda e_y,x
     sec
-    sbc py
+    sbc atk_y
     clc
-    adc #20
-    cmp #41
-    bcs @en
+    adc #18
+    cmp #37
+    bcc @e_hit
+    jmp @en
+@e_hit:
+    stx ent_i
+    lda #2
+    sta hitstop
+    dec e_hp,x
+    bne @e_hurt
     lda #0
     sta e_alive,x
-    txa
-    pha
+    lda e_xlo,x
+    sta tmp
+    lda e_y,x
+    sta tmp+1
+    jsr spawn_vfx
+    inc kill_cnt
+    ldx ent_i
+    lda e_type,x
+    cmp #$20
+    bne @e_reg_dead
+    ; Boss defeated: +500 score and clear stage
+    ldx #0
+@bsc:
+    stx ent_i
+    ldx #1
+    jsr add_score
+    ldx ent_i
+    inx
+    cpx #5
+    bne @bsc
+    jmp reach_exit
+@e_reg_dead:
+    lda kill_cnt
+    and #1
+    bne @e_sc
+    lda drop_alive
+    bne @e_sc
+    lda #1
+    sta drop_alive
+    sta drop_room
+    lda room
+    sta drop_room
+    lda e_xlo,x
+    clc
+    adc #4
+    sta drop_x
+    lda e_y,x
+    clc
+    adc #4
+    sta drop_y
+@e_sc:
     ldx #2
     jsr add_score
-    lda #SFX_ATTACK
-    jsr play_sfx
-    pla
-    tax
+    ldx ent_i
+    jmp @en
+@e_hurt:
+    lda #10
+    sta e_flash,x
+    ; Knockback away from player if not blocked (6 px)
+    lda e_xlo,x
+    cmp px_lo
+    bcc @kb_l
+    clc
+    adc #6
+    cmp #224
+    bcs @kb_done
+    sta e_xlo,x
+    jmp @kb_done
+@kb_l:
+    sec
+    sbc #6
+    cmp #16
+    bcc @kb_done
+    sta e_xlo,x
+@kb_done:
+    ldx #2
+    jsr add_score
+    ldx ent_i
 @en:
     inx
     cpx #MAX_ENT
-    bcc @e
+    bcs @ci_done
+    jmp @e
+@ci_done:
     rts
 
 try_interact:
@@ -1709,13 +2459,18 @@ try_interact:
     beq @talk
     cmp #6
     beq @door
+    cmp #9
+    beq @chest
     rts
 @talk:
+    lda #1
+    sta dlg_opened
     inc interact_cnt
     ldx #2
     jsr add_score
     lda #SFX_TALK
-    jmp play_sfx
+    jsr play_sfx
+    jmp open_dialog
 @door:
     lda keys
     beq @locked
@@ -1724,10 +2479,213 @@ try_interact:
     jsr queue_clear_tile
     lda #SFX_TALK
     jmp play_sfx
+@chest:
+    inc interact_cnt
+    jsr queue_clear_tile
+    lda q_col
+    and #$0F
+    asl
+    asl
+    asl
+    asl
+    sta tmp
+    lda q_row
+    asl
+    asl
+    asl
+    asl
+    sta tmp+1
+    jsr spawn_vfx
+    ldx #1
+    jsr add_score
+    ldx #1
+    jsr add_score
+    lda lives
+    cmp #5
+    bcs @ch_sfx
+    inc lives
+@ch_sfx:
+    lda #SFX_COLLECT
+    jmp play_sfx
 @locked:
     rts
 
+open_dialog:
+    jsr ppu_off
+    ; Attribute row 6 ($23F0..$23F7) -> palette 3 (white text on dark)
+    lda PPUSTATUS
+    lda #$23
+    sta PPUADDR
+    lda #$F0
+    sta PPUADDR
+    ldx #8
+    lda #$FF
+@da:
+    sta PPUDATA
+    dex
+    bne @da
+    ; Clear rows 24..27 ($2300..$237F)
+    lda #$23
+    sta PPUADDR
+    lda #$00
+    sta PPUADDR
+    ldx #128
+    lda #0
+@dc:
+    sta PPUDATA
+    dex
+    bne @dc
+    ; Top border row 24 ($2301..$231E)
+    lda #$23
+    sta PPUADDR
+    lda #$01
+    sta PPUADDR
+    ldx #30
+    lda #$2D
+@dt:
+    sta PPUDATA
+    dex
+    bne @dt
+    ; Bottom border row 27 ($2361..$237E)
+    lda #$23
+    sta PPUADDR
+    lda #$61
+    sta PPUADDR
+    ldx #30
+    lda #$2D
+@db:
+    sta PPUDATA
+    dex
+    bne @db
+    ; Print NPC_STR on row 25 and PRESS START on row 26
+    lda #<NPC_STR
+    sta ptr
+    lda #>NPC_STR
+    sta ptr+1
+    lda #25
+    jsr print_center
+    lda #<STR_PRESS
+    sta ptr
+    lda #>STR_PRESS
+    sta ptr+1
+    lda #26
+    jsr print_center
+    lda #ST_DIALOG
+    sta state
+    jsr draw_sprites
+    jmp ppu_on
+
+spawn_boss_fireball:
+    ; X = boss slot
+    stx ent_i
+    ldy #0
+@ff:
+    lda eb_alive,y
+    beq @fgot
+    iny
+    cpy #MAX_EB
+    bne @ff
+    rts
+@fgot:
+    lda #1
+    sta eb_alive,y
+    lda e_xlo,x
+    clc
+    adc #4
+    sta eb_x,y
+    lda e_y,x
+    clc
+    adc #4
+    sta eb_y,y
+    ; Aim vx toward player (-1, +1)
+    lda px_lo
+    cmp e_xlo,x
+    bcc @vxl
+    lda #1
+    jmp @vxs
+@vxl:
+    lda #$FF
+@vxs:
+    sta eb_vx,y
+    ; Aim vy toward player (-1, 0, +1)
+    lda py
+    sec
+    sbc e_y,x
+    bcc @vyu
+    cmp #12
+    bcc @vy0
+    lda #1
+    jmp @vys
+@vyu:
+    cmp #$F4
+    bcs @vy0
+    lda #$FF
+    jmp @vys
+@vy0:
+    lda #0
+@vys:
+    sta eb_vy,y
+    ldx ent_i
+    rts
+
+update_fireballs:
+    ldx #0
+@fl:
+    lda eb_alive,x
+    beq @fn
+    lda eb_x,x
+    clc
+    adc eb_vx,x
+    cmp #8
+    bcc @fkill
+    cmp #244
+    bcs @fkill
+    sta eb_x,x
+    lda eb_y,x
+    clc
+    adc eb_vy,x
+    cmp #20
+    bcc @fkill
+    cmp #228
+    bcs @fkill
+    sta eb_y,x
+    lda invuln
+    bne @fn
+    lda eb_x,x
+    sec
+    sbc px_lo
+    clc
+    adc #6
+    cmp #21
+    bcs @fn
+    lda eb_y,x
+    sec
+    sbc py
+    clc
+    adc #6
+    cmp #21
+    bcs @fn
+    lda #0
+    sta eb_alive,x
+    jmp hurt_player
+@fkill:
+    lda #0
+    sta eb_alive,x
+@fn:
+    inx
+    cpx #MAX_EB
+    bne @fl
+    rts
+
 update_entities:
+    ldx #MAX_ENT-1
+@fd:
+    lda e_flash,x
+    beq @fnf
+    dec e_flash,x
+@fnf:
+    dex
+    bpl @fd
     lda frame
     and #1
     bne @go
@@ -1737,10 +2695,87 @@ update_entities:
 @l:
     stx ent_i
     lda e_alive,x
-    beq @next
+    bne @e_on
+    jmp @next
+@e_on:
     lda e_room,x
     cmp room
-    bne @next
+    beq @e_rm
+    jmp @next
+@e_rm:
+    lda e_type,x
+    cmp #$80
+    beq @wisp
+    cmp #$20
+    beq @boss
+    jmp @patrol
+@wisp:
+    ; Chaser wisp: floats directly toward player X/Y
+    lda e_xlo,x
+    cmp px_lo
+    beq @wy
+    bcc @wx_r
+    dec e_xlo,x
+    lda #1
+    sta e_dir,x
+    jmp @wy
+@wx_r:
+    inc e_xlo,x
+    lda #0
+    sta e_dir,x
+@wy:
+    lda e_y,x
+    cmp py
+    beq @hit_j
+    bcc @wy_d
+    dec e_y,x
+    jmp @hit_j
+@wy_d:
+    inc e_y,x
+@hit_j:
+    jmp @hit
+@boss:
+    ; Dungeon Guardian Boss: fires aimed orb every 50 frames and chases slowly
+    dec e_cd,x
+    bne @bmove
+    lda #50
+    sta e_cd,x
+    jsr spawn_boss_fireball
+@bmove:
+    lda frame
+    and #2
+    beq @hit_j
+    lda e_xlo,x
+    cmp px_lo
+    beq @by
+    bcc @bx_r
+    cmp #17
+    bcc @by
+    dec e_xlo,x
+    lda #1
+    sta e_dir,x
+    jmp @by
+@bx_r:
+    cmp #224
+    bcs @by
+    inc e_xlo,x
+    lda #0
+    sta e_dir,x
+@by:
+    lda e_y,x
+    cmp py
+    beq @hit_j
+    bcc @by_d
+    cmp #33
+    bcc @hit_j
+    dec e_y,x
+    jmp @hit_j
+@by_d:
+    cmp #200
+    bcs @hit_j
+    inc e_y,x
+    jmp @hit_j
+@patrol:
     lda e_dir,x
     bne @ml
     lda e_xlo,x
@@ -1812,6 +2847,12 @@ hurt_player:
     lda #SFX_DIE
     jmp play_sfx
 @die:
+    lda two_player
+    beq @d_st
+    lda cur_player
+    eor #1
+    sta cur_player
+@d_st:
     lda #ST_DYING
     sta state
     lda #90
@@ -1826,27 +2867,62 @@ dying_frame:
     sta msg_ptr
     lda #>STR_OVER
     sta msg_ptr+1
-    lda #0
+    lda #2
     sta next_state
     jmp show_message
 @d:
     jmp draw_sprites
 
+; X = digit index (0 thousands .. 3 ones)
 add_score:
+    lda score
+    sta prev_thous
+    jsr @inc_dig
+    ldy #0
+@hl:
+    lda score,y
+    cmp hiscore,y
+    bcc @chk_1up
+    bne @copy_hi
+    iny
+    cpy #4
+    bne @hl
+    jmp @chk_1up
+@copy_hi:
+    ldy #0
+@chl:
+    lda score,y
+    sta hiscore,y
+    iny
+    cpy #4
+    bne @chl
+@chk_1up:
+    lda score
+    cmp prev_thous
+    beq @d
+    lda lives
+    cmp #9
+    bcs @d
+    inc lives
+    lda #3
+    jmp start_jingle
+@d:
+    rts
+@inc_dig:
     inc score,x
     lda score,x
     cmp #10
-    bcc @d
+    bcc @ir
     lda #0
     sta score,x
     dex
-    bpl add_score
+    bpl @inc_dig
     lda #9
     sta score
     sta score+1
     sta score+2
     sta score+3
-@d:
+@ir:
     rts
 
 reach_exit:
@@ -1866,13 +2942,7 @@ reach_exit:
     sta next_state
     jmp show_message
 @win:
-    lda #<STR_WIN
-    sta msg_ptr
-    lda #>STR_WIN
-    sta msg_ptr+1
-    lda #0
-    sta next_state
-    jmp show_message
+    jmp show_ending
 
 draw16:
     ldy oam_i
@@ -1946,44 +3016,104 @@ draw_hud:
     inx
     cpx #4
     bne @d
-    ; Key icon + count
+    ; Heart + lives at y=11 (6 sprites total on scanline 11)
     lda #11
     sta oam,y
     sta oam+4,y
-    lda #SPR_KEY
+    lda #SPR_HEART
     sta oam+1,y
-    lda keys
+    lda lives
     clc
     adc #$30
     sta oam+5,y
     lda #2
     sta oam+2,y
     sta oam+6,y
-    lda #160
+    lda #208
     sta oam+3,y
-    lda #170
+    lda #218
     sta oam+7,y
-    ; Heart + lives
-    lda #11
+    ; Key icon + count at y=21
+    lda #21
     sta oam+8,y
     sta oam+12,y
-    lda #SPR_HEART
+    lda #SPR_KEY
     sta oam+9,y
-    lda lives
+    lda keys
     clc
     adc #$30
     sta oam+13,y
     lda #2
     sta oam+10,y
     sta oam+14,y
-    lda #208
+    lda #16
     sta oam+11,y
-    lda #218
+    lda #26
     sta oam+15,y
+    ; Stage 1-N at y=21 (5 sprites total on scanline 21)
+    lda #21
+    sta oam+16,y
+    sta oam+20,y
+    sta oam+24,y
+    lda #$31
+    sta oam+17,y
+    lda #$2D
+    sta oam+21,y
+    lda level
+    clc
+    adc #$31
+    sta oam+25,y
+    lda #2
+    sta oam+18,y
+    sta oam+22,y
+    sta oam+26,y
+    lda #116
+    sta oam+19,y
+    lda #124
+    sta oam+23,y
+    lda #132
+    sta oam+27,y
     tya
     clc
-    adc #16
+    adc #28
     sta oam_i
+    ; Boss HP pips at y=29 when in boss room
+    ldx boss_idx
+    cpx #$FF
+    beq @hud_done
+    lda e_alive,x
+    beq @hud_done
+    lda e_room,x
+    cmp room
+    bne @hud_done
+    lda e_hp,x
+    beq @hud_done
+    sta tmp
+    ldy oam_i
+    ldx #0
+@bp:
+    lda #29
+    sta oam,y
+    lda #SPR_PIP
+    sta oam+1,y
+    lda #2
+    sta oam+2,y
+    txa
+    asl
+    asl
+    asl
+    clc
+    adc #104
+    sta oam+3,y
+    iny
+    iny
+    iny
+    iny
+    inx
+    cpx tmp
+    bcc @bp
+    sty oam_i
+@hud_done:
     rts
 
 draw_sprites:
@@ -2023,14 +3153,14 @@ draw_sprites:
     bne @chk_inv
     lda frame
     and #4
-    bne @ents
+    bne @slash
     jmp @player
 @chk_inv:
     lda invuln
     beq @player
     lda frame
     and #2
-    bne @ents
+    bne @slash
 @player:
     lda px_lo
     sta tmp
@@ -2047,11 +3177,119 @@ draw_sprites:
     sty tmp+2
     lda #0
     ldx facing
-    beq @nf
+    cpx #1
+    bne @nf
     lda #$40
 @nf:
     sta tmp+3
     jsr draw16
+@slash:
+    lda atk_t
+    beq @drop
+    ldy oam_i
+    lda atk_y
+    sec
+    sbc #1
+    sta oam,y
+    lda atk_dir
+    cmp #2
+    bcs @sl_v
+    lda #SPR_SLASH_H
+    sta oam+1,y
+    lda #2
+    ldx atk_dir
+    cpx #1
+    bne @sl_a
+    ora #$40
+    bne @sl_a
+@sl_v:
+    lda #SPR_SLASH_V
+    sta oam+1,y
+    lda #2
+    ldx atk_dir
+    cpx #2
+    bne @sl_a
+    ora #$80
+@sl_a:
+    sta oam+2,y
+    lda atk_x
+    sta oam+3,y
+    tya
+    clc
+    adc #4
+    sta oam_i
+@drop:
+    lda drop_alive
+    beq @fireballs
+    lda drop_room
+    cmp room
+    bne @fireballs
+    ldy oam_i
+    lda drop_y
+    sec
+    sbc #1
+    sta oam,y
+    lda #SPR_HEART_DROP
+    sta oam+1,y
+    lda #2
+    sta oam+2,y
+    lda drop_x
+    sta oam+3,y
+    tya
+    clc
+    adc #4
+    sta oam_i
+@fireballs:
+    ldx #0
+@fbl:
+    lda eb_alive,x
+    beq @fbn
+    ldy oam_i
+    lda eb_y,x
+    sec
+    sbc #1
+    sta oam,y
+    lda #SPR_ORB
+    sta oam+1,y
+    lda #2
+    sta oam+2,y
+    lda eb_x,x
+    sta oam+3,y
+    tya
+    clc
+    adc #4
+    sta oam_i
+@fbn:
+    inx
+    cpx #MAX_EB
+    bne @fbl
+@vfx:
+    ldx #0
+@vl:
+    lda vfx_t,x
+    beq @vn
+    stx ent_i
+    lda vfx_x,x
+    sta tmp
+    lda vfx_y,x
+    sta tmp+1
+    lda vfx_t,x
+    cmp #7
+    bcc @vb1
+    lda #SPR_BOOM0
+    jmp @vgo
+@vb1:
+    lda #SPR_BOOM1
+@vgo:
+    sta tmp+2
+    lda #2
+    sta tmp+3
+    jsr draw16
+    ldx ent_i
+@vn:
+    inx
+    cpx #MAX_VFX
+    bne @vl
 @ents:
     inc ent_rot
     lda ent_rot
@@ -2066,14 +3304,40 @@ draw_sprites:
 @el:
     stx ent_i
     lda e_alive,x
-    beq @en
+    bne @e_on
+    jmp @en
+@e_on:
     lda e_room,x
     cmp room
-    bne @en
+    beq @e_here
+    jmp @en
+@e_here:
+    lda oam_i
+    cmp #240
+    bcc @e_cap
+    jmp @en
+@e_cap:
+    lda e_flash,x
+    beq @e_draw
+    lda frame
+    and #2
+    beq @e_draw
+    jmp @en
+@e_draw:
     lda e_xlo,x
     sta tmp
     lda e_y,x
     sta tmp+1
+    lda e_type,x
+    cmp #$20
+    bne @e_reg
+    ldy #SPR_BOSS
+    lda frame
+    and #16
+    beq @ef
+    ldy #SPR_BOSS_B
+    jmp @ef
+@e_reg:
     ldy #SPR_ENEMY
     lda frame
     and #16
@@ -2081,14 +3345,28 @@ draw_sprites:
     ldy #SPR_ENEMY_B
 @ef:
     sty tmp+2
-    lda e_dir,x
-    beq @eright
-    lda #$01
-    bne @eattr
-@eright:
-    lda #$41
-@eattr:
+    lda e_type,x
+    cmp #$20
+    beq @p3
+    cmp #$80
+    beq @p3
+    cmp #$40
+    beq @p2
+    lda #1
+    jmp @p_dir
+@p2:
+    lda #2
+    jmp @p_dir
+@p3:
+    lda #3
+@p_dir:
     sta tmp+3
+    lda e_dir,x
+    bne @eattr
+    lda tmp+3
+    ora #$40
+    sta tmp+3
+@eattr:
     jsr draw16
 @en:
     ldx ent_i
@@ -2098,16 +3376,28 @@ draw_sprites:
     ldx #0
 @nw:
     dec ent_cnt
-    bne @el
+    beq @done
+    jmp @el
+@done:
     rts
 
 .segment "RODATA"
-STR_PRESS: .byte "PRESS START", 0
-STR_CLEAR: .byte "LEVEL CLEAR!", 0
-STR_WIN:   .byte "YOU WIN!", 0
-STR_OVER:  .byte "GAME OVER", 0
-STR_SCORE: .byte "SCORE "
-STR_PAUSE: .byte "PAUSE"
+STR_PRESS:    .byte "PRESS START", 0
+STR_CLEAR:    .byte "LEVEL CLEAR!", 0
+STR_WIN:      .byte "YOU WIN!", 0
+STR_OVER:     .byte "GAME OVER", 0
+STR_HI:       .byte "HI ", 0
+STR_1P:       .byte "1P GAME", 0
+STR_2P:       .byte "2P GAME", 0
+STR_CONT:     .byte "START CONTINUE", 0
+STR_SEL:      .byte "SELECT TITLE", 0
+STR_CONGRATS: .byte "CONGRATULATIONS!", 0
+STR_CREDITS:  .byte "MADE WITH MAKENES", 0
+STR_SCORE:    .byte "SCORE "
+STR_PAUSE:    .byte "PAUSE"
+
+ENV_LEAD: .byte $97, $96, $95, $94, $93, $92
+ENV_HARM: .byte $54, $53, $52, $51
 
 ; Decorative title-screen torch sconces ($EC), arch pillars ($ED/$EF), and doorway ($EE)
 TITLE_DECOR_HI: .byte $21, $21, $21, $21, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $00
@@ -2120,33 +3410,6 @@ SFX_TABLE:
     .byte $0C, $1F, $00, $04, $10
     .byte $00, $9F, $B2, $40, $B0
     .byte $04, $98, $AB, $00, $42
-
-; NTSC APU note table (0=rest, 1..27: C3, D3, Eb3, E3..G5)
-NOTE_LO:
-    .byte $00, $56, $F9, $CE, $A6, $80, $3A, $1A, $FB, $DF, $C4, $AB, $7C, $67
-    .byte $52, $3F, $2D, $1C, $0C, $FD, $EF, $E1, $D5, $BD, $B3, $A9, $9F, $8E
-NOTE_HI:
-    .byte $00, $03, $02, $02, $02, $02, $02, $02, $01, $01, $01, $01, $01, $01
-    .byte $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00
-
-; 32-step mysterious D-Dorian dungeon theme (~112 BPM @ 10 frames/step)
-BGM_LEAD:
-    .byte 12,  0, 15,  0, 19,  0, 17, 15, 14,  0, 12,  0,  0,  0, 14,  0
-    .byte 15,  0, 19,  0, 22,  0, 20, 19, 17,  0, 15, 14, 12,  0,  0,  0
-BGM_HARM:
-    .byte  2,  0,  5,  0,  8,  0,  5,  0,  2,  0,  5,  0,  8,  0,  5,  0
-    .byte  1,  0,  4,  0,  6,  0,  4,  0,  2,  0,  5,  0,  8,  0,  0,  0
-BGM_BASS:
-    .byte  2,  0,  0,  2,  0,  0,  2,  0,  1,  0,  0,  1,  0,  0,  1,  0
-    .byte  9,  0,  0,  9,  0,  0,  8,  0,  2,  0,  0,  2,  0,  0,  8,  0
-BGM_DRUM:
-    .byte  1,  0,  3,  0,  2,  0,  3,  0,  1,  0,  3,  0,  2,  0,  3,  3
-    .byte  1,  0,  3,  0,  2,  0,  3,  0,  1,  0,  3,  3,  2,  0,  3,  0
-
-JINGLE_WIN:
-    .byte 12, 15, 19, 22, 23, $FF
-JINGLE_DIE:
-    .byte 15, 14, 12,  8, $FF
 
 .ifdef MAPPER_30
 BANK_TABLE:

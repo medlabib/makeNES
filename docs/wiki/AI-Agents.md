@@ -64,10 +64,11 @@
 Copy or symlink `skills/*` into your agent's skills directory (for example `~/.claude/skills/` or `~/.codex/skills/`) so any agent follows makeNES hardware constraints end-to-end:
 
 - **`nes-pixel-art`** — OKLab normalization, 3-color NES palette rules, reserved `$E0..=$EF` backdrop slots, grounding, and 6× visual audit workflow.
-- **`nes-music`** — 4-channel NES 2A03 APU composition, SFX ducking, and `scripts/compose_nes.py` (converts note names to NTSC `NOTE_LO`/`NOTE_HI` tables and ca65 `.byte` rows).
+- **`nes-music`** — 4-channel NES 2A03 APU composition, 3-song 64-step `MusicSpec` JSON, SFX ducking, and `scripts/compose_nes.py --json` (`NOTE_LO`/`NOTE_HI` & `--music` exports).
 - **`nes-level-design`** — platformer jump envelopes, layered backgrounds, top-down dungeon softlock prevention, and shmup wave pacing.
 - **`nes-6502-physics`** — fixed-point movement, carry/borrow & wrap guards, ceiling corner nudging, diagonal normalization, and Mapper 30 bus-conflict safety.
-- **`nes-game-qa`** — end-to-end build, Mesen 2 validation, preview inspection, byte-for-byte determinism checks, and flash-cart readiness.
+- **`nes-game-qa`** — end-to-end build, Mesen 2 validation (`emu_audio`, `emu_replay`), preview inspection, byte-for-byte determinism checks, and flash-cart readiness.
+- **`nes-storytelling`** — tight 28-char NES narrative craft (`story_line`, `npc_text`, `ending_text`) and 6502/PPU architecture blueprints for sports (football/basketball), racing, and 1v1 fighting games.
 
 ## MCP Tools Exposed
 

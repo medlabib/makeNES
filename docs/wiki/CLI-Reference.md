@@ -31,15 +31,17 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 | Flag | Description |
 |------|-------------|
 | `--idea <TEXT>` / `--spec <PATH>` | Mutually exclusive game source |
-| `--assets <PATH>` | Single PNG or directory (`player.png`, `enemy.png`, `flyer.png`, `item.png`, `tiles.png`) |
+| `--assets <PATH>` | Single PNG or directory (`player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`) |
 | `--levels <PATH>` | ASCII `.txt` or `.json` levels file |
+| `--music <PATH>` | Optional `MusicSpec` JSON soundtrack (3 songs × 64 steps + jingles) |
+| `--replay <PATH>` | Optional deterministic Mesen 2 input replay JSON (`emu_replay`) |
 | `-o, --output <PATH>` | Output ROM path (default: `out.nes`) |
 | `--dbg <PATH>` | Custom `.dbg` output path |
 | `--genre <NAME>` | Override genre (`platformer`, `top-down`, `shmup`) |
 | `--mapper <NAME>` | Override mapper (`nrom`, `unrom512`) |
 | `--seed <U64>` | Override deterministic seed |
 | `--source <DIR>` | Keep generated `engine.s`, `data.inc`, `chr.bin`, linker config |
-| `--validate` | Run static, CRT, `level_lint`, and headless Mesen 2 checks |
+| `--validate` | Run static, CRT, `level_lint`, `emu_audio`, and headless Mesen 2 checks |
 | `--screenshot <PATH>` | Capture gameplay screenshot via Mesen 2 |
 | `--report <PATH>` | Write validation report (`.md` or `.json`) |
 
@@ -48,7 +50,7 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 Validate an existing `.nes` ROM statically and in headless Mesen 2.
 
 ```bash
-cargo run -- validate out.nes --genre platformer --screenshot shot.png --report report.md
+cargo run -- validate out.nes --genre platformer --replay replay.json --screenshot shot.png --report report.md
 ```
 
 ## `preview`

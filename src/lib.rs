@@ -6,6 +6,7 @@ pub mod cli;
 pub mod hardware;
 pub mod level;
 pub mod mcp;
+pub mod music;
 pub mod palette;
 pub mod png_import;
 pub mod preview;

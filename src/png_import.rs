@@ -15,6 +15,8 @@ pub struct AssetOverrides {
     pub enemy_colors: Option<[u8; 3]>,
     pub flyer_frames: Option<[[[u8; 16]; 4]; 2]>,
     pub flyer_colors: Option<[u8; 3]>,
+    pub boss_frames: Option<[[[u8; 16]; 4]; 2]>,
+    pub boss_colors: Option<[u8; 3]>,
     pub item_tiles: Option<[[u8; 16]; 4]>,
     pub item_colors: Option<[u8; 3]>,
     pub metatile_overrides: [Option<[[u8; 16]; 4]>; 9],
@@ -176,6 +178,13 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
             ov.flyer_colors = Some(colors);
             loaded = true;
         }
+        let boss_p = path.join("boss.png");
+        if boss_p.is_file() {
+            let (frames, colors) = import_actor_png(&boss_p)?;
+            ov.boss_frames = Some(frames);
+            ov.boss_colors = Some(colors);
+            loaded = true;
+        }
         let item_p = path.join("item.png");
         if item_p.is_file() {
             let (tiles, colors) = import_16x16(&item_p, backdrop)?;
@@ -192,7 +201,7 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
         }
         if !loaded {
             return Err(format!(
-                "no recognized PNGs (player.png, enemy.png, flyer.png, item.png, tiles.png) in {}",
+                "no recognized PNGs (player.png, enemy.png, flyer.png, boss.png, item.png, tiles.png) in {}",
                 path.display()
             ));
         }

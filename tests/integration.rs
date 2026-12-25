@@ -186,7 +186,7 @@ fn png_import_and_chr_coverage() {
     // CHR build across overrides + level_themes + mt_palettes + error branches.
     let mut sp = spec::plan("simple platformer with a cat collecting fish", Some(1));
     sp.level_themes = vec!["castle".into(), "twilight".into()];
-    sp.mt_palettes = Some([0, 0, 0, 1, 1, 1, 2, 2, 3, 2]);
+    sp.mt_palettes = Some(vec![0, 0, 0, 1, 1, 1, 2, 2, 3, 2]);
     let base_c = chr::build_chr(&sp, None).unwrap();
     assert_eq!(base_c.mt_pal[9], 2);
     let c = chr::build_chr(&sp, Some(&ov_dir)).unwrap();
@@ -286,7 +286,7 @@ fn planner_and_spec_validation_coverage() {
     bad.level_themes = vec!["mars".into()];
     assert!(bad.validate().is_err());
     bad = base.clone();
-    bad.mt_palettes = Some([0, 0, 0, 0, 0, 0, 0, 0, 0, 4]);
+    bad.mt_palettes = Some(vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 4]);
     assert!(bad.validate().is_err());
     bad = base.clone();
     bad.genre = "racing".into();
@@ -314,7 +314,7 @@ fn planner_and_spec_validation_coverage() {
     bad.player.sprite = "nope".into();
     assert!(bad.validate().is_err());
     bad = base.clone();
-    bad.enemies = vec!["slime".into(), "beetle".into()];
+    bad.enemies = vec!["slime".into(), "beetle".into(), "bat".into(), "ghost".into()];
     assert!(bad.validate().is_err());
     bad = base.clone();
     bad.enemies = vec!["nope".into()];
@@ -439,7 +439,7 @@ fn level_parsers_and_generators_coverage() {
         width: 16,
         height: 1,
         grid: vec![vec![0; 16]],
-        entities: vec![level::EntityJson { col: 1, row: 0, kind: 2 }],
+        entities: vec![level::EntityJson { col: 1, row: 0, kind: 5 }],
         start: level::EntityJson { col: 0, row: 0, kind: 0 },
     };
     assert!(level::Level::from_json(&bad_jek).is_err());

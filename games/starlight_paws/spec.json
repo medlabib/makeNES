@@ -3,6 +3,8 @@
   "genre": "platformer",
   "theme": "castle",
   "level_themes": ["castle", "twilight", "cave", "snow", "citadel"],
+  "story_line": "RECOVER THE STOLEN STARS",
+  "ending_text": "THE NIGHT SKY SHINES AGAIN",
   "mt_palettes": [3, 0, 0, 1, 1, 1, 2, 2, 3, 2],
   "player": {
     "sprite": "cat",

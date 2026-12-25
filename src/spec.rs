@@ -37,7 +37,17 @@ pub struct GameSpec {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub level_themes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub mt_palettes: Option<[u8; 10]>,
+    pub mt_palettes: Option<Vec<u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub music: Option<crate::music::MusicSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub npc_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub story_line: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ending_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_cols: Option<u8>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
 }
@@ -60,19 +70,29 @@ impl Default for GameSpec {
             sprite_budget: 64,
             level_themes: vec![],
             mt_palettes: None,
+            music: None,
+            npc_text: None,
+            story_line: None,
+            ending_text: None,
+            room_cols: None,
             notes: vec![],
         }
     }
 }
 
+fn validate_font_text(text: &str, field: &str) -> Result<(), String> {
+    if text.is_empty() || text.chars().count() > 28 {
+        return Err(format!("{field} must be 1..=28 characters"));
+    }
+    if !text.chars().all(|c| c == ' ' || art::FONT.iter().any(|(f, _)| *f == c)) {
+        return Err(format!("{field} contains unsupported characters"));
+    }
+    Ok(())
+}
+
 impl GameSpec {
     pub fn validate(&self) -> Result<(), String> {
-        if self.title.is_empty() || self.title.chars().count() > 28 {
-            return Err("title must be 1..=28 characters".into());
-        }
-        if !self.title.chars().all(|c| c == ' ' || art::FONT.iter().any(|(f, _)| *f == c)) {
-            return Err("title contains unsupported characters".into());
-        }
+        validate_font_text(&self.title, "title")?;
         if !["platformer", "top-down", "shmup"].contains(&self.genre.as_str()) {
             return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup)", self.genre));
         }
@@ -98,10 +118,10 @@ impl GameSpec {
         let names = |l: &[art::Actor]| l.iter().map(|a| a.name).collect::<Vec<_>>().join(", ");
         art::find(art::PLAYERS, &self.player.sprite, |a| a.name)
             .ok_or_else(|| format!("unknown player sprite '{}' (have: {})", self.player.sprite, names(art::PLAYERS)))?;
-        if self.enemies.len() > 1 {
-            return Err("only one enemy type per game is supported".into());
+        if self.enemies.len() > 3 {
+            return Err("at most 3 enemy types per game are supported".into());
         }
-        if let Some(e) = self.enemies.first() {
+        for e in &self.enemies {
             art::find(art::ENEMIES, e, |a| a.name)
                 .ok_or_else(|| format!("unknown enemy '{e}' (have: {})", names(art::ENEMIES)))?;
         }
@@ -114,8 +134,30 @@ impl GameSpec {
             art::find(art::THEMES, lt, |t| t.name)
                 .ok_or_else(|| format!("unknown level theme '{lt}'"))?;
         }
-        if self.mt_palettes.is_some_and(|mp| mp.iter().any(|&p| p > 3)) {
-            return Err("mt_palettes entries must be 0..=3".into());
+        if let Some(ref mp) = self.mt_palettes {
+            if !(10..=art::MT_COUNT).contains(&mp.len()) {
+                return Err(format!("mt_palettes length must be 10..={}", art::MT_COUNT));
+            }
+            if mp.iter().any(|&p| p > 3) {
+                return Err("mt_palettes entries must be 0..=3".into());
+            }
+        }
+        if let Some(ref m) = self.music {
+            crate::music::compile_music(m, &self.genre)?;
+        }
+        if let Some(ref t) = self.npc_text {
+            validate_font_text(t, "npc_text")?;
+        }
+        if let Some(ref t) = self.story_line {
+            validate_font_text(t, "story_line")?;
+        }
+        if let Some(ref t) = self.ending_text {
+            validate_font_text(t, "ending_text")?;
+        }
+        if let Some(rc) = self.room_cols {
+            if !(1..=4).contains(&rc) {
+                return Err("room_cols must be 1..=4".into());
+            }
         }
         Ok(())
     }

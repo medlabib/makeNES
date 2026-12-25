@@ -2,7 +2,7 @@
 use crate::hardware::check_crt_safety;
 use crate::palette::is_legal_color;
 use crate::spec::GameSpec;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
@@ -41,6 +41,7 @@ pub struct EmuMetrics {
     pub sig_start: Option<u32>,
     pub sig_play: Option<u32>,
     pub sig_end: Option<u32>,
+    pub apu_writes: Option<u32>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -289,6 +290,7 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
     let _ = writeln!(lua, "local hit_main = false");
     let _ = writeln!(lua, "local max_spr = 0");
     let _ = writeln!(lua, "local bad_pal = false");
+    let _ = writeln!(lua, "local apu_writes = 0");
     let _ = writeln!(lua, "local metrics_file = \"{}\"", crate::lua_escape(&metrics_path.to_string_lossy()));
     match screenshot_path {
         Some(p) => {
@@ -299,6 +301,10 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
         }
     }
 
+    let _ = writeln!(
+        lua,
+        "emu.addMemoryCallback(function() apu_writes = apu_writes + 1 end, emu.callbackType.write, 0x4000, 0x400F)"
+    );
     if let Some(&main_addr) = syms.get("main_loop") {
         let _ = writeln!(
             lua,
@@ -405,6 +411,7 @@ local function write_metrics()
   out:write("hit_main=" .. tostring(hit_main) .. "\n")
   out:write("max_spr=" .. tostring(max_spr) .. "\n")
   out:write("bad_pal=" .. tostring(bad_pal) .. "\n")
+  out:write("apu_writes=" .. tostring(apu_writes) .. "\n")
   if title_colors ~= nil then out:write("title_colors=" .. tostring(title_colors) .. "\n") end
   if sig_title ~= nil then out:write("sig_title=" .. tostring(sig_title) .. "\n") end
   if sig_start ~= nil then out:write("sig_start=" .. tostring(sig_start) .. "\n") end
@@ -529,6 +536,7 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
             "interact" => m.interact_cnt = v.parse().ok(),
             "frame_cnt" => m.frame_cnt = v.parse().ok(),
             "lag_cnt" => m.lag_cnt = v.parse().ok(),
+            "apu_writes" => m.apu_writes = v.parse().ok(),
             _ => {}
         }
     }
@@ -691,6 +699,8 @@ pub fn validate_rom_with_mesen(
         }
         let lag = m.lag_cnt.unwrap_or(0);
         checks.push(check("emu_lag_frames", if lag == 0 { "pass" } else { "warn" }, format!("{lag} lag frames")));
+        let apu = m.apu_writes.unwrap_or(0);
+        checks.push(check("emu_audio", if apu > 0 { "pass" } else { "fail" }, format!("apu_writes={apu}")));
     }
 
     checks.push(check(
@@ -722,6 +732,268 @@ pub fn validate_rom_with_mesen(
     let passed = checks.iter().all(|c| c.status != "fail");
     let shot_str = abs_shot.filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned());
     Ok(ValidationReport { passed, checks, metrics: Some(m), screenshot: shot_str })
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct ReplaySegment {
+    pub from: u32,
+    pub to: u32,
+    pub buttons: Vec<String>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReplayExpect {
+    pub min_score: Option<u32>,
+    pub level_at_least: Option<u8>,
+    pub state_in: Option<Vec<u8>>,
+    pub max_lag: Option<u8>,
+    pub max_sprites: Option<u8>,
+    pub min_apu_writes: Option<u32>,
+    pub visual_change: Option<bool>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct ReplaySpec {
+    pub frames: u32,
+    #[serde(default)]
+    pub inputs: Vec<ReplaySegment>,
+    #[serde(default)]
+    pub expect: ReplayExpect,
+}
+
+const VALID_BUTTONS: &[&str] = &["a", "b", "select", "start", "up", "down", "left", "right"];
+
+/// Parse and validate a deterministic Mesen 2 input replay JSON document.
+pub fn parse_replay(raw: &str) -> Result<ReplaySpec, String> {
+    let mut spec: ReplaySpec = serde_json::from_str(raw).map_err(|e| format!("invalid replay JSON: {e}"))?;
+    if spec.frames == 0 || spec.frames > 7200 {
+        return Err(format!("replay frames must be 1..=7200, got {}", spec.frames));
+    }
+    for (i, seg) in spec.inputs.iter_mut().enumerate() {
+        if seg.from > seg.to || seg.to > spec.frames {
+            return Err(format!("replay segment {i} range {}..={} exceeds 0..={}", seg.from, seg.to, spec.frames));
+        }
+        for b in &mut seg.buttons {
+            let lower = b.to_ascii_lowercase();
+            if !VALID_BUTTONS.contains(&lower.as_str()) {
+                return Err(format!("invalid replay button '{b}' in segment {i}"));
+            }
+            *b = lower;
+        }
+    }
+    Ok(spec)
+}
+
+fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metrics_path: &Path) -> String {
+    let first_frame = replay.frames.min(10);
+    let mut lua = String::new();
+    let _ = writeln!(lua, "local f = 0");
+    let _ = writeln!(lua, "local max_spr = 0");
+    let _ = writeln!(lua, "local bad_pal = false");
+    let _ = writeln!(lua, "local apu_writes = 0");
+    let _ = writeln!(lua, "local sig_first, sig_last");
+    let _ = writeln!(lua, "local metrics_file = \"{}\"", crate::lua_escape(&metrics_path.to_string_lossy()));
+    let _ = writeln!(
+        lua,
+        "emu.addMemoryCallback(function() apu_writes = apu_writes + 1 end, emu.callbackType.write, 0x4000, 0x400F)"
+    );
+    let _ = writeln!(lua, "local function rb(a) return emu.read(a, emu.memType.nesInternalRam) end");
+    let _ = write!(
+        lua,
+        r#"local function frame_sig()
+  local buf = emu.getScreenBuffer()
+  local h = 2166136261
+  for i = 1, #buf, 17 do
+    local p = buf[i] & 0xFFFFFF
+    h = ((h ~ p) * 16777619) & 0xFFFFFFFF
+  end
+  return h
+end
+emu.addEventCallback(function()
+  local inp = {{}}
+"#
+    );
+    for seg in &replay.inputs {
+        let sets: String = seg.buttons.iter().map(|b| format!("inp.{b}=true;")).collect();
+        let _ = writeln!(lua, "  if f >= {} and f <= {} then {sets} end", seg.from, seg.to);
+    }
+    let ppu_gate = match syms.get("frame") {
+        Some(&fa) => format!("rb({fa}) >= 1"),
+        None => format!("f >= {first_frame}"),
+    };
+    let _ = write!(
+        lua,
+        r#"  emu.setInput(inp, 0)
+end, emu.eventType.inputPolled)
+emu.addEventCallback(function()
+  f = f + 1
+  if {ppu_gate} then
+    local line = {{}}
+    for i = 0, 63 do
+      local y = emu.read(i * 4, emu.memType.nesSpriteRam)
+      if y < 239 then
+        for dy = 1, 8 do
+          local sy = y + dy
+          if sy < 240 then
+            local c = (line[sy] or 0) + 1
+            line[sy] = c
+            if c > max_spr then max_spr = c end
+          end
+        end
+      end
+    end
+    for i = 0, 31 do
+      local v = emu.read(i, emu.memType.nesPaletteRam)
+      if v == 0x0D or v > 0x3F then bad_pal = true end
+    end
+  end
+  if f == {first_frame} then sig_first = frame_sig() end
+  if f >= {} then
+    sig_last = frame_sig()
+    local out = io.open(metrics_file, "w")
+    if out then
+      out:write("max_spr=" .. tostring(max_spr) .. "\n")
+      out:write("bad_pal=" .. tostring(bad_pal) .. "\n")
+      out:write("apu_writes=" .. tostring(apu_writes) .. "\n")
+      if sig_first ~= nil then out:write("sig_first=" .. tostring(sig_first) .. "\n") end
+      if sig_last ~= nil then out:write("sig_last=" .. tostring(sig_last) .. "\n") end
+"#,
+        replay.frames
+    );
+    if let Some(&a) = syms.get("score") {
+        let _ = writeln!(
+            lua,
+            "      local sc = rb({a})*1000 + rb({a}+1)*100 + rb({a}+2)*10 + rb({a}+3); out:write(\"score=\" .. tostring(sc) .. \"\\n\")"
+        );
+    }
+    if let Some(&a) = syms.get("level") {
+        let _ = writeln!(lua, "      out:write(\"level=\" .. tostring(rb({a})) .. \"\\n\")");
+    }
+    if let Some(&a) = syms.get("state") {
+        let _ = writeln!(lua, "      out:write(\"state=\" .. tostring(rb({a})) .. \"\\n\")");
+    }
+    if let Some(&a) = syms.get("lag_count") {
+        let _ = writeln!(lua, "      out:write(\"lag=\" .. tostring(rb({a})) .. \"\\n\")");
+    }
+    lua.push_str("      out:close()\n    end\n    emu.stop(0)\n  end\nend, emu.eventType.endFrame)\n");
+    lua
+}
+
+/// Run a deterministic input replay against a ROM using the discovered Mesen 2 binary.
+pub fn validate_replay(rom_path: &Path, dbg: Option<&str>, replay: &ReplaySpec) -> Result<CheckResult, String> {
+    validate_replay_with_mesen(rom_path, dbg, replay, find_mesen().as_deref())
+}
+
+/// Run a deterministic input replay against a ROM in headless Mesen 2 and evaluate expectations.
+pub fn validate_replay_with_mesen(
+    rom_path: &Path,
+    dbg: Option<&str>,
+    replay: &ReplaySpec,
+    mesen_opt: Option<&Path>,
+) -> Result<CheckResult, String> {
+    let Some(mesen) = mesen_opt else {
+        return Ok(check("emu_replay", "warn", "Mesen 2 not found; skipped replay check"));
+    };
+    let syms = dbg.map(parse_dbg_symbols).unwrap_or_default();
+    let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
+    let tmpdir = crate::make_private_temp_dir("nes_forge_replay")?;
+    let xdg_dir = tmpdir.join("xdg");
+    let metrics_path = tmpdir.join("replay_metrics.txt");
+    let lua_path = tmpdir.join("replay.lua");
+    fs::write(&lua_path, generate_replay_lua(&syms, replay, &metrics_path)).map_err(crate::io_err)?;
+
+    let out = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
+        .output()
+        .map_err(crate::io_err)?;
+    let metrics_text = fs::read_to_string(&metrics_path).ok();
+    let _ = fs::remove_dir_all(&tmpdir);
+
+    let Some(text) = metrics_text else {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        return Ok(check(
+            "emu_replay",
+            "fail",
+            format!("Mesen 2 exited with {:?} without replay metrics; stdout={stdout} stderr={stderr}", out.status.code()),
+        ));
+    };
+
+    let mut max_spr = 0u8;
+    let mut bad_pal = false;
+    let mut apu = 0u32;
+    let mut sig_first = None::<u32>;
+    let mut sig_last = None::<u32>;
+    let mut score = None::<u32>;
+    let mut level = None::<u8>;
+    let mut state = None::<u8>;
+    let mut lag = None::<u8>;
+    for line in text.lines() {
+        let Some((k, v)) = line.split_once('=') else { continue };
+        match k {
+            "max_spr" => max_spr = v.parse().unwrap_or(0),
+            "bad_pal" => bad_pal = v == "true",
+            "apu_writes" => apu = v.parse().unwrap_or(0),
+            "sig_first" => sig_first = v.parse().ok(),
+            "sig_last" => sig_last = v.parse().ok(),
+            "score" => score = v.parse().ok(),
+            "level" => level = v.parse().ok(),
+            "state" => state = v.parse().ok(),
+            "lag" => lag = v.parse().ok(),
+            _ => {}
+        }
+    }
+
+    let mut fails = Vec::new();
+    if bad_pal {
+        fails.push("illegal palette byte detected".into());
+    }
+    let ex = &replay.expect;
+    if let Some(min_sc) = ex.min_score {
+        if score.unwrap_or(0) < min_sc {
+            fails.push(format!("score={score:?} < min_score={min_sc}"));
+        }
+    }
+    if let Some(min_lv) = ex.level_at_least {
+        if level.unwrap_or(0) < min_lv {
+            fails.push(format!("level={level:?} < level_at_least={min_lv}"));
+        }
+    }
+    if let Some(ref allowed) = ex.state_in {
+        if !state.is_some_and(|s| allowed.contains(&s)) {
+            fails.push(format!("state={state:?} not in {allowed:?}"));
+        }
+    }
+    if let Some(max_l) = ex.max_lag {
+        if lag.unwrap_or(u8::MAX) > max_l {
+            fails.push(format!("lag={lag:?} > max_lag={max_l}"));
+        }
+    }
+    if let Some(max_s) = ex.max_sprites {
+        if max_spr > max_s {
+            fails.push(format!("max_spr={max_spr} > max_sprites={max_s}"));
+        }
+    }
+    if let Some(min_a) = ex.min_apu_writes {
+        if apu < min_a {
+            fails.push(format!("apu_writes={apu} < min_apu_writes={min_a}"));
+        }
+    }
+    if let Some(want) = ex.visual_change {
+        let changed = matches!((sig_first, sig_last), (Some(a), Some(b)) if a != b);
+        if changed != want {
+            fails.push(format!("visual_change={changed} != {want}"));
+        }
+    }
+
+    if fails.is_empty() {
+        Ok(check(
+            "emu_replay",
+            "pass",
+            format!("frames={} score={score:?} level={level:?} state={state:?} lag={lag:?} max_spr={max_spr} apu={apu}", replay.frames),
+        ))
+    } else {
+        Ok(check("emu_replay", "fail", fails.join("; ")))
+    }
 }
 
 /// Attach static reachability/placement lint results (platformer or top-down) to a validation report.

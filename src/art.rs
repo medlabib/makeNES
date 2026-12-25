@@ -46,7 +46,9 @@ pub const FONT: &[(char, [u8; 7])] = &[
     ('\'', [0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00]),
 ];
 
-// Shared metatile ids across genres (10 slots: 0..=9).
+pub const MT_COUNT: usize = 13;
+
+// Shared metatile ids across genres (13 slots: 0..=12).
 pub const MT_EMPTY: u8 = 0;
 pub const MT_GRASS: u8 = 1;
 pub const MT_DIRT: u8 = 2;
@@ -57,8 +59,11 @@ pub const MT_ITEM: u8 = 6;
 pub const MT_EXIT: u8 = 7;
 pub const MT_CLOUD: u8 = 8;
 pub const MT_BUSH: u8 = 9;
+pub const MT_QBLOCK: u8 = 10;
+pub const MT_USED: u8 = 11;
+pub const MT_CHECKPOINT: u8 = 12;
 
-// Top-down aliases (reuse slots 0..=9 with genre-specific tiles/collision).
+// Top-down aliases (reuse slots 0..=12 with genre-specific tiles/collision).
 pub const TD_FLOOR: u8 = 0;
 pub const TD_WALL: u8 = 1;
 pub const TD_WATER: u8 = 2;
@@ -69,6 +74,9 @@ pub const TD_ITEM: u8 = 6;
 pub const TD_EXIT: u8 = 7;
 pub const TD_KEY: u8 = 8;
 pub const TD_DECOR: u8 = 9;
+pub const TD_CHEST: u8 = 10;
+pub const TD_FLOOR_ALT: u8 = 11;
+pub const TD_SWITCH: u8 = 12;
 
 // Shmup aliases.
 pub const SH_EMPTY: u8 = 0;
@@ -77,17 +85,17 @@ pub const SH_STAR2: u8 = 2;
 pub const SH_NEBULA: u8 = 3;
 pub const SH_ASTEROID: u8 = 4;
 
-/// Platformer collision classes: 0 empty, 1 solid, 2 platform, 3 hazard, 4 item, 5 exit.
-pub const MT_COLLISION: [u8; 10] = [0, 1, 1, 1, 2, 3, 4, 5, 0, 0];
-pub const MT_PALETTE: [u8; 10] = [3, 0, 0, 1, 1, 1, 2, 2, 3, 0];
+/// Platformer collision classes: 0 empty, 1 solid, 2 platform, 3 hazard, 4 item, 5 exit, 6 qblock, 7 checkpoint.
+pub const MT_COLLISION: [u8; MT_COUNT] = [0, 1, 1, 1, 2, 3, 4, 5, 0, 0, 6, 1, 7];
+pub const MT_PALETTE: [u8; MT_COUNT] = [3, 0, 0, 1, 1, 1, 2, 2, 3, 0, 2, 1, 2];
 
-/// Top-down collision classes: 0 empty, 1 solid, 4 item, 5 exit, 6 door, 7 key, 8 npc.
-pub const TD_COLLISION: [u8; 10] = [0, 1, 1, 6, 1, 8, 4, 5, 7, 0];
-pub const TD_PALETTE: [u8; 10] = [3, 1, 3, 1, 0, 2, 2, 2, 2, 0];
+/// Top-down collision classes: 0 empty, 1 solid, 4 item, 5 exit, 6 door, 7 key, 8 npc, 9 chest.
+pub const TD_COLLISION: [u8; MT_COUNT] = [0, 1, 1, 6, 1, 8, 4, 5, 7, 0, 9, 0, 0];
+pub const TD_PALETTE: [u8; MT_COUNT] = [3, 1, 3, 1, 0, 2, 2, 2, 2, 0, 2, 3, 2];
 
-/// Shmup collision classes (pure scrolling backdrop).
-pub const SH_COLLISION: [u8; 10] = [0; 10];
-pub const SH_PALETTE: [u8; 10] = [3, 3, 3, 3, 1, 0, 0, 0, 0, 0];
+/// Shmup collision classes: asteroids (4) are solid & destructible.
+pub const SH_COLLISION: [u8; MT_COUNT] = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const SH_PALETTE: [u8; MT_COUNT] = [3, 3, 3, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0];
 
 pub const GRASS: &str = "
 1111111111111111 1111111111111111 1311111311111131 2133112213311322
@@ -399,6 +407,63 @@ pub const BULLET_P: &str = "........ ........ ..1111.. 11111111 11111111 ..1111.
 pub const BULLET_E: &str = "........ ..333... .32223.. .32123.. .32223.. ..333... ........ ........";
 /// 8x8 HUD key icon ($93).
 pub const KEY_ICON: &str = "..222... .2...2.. .2...2.. ..222... ...2.... ...222.. ...2.... ...222..";
+/// 8x8 horizontal sword slash ($A8).
+pub const SLASH_H: &str = "........ ..1111.. 11111111 22222221 22222221 11111111 ..1111.. ........";
+/// 8x8 vertical sword slash ($A9).
+pub const SLASH_V: &str = "..1122.. .112211. .112211. .112211. .112211. .112211. ..1111.. ...11...";
+/// 8x8 shmup weapon power-up orb ($AA).
+pub const POWER_ORB: &str = "..2222.. .211112. 21222112 21212112 21222112 21211112 .211112. ..2222..";
+/// 8x8 enemy heart drop pickup ($AB).
+pub const HEART_DROP: &str = ".11.11.. 1221221. 1222221. 1222221. .12221.. ..121... ...1.... ........";
+/// 8x8 boss HP pip icon ($AC).
+pub const BOSS_PIP: &str = "........ .22222.. .21112.. .21112.. .22222.. .22222.. ........ ........";
+/// 8x8 moving platform segment ($AD).
+pub const MPLAT_TILE: &str = "11111111 12222221 21212121 11111111 ..1..1.. ........ ........ ........";
+/// 8x8 orbiting shield glint ($AE).
+pub const SHIELD_ORB: &str = "........ ...11... ..1221.. .12..21. .12..21. ..1221.. ...11... ........";
+/// 8x8 title screen cursor arrow ($AF).
+pub const CURSOR_ARROW: &str = "11...... 1211.... 122211.. 1222221. 122211.. 1211.... 11...... ........";
+
+/// Platformer '?' mystery reward block ($0A = 10).
+pub const QBLOCK_ART: &str = "
+3333333333333333 3222222222222223 3211111111111123 3212211111221123
+3212222222221123 3212211112221123 3211111112221123 3211111222111123
+3211111221111123 3211111111111123 3211111221111123 3211111221111123
+3211111111111123 3212211111221123 3222222222222223 3333333333333333";
+
+/// Platformer spent '?' block ($0B = 11).
+pub const USED_BLOCK_ART: &str = "
+3333333333333333 3222222222222223 3212222222222123 3222222222222223
+3222222222222223 3222222222222223 3222222222222223 3222222222222223
+3222222222222223 3222222222222223 3222222222222223 3222222222222223
+3222222222222223 3212222222222123 3222222222222223 3333333333333333";
+
+/// Platformer checkpoint pennant banner ($0C = 12).
+pub const CHECKPOINT_ART: &str = "
+.33............. .3322222........ .332111222...... .33211111222....
+.332111111122... .332111222...... .3322222........ .33.............
+.33............. .33............. .33............. .33.............
+.33............. .33............. 3333............ 3333............";
+
+/// Top-down gilded treasure chest ($0A = 10).
+pub const TD_CHEST_ART: &str = "
+................ ..333333333333.. .32222222222223. .32111111111123.
+.32222222222223. .33333311333333. .32222211222223. .32222233222223.
+.32222222222223. .32222222222223. .32222222222223. .32222222222223.
+..333333333333.. ................ ................ ................";
+
+/// 2-frame 16x16 starburst/smoke explosion VFX ($A0..$A3, $A4..$A7).
+pub const VFX_BOOM_0: &str = "
+.......11....... ......1221...... ..1...1221...1.. ...12.1221.21...
+....12122121.... .11..221122..11. 1222211111122221 1221111111111221
+1221111111111221 1222211111122221 .11..221122..11. ....12122121....
+...12.1221.21... ..1...1221...1.. ......1221...... .......11.......";
+
+pub const VFX_BOOM_1: &str = "
+..2..........2.. ...2..2222..2... .....21..12..... ...21..11..12...
+..21..1..1..12.. ....1..22..1.... .22.1.2..2.1.22. .21..2....2..12.
+.21..2....2..12. .22.1.2..2.1.22. ....1..22..1.... ..21..1..1..12..
+...21..11..12... .....21..12..... ...2..2222..2... ..2..........2..";
 
 /// Built-in flying enemy sprite (used by platformer `'F'` spawns and SPR3 palette).
 pub const FLYER_BAT: Actor = Actor {
@@ -416,6 +481,25 @@ pub const FLYER_BAT: Actor = Actor {
 ................ ......3333...... .....322223..... ..3332212212233.
 .32222222222223. 3222222222222223 3223.322223.3223 .33..322223..33.
 ......3..3...... ................ ................ ................",
+    ],
+};
+
+/// Built-in 16x16 horned boss sprite ($B0..$B7).
+pub const BOSS_DEFAULT: Actor = Actor {
+    name: "guardian",
+    keywords: &["boss", "guardian", "lich"],
+    colors: [0x30, 0x16, 0x0F],
+    frames: [
+        "
+.33..........33. .313..3333..313. ..313322223313.. ..322222222223..
+.32221122112223. .32223122132223. .3222222222223.. ..322111111223..
+.33222333322233. 3223222222223223 3223222222223223 .33322222222333.
+...3222332223... ...3223..3223... ...3333..3333... ................",
+        "
+33............33 313...3333...313 ..313322223313.. ..322222222223..
+.32221122112223. .32223122132223. .3222222222223.. ..322311113223..
+3223223333223223 3223222222223223 .33322222222333. ...3222222223...
+...3222332223... ..3223....3223.. ..3333....3333.. ................",
     ],
 };
 

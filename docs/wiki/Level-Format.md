@@ -14,9 +14,14 @@ Levels can be supplied as **ASCII `.txt`** files (multiple levels separated by a
 | `P` | Player start (required) | Player start (required) | Player start (optional) |
 | `X` | Exit portal (required) | Exit stairs (required) | Optional |
 | `E` | Ground walker enemy | Enemy spawn | Enemy wave spawn |
-| `F` | Flying enemy (Moon Bat) | — | — |
+| `F` | Flying enemy (Moon Bat) | Chaser wisp | Dive-bomber enemy |
+| `J` | Jumper enemy (2 HP) | Armored guard (3 HP) | Heavy cruiser (3 HP, drop) |
+| `G` | Stage boss (6 HP) | Dungeon Guardian Boss (6 HP) | Void Dreadnought Boss (8 HP) |
+| `M` | Moving platform | — | — |
+| `?` / `U` | Question / used block | — | — |
+| `C` | Checkpoint flag | Treasure chest (solid) | — |
 | `#` | Ground (top row becomes grass/parapet) | Solid wall | — |
-| `B` | Brick block | — | — |
+| `B` | Brick block (breakable) | — | — |
 | `=` | One-way platform | — | — |
 | `^` | Spikes hazard | — | — |
 | `o` | Collectible item | Collectible item | — |
@@ -24,12 +29,12 @@ Levels can be supplied as **ASCII `.txt`** files (multiple levels separated by a
 | `b` | Ground decor/lantern | Floor decor | — |
 | `~` | — | Water barrier | — |
 | `D` | — | Locked door | — |
-| `T` | — | Tree obstacle | — |
-| `N` | — | NPC | — |
+| `T` | — | Tree/pillar obstacle | — |
+| `N` | — | NPC (opens `ST_DIALOG`) | — |
 | `K` | — | Key | — |
 | `*` / `+` | — | — | Star layer 1 / 2 |
 | `n` | — | — | Nebula metatile |
-| `A` | — | — | Asteroid metatile |
+| `A` | — | — | Asteroid (collidable & destructible) |
 
 ## JSON Format
 
@@ -46,7 +51,8 @@ Levels can be supplied as **ASCII `.txt`** files (multiple levels separated by a
 }
 ```
 
-- `kind: 0` = ground walker (`E`), `kind: 1` = flying enemy (`F`, sets bit `0x80`). Values outside `0..=1`, `start.kind != 0`, `entity.col >= width`, and `entity.row >= 15` are rejected with an error.
+- Metatile IDs `0..=12` are valid (slots `10..=12` map to `?`/`U`/`C` in `platformer` and chest/alt floor/switch in `top-down`).
+- `kind: 0` = basic (`E`, `0x00`), `kind: 1` = flyer/wisp/dive-bomber (`F`, `0x80`), `kind: 2` = jumper/armored/cruiser (`J`, `0x40`), `kind: 3` = boss (`G`, `0x20`), `kind: 4` = moving platform (`M`, `0x60`). Values outside `0..=4`, `start.kind != 0`, `entity.col >= width`, and `entity.row >= 15` are rejected with an error.
 
 ## Static Level Linter (`level_lint`)
 
@@ -54,12 +60,12 @@ When building a `platformer` with `--validate`, **makeNES** checks every level u
 
 - `spawn_pit` — player starts over a pit or with an open pit immediately left of col `0..=2`
 - `edge_exit` — exit sits on the final column without a courtyard margin
-- `enemy_over_pit` — ground walker spawns with no solid/platform support below (flyers exempt)
+- `enemy_over_pit` — ground walker spawns with no solid/platform support below (flyers, jumpers, bosses, and moving platforms exempt)
 - `floating_decor` — `b` decor tile floats with no support below
 - `unreachable_exit` — no valid jump path from `P` to `X`
 - `unreachable_platform` — one-way platform run cannot be reached from `P`
 
-When building a `top-down` level with `--validate`, **makeNES** checks key/door reachability and softlocks:
+When building a `top-down` level with `--validate`, **makeNES** checks key/door reachability and softlocks across linear or 2D `room_cols` grids (blocking horizontal wraps across grid rows and linking open north/south doorway columns):
 
-- `spawn_blocked` — player starts on a solid wall, water, tree, NPC, or locked door
+- `spawn_blocked` — player starts on a solid wall, water, tree, NPC, chest, or locked door
 - `unreachable_exit` — no walkable path from `P` to `X` (doors unlock only if a `K` key is reachable first)

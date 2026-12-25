@@ -399,6 +399,51 @@ MT_LANTERN = [
 ]
 
 
+# Star Tyrant Boss (boss.png, 32x16 -> SPR3)
+BOSS_PAL = {
+    ".": T,
+    "K": K,
+    "M": (255, 87, 255, 255),   # $24 royal magenta armor
+    "Y": (232, 233, 144, 255),  # $38 golden crown & glowing eyes
+}
+BOSS_0 = [
+    "................",
+    ".KK..YY..YY..KK.",
+    "KMMKYYYYYYYYKMMK",
+    "KMMMMMMMMMMMMMMK",
+    "KMMKMMMMMMMMKMMK",
+    "KMKYKMMMMMMKYKMK",
+    ".KMMKKKKKKKKMMK.",
+    ".KMMMMYYYYMMMMK.",
+    "KMMMMMMMMMMMMMMK",
+    "KMMKMMMMMMMMKMMK",
+    "KMMKMMYYYYMMKMMK",
+    "KMMKMMMMMMMMKMMK",
+    ".KK.KMMKKMMK.KK.",
+    "....KMM..MMK....",
+    "...KMMM..MMMK...",
+    "...KKKK..KKKK...",
+]
+BOSS_1 = [
+    ".KK..YY..YY..KK.",
+    "KMMKYYYYYYYYKMMK",
+    "KMMMMMMMMMMMMMMK",
+    "KMMKMMMMMMMMKMMK",
+    "KMKYKMMMMMMKYKMK",
+    ".KMMKKKKKKKKMMK.",
+    "KKMMMMYYYYMMMMKK",
+    "KMMMMMMMMMMMMMMK",
+    "KMMKMMMMMMMMKMMK",
+    "KMMKMMMMMMMMKMMK",
+    ".KK.KMMYYYYK.KK.",
+    "....KMMMMMMK....",
+    "...KMMK..KMMK...",
+    "...KMMK..KMMK...",
+    "..KMMM....MMMK..",
+    "..KKKK....KKKK..",
+]
+
+
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
     w, h, px = concat_horiz([WIZARD_CAT_0, WIZARD_CAT_1, WIZARD_CAT_JUMP], PLAYER_PAL)
@@ -409,6 +454,9 @@ def main() -> None:
 
     w, h, px = concat_horiz([MOON_BAT_0, MOON_BAT_1], FLYER_PAL)
     write_png(os.path.join(OUT_DIR, "flyer.png"), w, h, px)
+
+    w, h, px = concat_horiz([BOSS_0, BOSS_1], BOSS_PAL)
+    write_png(os.path.join(OUT_DIR, "boss.png"), w, h, px)
 
     w, h, px = render_grid(STAR_SHARD, ITEM_PAL)
     write_png(os.path.join(OUT_DIR, "item.png"), w, h, px)

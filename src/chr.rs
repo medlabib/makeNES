@@ -6,12 +6,12 @@ use crate::spec::GameSpec;
 
 pub struct ChrData {
     pub chr: [u8; 8192],
-    pub mt_tl: [u8; 10],
-    pub mt_tr: [u8; 10],
-    pub mt_bl: [u8; 10],
-    pub mt_br: [u8; 10],
-    pub mt_col: [u8; 10],
-    pub mt_pal: [u8; 10],
+    pub mt_tl: [u8; art::MT_COUNT],
+    pub mt_tr: [u8; art::MT_COUNT],
+    pub mt_bl: [u8; art::MT_COUNT],
+    pub mt_br: [u8; art::MT_COUNT],
+    pub mt_col: [u8; art::MT_COUNT],
+    pub mt_pal: [u8; art::MT_COUNT],
     pub palettes: [u8; 32],
     pub bg_tiles_used: usize,
     pub spr_tiles_used: usize,
@@ -135,7 +135,9 @@ pub fn build_level_palettes(
     let p_col = overrides.and_then(|o| o.player_colors).unwrap_or(player.colors);
     let e_col = overrides.and_then(|o| o.enemy_colors).unwrap_or(enemy.colors);
     let i_col = overrides.and_then(|o| o.item_colors).unwrap_or(item.colors);
-    let f_col = overrides.and_then(|o| o.flyer_colors).unwrap_or(art::FLYER_BAT.colors);
+    let f_col = overrides
+        .and_then(|o| o.flyer_colors.or(o.boss_colors))
+        .unwrap_or(art::FLYER_BAT.colors);
 
     let count = num_levels.max(1);
     let mut out = Vec::with_capacity(count);
@@ -196,12 +198,12 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     free_slots.retain(|&s| !bg_used[s as usize]);
     let mut free_pos = 0usize;
 
-    let mut mt_tl = [0u8; 10];
-    let mut mt_tr = [0u8; 10];
-    let mut mt_bl = [0u8; 10];
-    let mut mt_br = [0u8; 10];
+    let mut mt_tl = [0u8; art::MT_COUNT];
+    let mut mt_tr = [0u8; art::MT_COUNT];
+    let mut mt_bl = [0u8; art::MT_COUNT];
+    let mut mt_br = [0u8; art::MT_COUNT];
 
-    let (metatile_art, mt_col, base_mt_pal): ([&str; 9], [u8; 10], [u8; 10]) = match spec.genre.as_str() {
+    let (metatile_art, mt_col, base_mt_pal): ([&str; 12], [u8; art::MT_COUNT], [u8; art::MT_COUNT]) = match spec.genre.as_str() {
         "top-down" => (
             [
                 art::BRICK,
@@ -212,6 +214,9 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
                 item.art,
                 art::EXIT,
                 art::TD_KEY_ART,
+                art::BUSH,
+                art::TD_CHEST_ART,
+                art::BUSH,
                 art::BUSH,
             ],
             art::TD_COLLISION,
@@ -228,6 +233,9 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
                 art::SH_STAR1_ART,
                 art::SH_STAR2_ART,
                 art::SH_STAR1_ART,
+                art::SH_STAR1_ART,
+                art::SH_STAR1_ART,
+                art::SH_STAR1_ART,
             ],
             art::SH_COLLISION,
             art::SH_PALETTE,
@@ -243,19 +251,31 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
                 art::EXIT,
                 art::CLOUD,
                 art::BUSH,
+                art::QBLOCK_ART,
+                art::USED_BLOCK_ART,
+                art::CHECKPOINT_ART,
             ],
             art::MT_COLLISION,
             art::MT_PALETTE,
         ),
     };
-    let mt_pal = spec.mt_palettes.unwrap_or(base_mt_pal);
+    let mut mt_pal = base_mt_pal;
+    if let Some(ref custom) = spec.mt_palettes {
+        for (i, &p) in custom.iter().enumerate() {
+            mt_pal[i] = p;
+        }
+    }
 
     for (i, art_str) in metatile_art.iter().enumerate() {
         let mt_id = i + 1;
         let quads = if mt_id == 6 && overrides.and_then(|o| o.item_tiles).is_some() {
             overrides.unwrap().item_tiles.unwrap()
-        } else if let Some(ov_mt) = overrides.and_then(|o| o.metatile_overrides[i]) {
-            ov_mt
+        } else if i < 9 {
+            if let Some(ov_mt) = overrides.and_then(|o| o.metatile_overrides[i]) {
+                ov_mt
+            } else {
+                split_16x16(art_str)?
+            }
         } else {
             split_16x16(art_str)?
         };
@@ -286,7 +306,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     // Sprite table ($1000-$1FFF).
     let mut spr_used = 0usize;
     for &(ch, rows) in art::FONT {
-        if ch.is_ascii_digit() || matches!(ch, '-' | 'P' | 'A' | 'U' | 'S' | 'E') {
+        if ch.is_ascii_digit() || matches!(ch, '-' | 'P' | 'A' | 'U' | 'S' | 'E' | 'B' | 'H' | 'I' | 'C' | 'W') {
             write_tile(&mut chr, 1, ch as u8, &encode_font_glyph(rows));
             spr_used += 1;
         }
@@ -332,6 +352,44 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
         write_tile(&mut chr, 1, 0x9C + i as u8, tile);
     }
     spr_used += 4;
+
+    // VFX explosion frames ($A0..=$A7).
+    let boom0 = split_16x16(art::VFX_BOOM_0)?;
+    let boom1 = split_16x16(art::VFX_BOOM_1)?;
+    for i in 0..4 {
+        write_tile(&mut chr, 1, 0xA0 + i as u8, &boom0[i]);
+        write_tile(&mut chr, 1, 0xA4 + i as u8, &boom1[i]);
+    }
+    spr_used += 8;
+
+    // 8x8 action & HUD icons ($A8..=$AF).
+    for (i, icon) in [
+        art::SLASH_H,
+        art::SLASH_V,
+        art::POWER_ORB,
+        art::HEART_DROP,
+        art::BOSS_PIP,
+        art::MPLAT_TILE,
+        art::SHIELD_ORB,
+        art::CURSOR_ARROW,
+    ]
+    .iter()
+    .enumerate()
+    {
+        write_tile(&mut chr, 1, 0xA8 + i as u8, &encode_8x8_art(icon)?);
+    }
+    spr_used += 8;
+
+    // Boss 16x16 sprite frames ($B0..=$B7).
+    let bf = match overrides.and_then(|o| o.boss_frames) {
+        Some(frames) => frames,
+        None => [split_16x16(art::BOSS_DEFAULT.frames[0])?, split_16x16(art::BOSS_DEFAULT.frames[1])?],
+    };
+    for i in 0..4 {
+        write_tile(&mut chr, 1, 0xB0 + i as u8, &bf[0][i]);
+        write_tile(&mut chr, 1, 0xB4 + i as u8, &bf[1][i]);
+    }
+    spr_used += 8;
 
     Ok(ChrData {
         chr,

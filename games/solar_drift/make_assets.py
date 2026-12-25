@@ -248,6 +248,50 @@ SH_ASTEROID = [
 
 EMPTY_MT = ["." * 16 for _ in range(16)]
 
+# Void Dreadnought Boss (boss.png, 32x16 -> SPR3)
+BOSS_PAL = {
+    ".": T,
+    "S": M,                   # $10 armored steel hull
+    "R": (199, 46, 0, 255),   # $16 crimson core & cannons
+    "Y": (250, 210, 80, 255), # $28 plasma vents
+}
+BOSS_0 = [
+    "....SSSSSSSS....",
+    "..SSSRRRRRRSSS..",
+    ".SSRRYYYYYYRRSS.",
+    "SSSRYYYYYYYYRSSS",
+    "SRRYYRRRRRRYYRRS",
+    "SSSSSSSSSSSSSSSS",
+    "YRRSSRRSSRRSSRR.",
+    "YYRSSRRYYYYRRSS.",
+    "YYRSSRRYYYYRRSS.",
+    "YRRSSRRSSRRSSRR.",
+    "SSSSSSSSSSSSSSSS",
+    "SRRYYRRRRRRYYRRS",
+    "SSSRYYYYYYYYRSSS",
+    ".SSRRYYYYYYRRSS.",
+    "..SSSRRRRRRSSS..",
+    "....SSSSSSSS....",
+]
+BOSS_1 = [
+    "....SSSSSSSS....",
+    "..SSSRRRRRRSSS..",
+    ".SSRRYYYYYYRRSS.",
+    "SSSRYRRRRRRYRSSS",
+    "SRRYYRRRRRRYYRRS",
+    "SSSSSSSSSSSSSSSS",
+    "RRRSSYYSSYYSSRR.",
+    "YYRSSRRRRRRRRSS.",
+    "YYRSSRRRRRRRRSS.",
+    "RRRSSYYSSYYSSRR.",
+    "SSSSSSSSSSSSSSSS",
+    "SRRYYRRRRRRYYRRS",
+    "SSSRYRRRRRRYRSSS",
+    ".SSRRYYYYYYRRSS.",
+    "..SSSRRRRRRSSS..",
+    "....SSSSSSSS....",
+]
+
 
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -256,6 +300,9 @@ def main() -> None:
 
     w, h, px = concat_horiz([UFO_0, UFO_1], UFO_PAL)
     write_png(os.path.join(OUT_DIR, "enemy.png"), w, h, px)
+
+    w, h, px = concat_horiz([BOSS_0, BOSS_1], BOSS_PAL)
+    write_png(os.path.join(OUT_DIR, "boss.png"), w, h, px)
 
     w, h, px = render_grid(SOLAR_CORE, ITEM_PAL)
     write_png(os.path.join(OUT_DIR, "item.png"), w, h, px)

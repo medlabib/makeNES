@@ -29,22 +29,29 @@ Generate verified `ca65` `.byte` tables with [`scripts/compose_nes.py`](scripts/
 # Print canonical 27-note NTSC table (0 = rest, 1..27 = C3..G5)
 python3 skills/nes-music/scripts/compose_nes.py --table
 
-# Convert a 32-step melody or bassline to ca65 .byte rows
+# Convert a 32/64-step melody or bassline to ca65 .byte rows
 python3 skills/nes-music/scripts/compose_nes.py \
   --label BGM_LEAD \
   --track "G4 - A4 Bb4 C5 - Bb4 A4 G4 - - G4 A4 - Bb4 - C5 - D5 C5 Bb4 - A4 G4 F4 - G4 - A4 - - -"
+
+# Export a ready-to-use MusicSpec JSON for `nes-forge build --music music.json`
+python3 skills/nes-music/scripts/compose_nes.py --json --preset top-down --tempo 9 --out music.json
 ```
 
-## 3. Genre Composition Recipes
+## 3. Data-Driven `MusicSpec` JSON (`--music`)
 
-- **`platformer` (`C minor`, ~140 BPM, `mus_t = 8` frames/step):** energetic pentatonic melody on Pulse 1, rolling triad arpeggio on Pulse 2, pulsing octave-drop bass on Triangle, driving `kick-hat-snare-hat` rock groove on Noise.
-- **`top-down` (`D Dorian`, ~112 BPM, `mus_t = 10` frames/step):** sparse atmospheric melody on Pulse 1, gentle half-time arpeggio on Pulse 2, pedal ostinato on Triangle, restrained shaker/soft kick on Noise.
-- **`shmup` (`E minor`, ~160 BPM, `mus_t = 7` frames/step):** relentless arcade hook on Pulse 1, 16th-feel chord arpeggios on Pulse 2, pumping root-note bass on Triangle, snappy kick/snare/hat pulse on Noise.
+All three engines support **3 songs × 64 steps** (`main`, optional `alt`, optional `boss` with A/B sections; 32-step tracks are auto-tiled to 64 steps), `tempo` (`3..=24` frames/step), `win_jingle`/`die_jingle` (`1..=16` notes), plus automatic software decay envelopes (`ENV_LEAD`/`ENV_HARM`) and a built-in `JINGLE_1UP`. Pass `--music music.json` on the CLI, `"music": "music.json"` over MCP, or embed `"music": { ... }` directly inside `spec.json`.
 
-## 4. 6502 Safety Rules for Audio Code
+## 4. Genre Composition Recipes
 
-1. **Preserve `X` and `Y` across `jsr play_sfx`!** `play_sfx` clobbers `A`, `X`, and `Y`. Inside any enemy or bullet loop (`ldx #0 ... inx`), wrap `jsr play_sfx` inside `txa / pha ... pla / tax`.
+- **`platformer` (`C minor`, ~140 BPM, `tempo = 8` frames/step):** energetic pentatonic melody on Pulse 1, rolling triad arpeggio on Pulse 2, pulsing octave-drop bass on Triangle, driving `kick-hat-snare-hat` rock groove on Noise.
+- **`top-down` (`D Dorian`, ~112 BPM, `tempo = 10` frames/step):** sparse atmospheric melody on Pulse 1, gentle half-time arpeggio on Pulse 2, pedal ostinato on Triangle, restrained shaker/soft kick on Noise.
+- **`shmup` (`E minor`, ~160 BPM, `tempo = 7` frames/step):** relentless arcade hook on Pulse 1, 16th-feel chord arpeggios on Pulse 2, pumping root-note bass on Triangle, snappy kick/snare/hat pulse on Noise.
+
+## 5. 6502 Safety Rules for Audio Code
+
+1. **Preserve `X` and `Y` across `jsr play_sfx`!** `play_sfx` clobbers `A`, `X`, and `Y`. Inside any enemy or bullet loop (`ldx #0 ... inx`), save `X` in `ent_i` or on the stack.
 2. **Silence cleanly on Pause & Title:** Call `silence_apu` (`$4000/$4004/$400C = $30`, `$4008 = $00`) whenever entering `ST_TITLE` or `ST_PAUSE`.
 3. **Ducking, never clobbering:** Never write a BGM note to Pulse 1/2 or Noise while its matching `sfx_*_t > 0`; decrement all duck timers once per frame inside `update_audio`.
-4. **Loop length:** Keep `BGM_LEAD`, `BGM_HARM`, `BGM_BASS`, and `BGM_DRUM` exactly **32 bytes** each (masked with `and #$1F`). Terminate `JINGLE_WIN` and `JINGLE_DIE` with `$FF`.
-5. **Verify in Mesen 2:** After editing `asm/*.s`, confirm `emu_lag_frames == 0` (audio runs comfortably inside the main loop well under vblank).
+4. **Loop length:** Keep compiled `SONG_*_LEAD`, `HARM`, `BASS`, and `DRUM` tables **64 bytes** each (masked with `and #$3F`). Terminate jingles with `$FF`.
+5. **Verify in Mesen 2:** After editing `asm/*.s` or `music.json`, confirm `emu_audio` passes (`apu_writes > 0`) and `emu_lag_frames == 0`.

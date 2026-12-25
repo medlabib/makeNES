@@ -34,6 +34,10 @@ enum Commands {
         assets: Option<PathBuf>,
         #[arg(long)]
         levels: Option<PathBuf>,
+        #[arg(long)]
+        music: Option<PathBuf>,
+        #[arg(long)]
+        replay: Option<PathBuf>,
         #[arg(long, short, default_value = "out.nes")]
         output: PathBuf,
         #[arg(long)]
@@ -60,6 +64,8 @@ enum Commands {
         dbg: Option<PathBuf>,
         #[arg(long, default_value = "platformer")]
         genre: String,
+        #[arg(long)]
+        replay: Option<PathBuf>,
         #[arg(long)]
         screenshot: Option<PathBuf>,
         #[arg(long)]
@@ -165,7 +171,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(true)
         }
-        Commands::Build { idea, spec: spec_path, assets, levels, output, dbg, genre, mapper, seed, source, validate: do_val, screenshot, report } => {
+        Commands::Build { idea, spec: spec_path, assets, levels, music, replay, output, dbg, genre, mapper, seed, source, validate: do_val, screenshot, report } => {
             let mut sp = match (idea, spec_path) {
                 (Some(ref i), None) => spec::plan(i, seed),
                 (None, Some(ref p)) => {
@@ -184,6 +190,12 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             if let Some(m) = mapper {
                 sp.mapper = m;
+            }
+            if let Some(ref mp) = music {
+                let raw = read_text(mp)?;
+                let mspec: crate::music::MusicSpec =
+                    serde_json::from_str(&raw).map_err(|e| format!("parse {}: {e}", mp.display()))?;
+                sp.music = Some(mspec);
             }
             for note in &sp.notes {
                 eprintln!("note: {note}");
@@ -222,10 +234,18 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 out.sha256
             );
 
-            if do_val || screenshot.is_some() || report.is_some() {
+            if do_val || replay.is_some() || screenshot.is_some() || report.is_some() {
                 let mut rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
                 if sp.genre == "platformer" || sp.genre == "top-down" {
                     validate::append_level_lint(&mut rep, &out.level_issues);
+                }
+                if let Some(ref rp_path) = replay {
+                    let rspec = validate::parse_replay(&read_text(rp_path)?)?;
+                    let rchk = validate::validate_replay(&output, Some(&out.dbg), &rspec)?;
+                    if rchk.status == "fail" {
+                        rep.passed = false;
+                    }
+                    rep.checks.push(rchk);
                 }
                 print_report(&rep);
                 if let Some(ref rp) = report {
@@ -235,12 +255,12 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(true)
         }
-        Commands::Validate { rom, dbg, genre, screenshot, report } => {
+        Commands::Validate { rom, dbg, genre, replay, screenshot, report } => {
             let dbg_text = match dbg {
                 Some(ref p) => Some(read_text(p)?),
                 None => crate::dbg_path_for(&rom).and_then(|p| read_text(&p).ok()),
             };
-            let rep = validate::validate_rom_with_mesen(
+            let mut rep = validate::validate_rom_with_mesen(
                 &rom,
                 dbg_text.as_deref(),
                 None,
@@ -249,6 +269,14 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 screenshot.as_deref(),
                 validate::find_mesen().as_deref(),
             )?;
+            if let Some(ref rp_path) = replay {
+                let rspec = validate::parse_replay(&read_text(rp_path)?)?;
+                let rchk = validate::validate_replay(&rom, dbg_text.as_deref(), &rspec)?;
+                if rchk.status == "fail" {
+                    rep.passed = false;
+                }
+                rep.checks.push(rchk);
+            }
             print_report(&rep);
             if let Some(ref rp) = report {
                 write_report(rp, &rep)?;

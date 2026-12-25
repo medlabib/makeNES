@@ -131,8 +131,8 @@ impl Level {
                 return Err(format!("JSON row {r} has length {}, expected {}", row.len(), lj.width));
             }
             for (c, &mt) in row.iter().enumerate() {
-                if mt > 9 {
-                    return Err(format!("invalid metatile id {mt} at row {r}, col {c} (max 9)"));
+                if mt >= MT_COUNT as u8 {
+                    return Err(format!("invalid metatile id {mt} at row {r}, col {c} (max {})", MT_COUNT - 1));
                 }
                 grid[c][r + off] = mt;
             }
@@ -151,11 +151,15 @@ impl Level {
             if e.row as usize >= ROWS {
                 return Err("JSON entity row out of bounds".into());
             }
-            if e.kind > 1 {
-                return Err(format!("invalid JSON entity kind {} (expected 0 or 1)", e.kind));
-            }
-            let r = if e.kind != 0 { e.row | 0x80 } else { e.row };
-            ents.push((e.col, r));
+            let flag = match e.kind {
+                0 => 0x00,
+                1 => 0x80,
+                2 => 0x40,
+                3 => 0x20,
+                4 => 0x60,
+                _ => return Err(format!("invalid JSON entity kind {} (expected 0..=4)", e.kind)),
+            };
+            ents.push((e.col, e.row | flag));
         }
         if ents.len() > 64 {
             return Err(format!("level has {} enemies, max 64", ents.len()));
@@ -170,9 +174,10 @@ impl Level {
     }
 
     /// Legend:
-    /// - platformer: `#` ground, `B` brick, `=` platform, `^` spikes, `o` item, `E` walker, `F` flyer, `P` start, `X` exit, `c` cloud, `b` bush.
-    /// - top-down: `#` wall, `~` water, `D` locked door, `T` tree, `N` NPC, `o` item, `K` key, `E` enemy, `P` start, `X` exit, `b` decor.
-    /// - shmup: `*` star1, `+` star2, `n` nebula, `A` asteroid, `E` enemy spawn, `P` start (optional), `X` exit (optional).
+    /// - shared: `E` basic enemy, `J` heavy/jumper/armored, `G` stage boss, `P` start, `X` exit.
+    /// - platformer: `#` ground, `B` brick, `=` platform, `^` spikes, `o` item, `F` flyer, `M` moving platform, `?` qblock, `U` used block, `C` checkpoint, `c` cloud, `b` bush.
+    /// - top-down: `#` wall, `~` water, `D` locked door, `T` tree, `N` NPC, `o` item, `K` key, `C` chest, `F` chaser wisp, `b` decor.
+    /// - shmup: `*` star1, `+` star2, `n` nebula, `A` asteroid, `F` dive-bomber.
     pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
         if !["platformer", "top-down", "shmup"].contains(&genre) {
             return Err(format!("unknown genre '{genre}' (expected platformer, top-down, or shmup)"));
@@ -207,8 +212,20 @@ impl Level {
                         lv.ents.push((c as u8, row as u8));
                         MT_EMPTY
                     }
-                    ("platformer", 'F') => {
+                    (_, 'F') => {
                         lv.ents.push((c as u8, (row as u8) | 0x80));
+                        MT_EMPTY
+                    }
+                    (_, 'J') => {
+                        lv.ents.push((c as u8, (row as u8) | 0x40));
+                        MT_EMPTY
+                    }
+                    (_, 'G') => {
+                        lv.ents.push((c as u8, (row as u8) | 0x20));
+                        MT_EMPTY
+                    }
+                    ("platformer", 'M') => {
+                        lv.ents.push((c as u8, (row as u8) | 0x60));
                         MT_EMPTY
                     }
                     (_, 'X') => {
@@ -223,6 +240,7 @@ impl Level {
                     ("top-down", 'o') => TD_ITEM,
                     ("top-down", 'K') => TD_KEY,
                     ("top-down", 'b') => TD_DECOR,
+                    ("top-down", 'C') => TD_CHEST,
                     ("shmup", '*') => SH_STAR1,
                     ("shmup", '+') => SH_STAR2,
                     ("shmup", 'n') => SH_NEBULA,
@@ -237,6 +255,9 @@ impl Level {
                     ("platformer", 'o') => MT_ITEM,
                     ("platformer", 'c') => MT_CLOUD,
                     ("platformer", 'b') => MT_BUSH,
+                    ("platformer", '?') => MT_QBLOCK,
+                    ("platformer", 'U') => MT_USED,
+                    ("platformer", 'C') => MT_CHECKPOINT,
                     _ => return Err(format!("unknown level char '{ch}' at row {r}, col {c}")),
                 };
                 lv.grid[c][row] = mt;
@@ -347,13 +368,13 @@ impl Level {
         let cols = (screens * 16).clamp(32, MAX_COLS);
         let mut g = vec![[SH_EMPTY; ROWS]; cols];
         let mut rng = Rng::new(seed ^ ((idx as u64 + 1) << 40));
-        for col in &mut g {
+        for (ci, col) in g.iter_mut().enumerate() {
             for cell in col.iter_mut() {
                 match rng.below(100) {
                     0..=7 => *cell = SH_STAR1,
                     8..=10 => *cell = SH_STAR2,
                     11 => *cell = SH_NEBULA,
-                    12 => *cell = SH_ASTEROID,
+                    12 if ci >= 8 => *cell = SH_ASTEROID,
                     _ => {}
                 }
             }
@@ -463,7 +484,12 @@ impl Level {
 
 fn is_support_tile(mt: u8) -> bool {
     let cls = MT_COLLISION[mt as usize];
-    cls == 1 || cls == 2
+    cls == 1 || cls == 2 || cls == 6
+}
+
+fn is_solid_tile(mt: u8) -> bool {
+    let cls = MT_COLLISION[mt as usize];
+    cls == 1 || cls == 6
 }
 
 /// Statically check a platformer level for pit spawns, edge-clipped exits, enemies/decor over pits,
@@ -493,8 +519,8 @@ pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
     }
 
     for &(ec_u8, er_raw) in &lv.ents {
-        if (er_raw & 0x80) != 0 {
-            continue; // Flyers cross pits freely.
+        if (er_raw & 0xE0) != 0 {
+            continue; // Flyers, bosses, jumpers, and moving platforms bypass walker pit lint.
         }
         let (ec, er) = (ec_u8 as usize, er_raw as usize);
         if er + 1 >= ROWS || !is_support_tile(lv.grid[ec][er + 1]) {
@@ -512,7 +538,7 @@ pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
 
     let is_standable = |c: usize, r: usize| -> bool {
         r + 1 < ROWS
-            && MT_COLLISION[lv.grid[c][r] as usize] != 1
+            && !is_solid_tile(lv.grid[c][r])
             && MT_COLLISION[lv.grid[c][r] as usize] != 3
             && is_support_tile(lv.grid[c][r + 1])
     };
@@ -549,7 +575,7 @@ pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
                     let lo_r = r.min(r2).saturating_sub(3);
                     let hi_r = r.max(r2);
                     for col_slice in lv.grid.iter().take(hi_c).skip(lo_c + 1) {
-                        if !(lo_r..=hi_r).any(|mr| MT_COLLISION[col_slice[mr] as usize] != 1) {
+                        if !(lo_r..=hi_r).any(|mr| !is_solid_tile(col_slice[mr])) {
                             clear = false;
                             break;
                         }
@@ -611,14 +637,15 @@ pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
     issues
 }
 
-fn topdown_bfs(lv: &Level, unlock_doors: bool) -> (Vec<[bool; ROWS]>, bool) {
+fn topdown_bfs(lv: &Level, unlock_doors: bool, room_cols: Option<u8>) -> (Vec<[bool; ROWS]>, bool) {
     let cols = lv.cols();
+    let num_rooms = cols / 16;
     let mut visited = vec![[false; ROWS]; cols];
     let mut queue = VecDeque::new();
     let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
     let can_enter = |mt: u8| {
         let cls = TD_COLLISION[mt as usize];
-        cls != 1 && cls != 8 && (unlock_doors || cls != 6)
+        cls != 1 && cls != 8 && cls != 9 && (unlock_doors || cls != 6)
     };
     let mut saw_key = false;
     if can_enter(lv.grid[sc][sr]) {
@@ -633,9 +660,37 @@ fn topdown_bfs(lv: &Level, unlock_doors: bool) -> (Vec<[bool; ROWS]>, bool) {
             let (nc, nr) = (c as isize + dc, r as isize + dr);
             if nc >= 0 && nc < cols as isize && nr >= 0 && nr < ROWS as isize {
                 let (nu, ru) = (nc as usize, nr as usize);
+                if let Some(rc) = room_cols.map(|v| v as usize).filter(|&v| v > 0) {
+                    let rm = c / 16;
+                    let nrm = nu / 16;
+                    if nrm != rm {
+                        let rx = rm % rc;
+                        if (dc > 0 && rx + 1 >= rc) || (dc < 0 && rx == 0) {
+                            continue;
+                        }
+                    }
+                }
                 if !visited[nu][ru] && can_enter(lv.grid[nu][ru]) {
                     visited[nu][ru] = true;
                     queue.push_back((nu, ru));
+                }
+            }
+        }
+        if let Some(rc) = room_cols.map(|v| v as usize).filter(|&v| v > 0) {
+            let rm = c / 16;
+            let lc = c % 16;
+            if r == 0 && rm >= rc {
+                let nc = (rm - rc) * 16 + lc;
+                if nc < cols && !visited[nc][ROWS - 1] && can_enter(lv.grid[nc][ROWS - 1]) {
+                    visited[nc][ROWS - 1] = true;
+                    queue.push_back((nc, ROWS - 1));
+                }
+            }
+            if r == ROWS - 1 && rm + rc < num_rooms {
+                let nc = (rm + rc) * 16 + lc;
+                if nc < cols && !visited[nc][0] && can_enter(lv.grid[nc][0]) {
+                    visited[nc][0] = true;
+                    queue.push_back((nc, 0));
                 }
             }
         }
@@ -645,9 +700,14 @@ fn topdown_bfs(lv: &Level, unlock_doors: bool) -> (Vec<[bool; ROWS]>, bool) {
 
 /// Statically check a top-down level for blocked spawns and unreachable exits or key-door softlocks.
 pub fn lint_topdown(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
+    lint_topdown_with_rooms(lv, level_index, None)
+}
+
+/// Top-down linter supporting optional 2D room grids (`room_cols` wide, north/south doorway links).
+pub fn lint_topdown_with_rooms(lv: &Level, level_index: usize, room_cols: Option<u8>) -> Vec<LevelIssue> {
     let mut issues = Vec::new();
     let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
-    let (vis_locked, saw_key) = topdown_bfs(lv, false);
+    let (vis_locked, saw_key) = topdown_bfs(lv, false, room_cols);
     if !vis_locked[sc][sr] {
         issues.push(LevelIssue {
             level: level_index,
@@ -657,7 +717,7 @@ pub fn lint_topdown(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
             message: "player spawns on a solid or locked tile".into(),
         });
     }
-    let vis = if saw_key { topdown_bfs(lv, true).0 } else { vis_locked };
+    let vis = if saw_key { topdown_bfs(lv, true, room_cols).0 } else { vis_locked };
     for (c, col_tiles) in lv.grid.iter().enumerate() {
         for (r, &mt) in col_tiles.iter().enumerate() {
             if mt == TD_EXIT && !vis[c][r] {

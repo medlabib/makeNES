@@ -34,10 +34,15 @@ A `GameSpec` JSON describes the title, genre, mapper, cast, palettes, and budget
 | `title` | `string` | 1..=28 chars using built-in font glyphs (`A-Z`, `0-9`, `!`, `-`, `.`, `:`, `'`, space) |
 | `genre` | `string` | `"platformer"`, `"top-down"`, `"shmup"` |
 | `theme` | `string` | `"grass"`, `"cave"`, `"snow"`, `"night"`, `"space"`, `"castle"`, `"twilight"`, `"citadel"` |
-| `level_themes` | `string[]` | Optional per-level theme overrides (used by `platformer` engine via `LVL_PAL_LO/HI`) |
-| `mt_palettes` | `[u8; 10]` | Optional BG palette bank (`0..=3`) per metatile slot `0..=9` |
+| `level_themes` | `string[]` | Optional per-level theme overrides (used by all 3 engines via `LVL_PAL_LO/HI`) |
+| `mt_palettes` | `u8[]` (10..=13) | Optional BG palette bank (`0..=3`) per metatile slot `0..=12` |
+| `story_line` | `string` | Optional 1..=28 char font-safe hook shown on title screen |
+| `npc_text` | `string` | Optional 1..=28 char font-safe line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
+| `ending_text` | `string` | Optional 1..=28 char font-safe epilogue shown on victory screen (`ST_END`) |
+| `room_cols` | `u8` | Optional `1..=4` column count for 2D `top-down` room grids (`room_cols × N` rooms) |
+| `music` | `MusicSpec` | Optional data-driven 3-song (`main`, `alt`, `boss`) 64-step soundtrack + jingles |
 | `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"` (or override via `player.png`) |
-| `enemies` | `string[]` | Up to 1 built-in walker: `"slime"`, `"beetle"`, `"ghost"`, `"ufo"` (or override via `enemy.png`) |
+| `enemies` | `string[]` | Up to 3 entries from `"slime"`, `"beetle"`, `"ghost"`, `"ufo"` (override via `enemy.png`, `flyer.png`, `boss.png`) |
 | `collectibles` | `string[]` | 1 item: `"fish"`, `"coin"`, `"gem"`, `"key"` (also sets BG2 palette; override via `item.png`) |
 | `levels` | `u8` | `1..=16` (max `4` on `nrom`, up to `16` on `unrom512`) |
 | `screens` | `u8` | `2..=8` screens per generated level |

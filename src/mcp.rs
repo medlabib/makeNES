@@ -99,6 +99,7 @@ fn tool_definitions() -> Value {
                         "spec": { "type": "object" },
                         "assets": { "type": "string" },
                         "levels": { "type": "string" },
+                        "music": { "type": "string" },
                         "output": { "type": "string" }
                     },
                     "required": ["output"],
@@ -120,6 +121,7 @@ fn tool_definitions() -> Value {
                             "type": "string",
                             "enum": ["platformer", "top-down", "shmup"]
                         },
+                        "replay": { "type": "string" },
                         "screenshot": { "type": "string" }
                     },
                     "required": ["rom"]
@@ -194,7 +196,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Ok(p) => p,
                 Err(e) => return err_text(e),
             };
-            let sp = match (args.get("spec"), args.get("idea")) {
+            let mut sp = match (args.get("spec"), args.get("idea")) {
                 (Some(_), Some(_)) => return err_text("provide either 'spec' or 'idea', not both".into()),
                 (Some(sv), None) => match serde_json::from_value::<spec::GameSpec>(sv.clone()) {
                     Ok(s) => s,
@@ -206,6 +208,15 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 },
                 (None, None) => return err_text("provide either 'spec' or 'idea'".into()),
             };
+            if let Some(mp) = args.get("music").and_then(|v| v.as_str()) {
+                match resolve_in_root(root, mp, true)
+                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
+                    .and_then(|raw| serde_json::from_str::<crate::music::MusicSpec>(&raw).map_err(|e| format!("invalid music: {e}")))
+                {
+                    Ok(m) => sp.music = Some(m),
+                    Err(e) => return err_text(e),
+                }
+            }
             let theme_bg = crate::art::find(crate::art::THEMES, &sp.theme, |t| t.name)
                 .map(|t| t.backdrop)
                 .unwrap_or(0x0F);
@@ -276,6 +287,16 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 },
                 None => None,
             };
+            let replay_spec = match args.get("replay").and_then(|v| v.as_str()) {
+                Some(p) => match resolve_in_root(root, p, true)
+                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
+                    .and_then(|raw| validate::parse_replay(&raw))
+                {
+                    Ok(r) => Some(r),
+                    Err(e) => return err_text(e),
+                },
+                None => None,
+            };
             match validate::validate_rom_with_mesen(
                 &rom_path,
                 dbg_text.as_deref(),
@@ -284,7 +305,17 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 &genre,
                 shot.as_deref(),
                 validate::find_mesen().as_deref(),
-            ) {
+            )
+            .and_then(|mut rep| {
+                if let Some(ref rs) = replay_spec {
+                    let rchk = validate::validate_replay(&rom_path, dbg_text.as_deref(), rs)?;
+                    if rchk.status == "fail" {
+                        rep.passed = false;
+                    }
+                    rep.checks.push(rchk);
+                }
+                Ok(rep)
+            }) {
                 Ok(rep) => ok_text(serde_json::to_value(rep).unwrap()),
                 Err(e) => err_text(e),
             }

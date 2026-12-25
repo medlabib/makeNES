@@ -2,6 +2,8 @@
   "title": "SOLAR DRIFT",
   "genre": "shmup",
   "theme": "space",
+  "story_line": "DEFEND THE SOLAR FRONTIER",
+  "ending_text": "THE GALAXY IS SAFE AGAIN",
   "mt_palettes": [3, 3, 3, 2, 0, 0, 0, 0, 0, 0],
   "player": {
     "sprite": "ship",

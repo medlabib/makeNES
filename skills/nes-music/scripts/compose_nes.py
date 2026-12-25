@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sys
 
@@ -18,13 +19,43 @@ SEMITONES = {
     "A#": 10, "BB": 10, "B": 11,
 }
 
-# Canonical 32-entry table covering C3..G5 (index 0 = rest).
+# Canonical 27-entry table covering C3..G5 (index 0 = rest).
 # Matches asm/*.s NOTE_LO / NOTE_HI (1-indexed).
 CANONICAL_NOTES = [
     "C3", "D3", "Eb3", "E3", "F3", "G3", "Ab3", "A3", "Bb3", "B3",
     "C4", "D4", "Eb4", "E4", "F4", "F#4", "G4", "Ab4", "A4", "Bb4", "B4",
     "C5", "D5", "Eb5", "E5", "F5", "G5",
 ]
+
+PRESETS = {
+    "platformer": {
+        "tempo": 8,
+        "lead": "G4 - A4 Bb4 C5 - Bb4 A4 G4 - - G4 A4 - Bb4 - C5 - D5 C5 Bb4 - A4 G4 F4 - G4 - A4 - - -",
+        "harm": "C4 G4 Eb4 G4 C4 G4 Eb4 G4 F4 C5 Ab4 C5 G4 D5 B4 D5 C4 G4 Eb4 G4 Ab4 Eb5 C5 Eb5 Bb4 F5 D5 F5 G4 D5 B4 D5",
+        "bass": "C3 - C3 - C3 - C3 - F3 - F3 - G3 - G3 - C3 - C3 - Ab3 - Ab3 - Bb3 - Bb3 - G3 - G3 -",
+        "drum": "K - H - S - H - K - H - S - H - K - H - S - H - K - S - H S - H",
+        "win_jingle": "C4 Eb4 G4 C5 Eb5",
+        "die_jingle": "G4 F4 Eb4 C4",
+    },
+    "shmup": {
+        "tempo": 7,
+        "lead": "E4 - G4 B4 D5 - C5 B4 A4 - G4 F#4 E4 - - - E4 - B4 A4 G4 - F#4 E4 D4 - E4 F#4 G4 - - -",
+        "harm": "E4 B4 G4 B4 E4 B4 G4 B4 C4 G4 E4 G4 D4 A4 F#4 A4 E4 B4 G4 B4 C4 G4 E4 G4 D4 A4 F#4 A4 E4 B4 G4 B4",
+        "bass": "E3 E3 - E3 E3 E3 - E3 C3 C3 - C3 D3 D3 - D3 E3 E3 - E3 C3 C3 - C3 D3 D3 - D3 E3 - - -",
+        "drum": "K H S H K K S H K H S H K S S H K H S H K K S H K H S H K S S H",
+        "win_jingle": "E4 G4 B4 E5 G5",
+        "die_jingle": "B4 A4 G4 E4",
+    },
+    "top-down": {
+        "tempo": 10,
+        "lead": "D4 - F4 A4 C5 - B4 A4 G4 - F4 E4 F4 - - - D4 - F4 A4 D5 - C5 B4 A4 - G4 F4 E4 - - -",
+        "harm": "D4 A4 F4 A4 D4 A4 F4 A4 C4 G4 E4 G4 D4 A4 F4 A4 D4 A4 F4 A4 Bb3 F4 D4 F4 C4 G4 E4 G4 A3 E4 C4 E4",
+        "bass": "D3 - - - D3 - - - C3 - - - D3 - - - D3 - - - Bb3 - - - C3 - - - A3 - - -",
+        "drum": "K - H - S - H - K - H - S - H - K - H - S - H - K - H S - H S -",
+        "win_jingle": "D4 F4 A4 D5 F5",
+        "die_jingle": "A4 G4 F4 D4",
+    },
+}
 
 
 def note_freq(name: str) -> float:
@@ -52,12 +83,10 @@ def pulse_period(freq_hz: float) -> int:
 def format_table(notes: list[str]) -> str:
     los = ["$00"]
     his = ["$00"]
-    comments = ["rest"]
     for n in notes:
         p = pulse_period(note_freq(n))
         los.append(f"${p & 0xFF:02X}")
         his.append(f"${(p >> 8) & 0x07:02X}")
-        comments.append(n)
     lines = [
         f"; NTSC APU note table (0=rest, 1..{len(notes)}: {', '.join(notes[:4])}..{notes[-1]})",
         "NOTE_LO:",
@@ -92,18 +121,57 @@ def format_track(label: str, vals: list[int]) -> str:
     return "\n".join(rows)
 
 
+def build_music_json(args: argparse.Namespace) -> dict:
+    base = dict(PRESETS[args.preset])
+    tempo = args.tempo if args.tempo is not None else base["tempo"]
+    lead = (args.lead or base["lead"]).split()
+    harm = (args.harm or base["harm"]).split()
+    bass = (args.bass or base["bass"]).split()
+    drum = (args.drum or base["drum"]).split()
+    win = (args.win or base["win_jingle"]).split()
+    die = (args.die or base["die_jingle"]).split()
+    # Validate note names against canonical table before writing JSON.
+    for track in (lead, harm, bass, win, die):
+        encode_track(track, CANONICAL_NOTES)
+    main_song = {"tempo": tempo, "lead": lead, "harm": harm, "bass": bass, "drum": drum}
+    return {
+        "main": main_song,
+        "alt": main_song,
+        "boss": {"tempo": max(3, tempo - 2), "lead": lead, "harm": harm, "bass": bass, "drum": drum},
+        "win_jingle": win,
+        "die_jingle": die,
+    }
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Generate ca65 NTSC NES APU note tables and track rows.")
+    ap = argparse.ArgumentParser(description="Generate ca65 NTSC NES APU note tables, track rows, or MusicSpec JSON.")
     ap.add_argument("--table", action="store_true", help="Emit canonical NOTE_LO/NOTE_HI tables")
     ap.add_argument("--track", help="Whitespace-separated notes (use - for rest)")
     ap.add_argument("--label", default="BGM_TRACK", help="ca65 label name for --track")
+    ap.add_argument("--json", action="store_true", help="Emit a MusicSpec JSON document for nes-forge --music")
+    ap.add_argument("--preset", choices=sorted(PRESETS), default="platformer", help="Base preset for --json")
+    ap.add_argument("--tempo", type=int, help="Frames per step (3..24) for --json")
+    ap.add_argument("--lead", help="Lead track note tokens for --json")
+    ap.add_argument("--harm", help="Harmony track note tokens for --json")
+    ap.add_argument("--bass", help="Bass track note tokens for --json")
+    ap.add_argument("--drum", help="Drum track tokens (K/S/H/-) for --json")
+    ap.add_argument("--win", help="Victory jingle note tokens for --json")
+    ap.add_argument("--die", help="Defeat jingle note tokens for --json")
+    ap.add_argument("--out", help="Optional output file path for --json")
     args = ap.parse_args()
+    if args.json:
+        payload = json.dumps(build_music_json(args), indent=2) + "\n"
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                fh.write(payload)
+        else:
+            print(payload, end="")
     if args.table:
         print(format_table(CANONICAL_NOTES))
     if args.track:
         vals = encode_track(args.track.split(), CANONICAL_NOTES)
         print(format_track(args.label, vals))
-    if not args.table and not args.track:
+    if not args.table and not args.track and not args.json:
         ap.print_help(sys.stderr)
         return 1
     return 0

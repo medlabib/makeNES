@@ -1,0 +1,23 @@
+{
+  "title": "CRYPT OF EMBERS",
+  "genre": "top-down",
+  "theme": "cave",
+  "level_themes": ["cave", "castle", "citadel"],
+  "room_cols": 2,
+  "story_line": "SEAL THE EMBER CRYPT LORD",
+  "npc_text": "FIND KEYS. FACE THE LORD",
+  "ending_text": "THE EMBERS SLEEP ONCE MORE",
+  "player": {
+    "sprite": "knight",
+    "abilities": ["move4", "attack", "interact"]
+  },
+  "enemies": ["ghost", "beetle"],
+  "collectibles": ["gem"],
+  "levels": 3,
+  "screens": 4,
+  "mapper": "unrom512",
+  "mirroring": "horizontal",
+  "seed": 4096,
+  "tile_budget": 256,
+  "sprite_budget": 64
+}

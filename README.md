@@ -56,19 +56,26 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="games/starlight_paws/preview.gif" alt="Starlight Paws animated preview" width="256" />
+    <td align="center" width="33%">
+      <img src="games/starlight_paws/preview.gif" alt="Starlight Paws animated preview" width="216" />
       <br />
       <strong>Starlight Paws</strong> (<code>games/starlight_paws/</code>)
       <br />
-      <sub>5-level, 5-biome UNROM 512 (Mapper 30) platformer · 3-frame Wizard Cat, Moon Bats, Star Bolt, BGM/jingles · <b>16/16 PASS</b>, 0 lag frames</sub>
+      <sub>5-level, 5-biome UNROM 512 platformer · Wizard Cat, <code>?</code> blocks, checkpoints, moving platforms, Star Tyrant boss, custom music · <b>20/20 PASS</b>, 0 lag</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="games/solar_drift/preview.gif" alt="Solar Drift animated preview" width="256" />
+    <td align="center" width="33%">
+      <img src="games/crypt_of_embers/preview.gif" alt="Crypt of Embers animated preview" width="216" />
+      <br />
+      <strong>Crypt of Embers</strong> (<code>games/crypt_of_embers/</code>)
+      <br />
+      <sub>3-dungeon 2×2 UNROM 512 top-down adventure · Knight, sword slash, NPC dialog, chests, wisps, Ember Lord boss, custom music · <b>22/22 PASS</b>, 0 lag</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="games/solar_drift/preview.gif" alt="Solar Drift animated preview" width="216" />
       <br />
       <strong>Solar Drift</strong> (<code>games/solar_drift/</code>)
       <br />
-      <sub>3-stage NROM-256 (Mapper 0) horizontal shmup · Solar Interceptor, Void Saucers, fiery nebulae · <b>15/15 PASS</b>, 0 lag frames</sub>
+      <sub>3-stage NROM-256 horizontal shmup · Weapon upgrades, shields, destructible asteroids, dive-bombers, Dreadnought boss, custom music · <b>19/19 PASS</b>, 0 lag</sub>
     </td>
   </tr>
 </table>
@@ -76,13 +83,13 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 ## Features
 
 - **3 Playable 6502 Engines (`asm/`):**
-  - `platformer`: momentum & B-sprint, directional Star Bolt, coyote time + jump buffer, variable jump height, 2px ceiling corner nudge, pit-wrap guard, Start-to-pause (`PAUSE`), bidirectional camera streaming, flying + walker enemies, moonlit castle/mountain/cloud horizon backdrop, per-level biome palettes, HUD stage indicator (`1-N`), **4-channel chiptune BGM** (Pulse 1 lead, Pulse 2 harmony, Triangle bass, Noise drums) with SFX ducking, and win/defeat jingles.
-  - `top-down`: 4/8-way exploration with diagonal speed normalization, textured stone flagstones, dungeon gatehouse title screen, keys & locked doors, NPCs, melee combat, enemy wrap guards, invulnerability frames, Start-to-pause, **4-channel D-Dorian dungeon BGM**, and HUD counters.
-  - `shmup`: 8-way flight with diagonal normalization, A/B fire, 1px OAM-aligned bullets, auto-scrolling nebula/planet/starfield/girder backdrop, Start-to-pause, **4-channel E-minor arcade BGM**, blinking saucer waves, and jingles.
+  - `platformer`: momentum & B-sprint, Star Bolt, coyote time + jump buffer, variable jump height, 2px ceiling corner nudge, `?` blocks, checkpoints, breakable bricks, moving platforms (`M`), jumper (`J`) & boss (`G`) enemies with hitstop/VFX/HP pips, 2P alternating, HI-SCORE & 1-UP, Continue/Ending screens, moonlit skyline backdrop, per-level biome palettes, and **3-song 64-step 4-channel APU music** with software decay envelopes.
+  - `top-down`: 4/8-way exploration with diagonal normalization, **2D multi-room dungeon grids** (`room_cols`), visible directional sword slash, bordered **NPC dialogue box** (`ST_DIALOG`), treasure chests (`C`) & heart drops, keys & locked doors, chaser wisps (`F`), armored guards (`J`), Dungeon Guardian Boss (`G`) with aimed fireballs & HP pips, 2P alternating, HI-SCORE & 1-UP, Continue/Ending screens, and 3-song 64-step dungeon soundtrack.
+  - `shmup`: 8-way flight with diagonal normalization, `A`/`B` fire, collidable & destructible asteroids, **weapon upgrades (rapid / 3-way spread) & shield**, dive-bombers (`F`), heavy cruisers (`J`), Stage Boss (`G`), hitstop/VFX, 2P alternating, HI-SCORE & 1-UP, Continue/Ending screens, parallax starfield/nebula/planet/girder backdrop, and 3-song 64-step arcade soundtrack.
 - **Perceptual Pixel-Art Pipeline (`src/palette.rs`, `src/art_gen.rs`):** OKLab palette matching, saliency-aware 3-color extraction, chroma flood-fill background stripping, shared-scale animation normalization, optional 2×2 Bayer dithering, craft auditing, and 6× checkerboard preview export.
-- **Static & Runtime Verification (`src/level.rs`, `src/validate.rs`):** jump-envelope BFS `level_lint` (`platformer`) + key/door softlock checks (`top-down`), CRT safety checks (no `$0D`, outline contrast, overscan title-safe HUD), isolated headless Mesen 2 execution, black-box visual responsiveness checks, lag-frame detection, and scanline sprite limits (`<= 8`).
+- **Static & Runtime Verification (`src/level.rs`, `src/validate.rs`):** jump-envelope BFS `level_lint` (`platformer`) + 2D room-aware key/door softlock checks (`top-down`), CRT safety checks (no `$0D`, outline contrast, overscan title-safe HUD), isolated headless Mesen 2 execution, **`emu_audio`** APU write verification, deterministic **`emu_replay`** input timelines (`--replay`), lag-frame detection, and scanline sprite limits (`<= 8`).
 - **Real-Hardware Ready (`src/hardware.rs`):** flash-cart guides for **EverDrive N8 / Pro**, **INLRetro**, **NESMaker**, and **PowerPak**, plus bus-conflict-safe Mapper 30 bank switching.
-- **AI-Agent Friendly (`src/mcp.rs`, `skills/`):** sandboxed dual-era MCP server (`2026-07-28` + legacy) and 5 reusable skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py` NTSC period helper), `nes-level-design`, `nes-6502-physics`, and `nes-game-qa`.
+- **AI-Agent Friendly (`src/mcp.rs`, `skills/`):** sandboxed dual-era MCP server (`2026-07-28` + legacy) and 6 reusable skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-qa`, and `nes-storytelling` (narrative craft + blueprints for sports, racing, and 1v1 fighting).
 - **100% Coverage Gate:** `cargo clippy --all-targets -- -D warnings`, live Mesen 2 integration tests across all 6 genre × mapper combinations, and **100.00% Rust line and function coverage** enforced in CI.
 
 ## Quick Start
@@ -103,11 +110,13 @@ cargo run -- plan --idea "side-scrolling platformer with a cat collecting fish" 
 cargo run -- build --idea "simple platformer with a cat collecting fish" \
   --output cat.nes --validate --screenshot cat.png --report report.md
 
-# Rebuild a showcase game
-cargo run -- build --spec games/solar_drift/spec.json \
-  --assets games/solar_drift/assets \
-  --levels games/solar_drift/levels.txt \
-  --output games/solar_drift/solar_drift.nes --validate
+# Rebuild a showcase game with custom assets, levels, soundtrack, and replay test
+cargo run -- build --spec games/crypt_of_embers/spec.json \
+  --assets games/crypt_of_embers/assets \
+  --levels games/crypt_of_embers/levels.txt \
+  --music games/crypt_of_embers/music.json \
+  --output games/crypt_of_embers/crypt_of_embers.nes \
+  --validate --replay games/crypt_of_embers/replay.json
 
 # Normalize & audit custom pixel art (AI strip -> NES sprite sheet)
 cargo run -- art raw_strip.png -o assets/player.png \
@@ -144,11 +153,12 @@ makeNES/
 │   └── REVIEW_AND_PLAN.md    # Architecture review & implementation plan
 ├── examples/                 # Minimal GameSpec, sprite PNG, ASCII/JSON level samples
 ├── games/
+│   ├── crypt_of_embers/      # 3-dungeon 2x2 UNROM 512 top-down showcase
 │   ├── solar_drift/          # 3-stage NROM-256 horizontal shmup showcase
 │   └── starlight_paws/       # 5-level UNROM 512 platformer showcase
 ├── scripts/setup.sh          # Ubuntu setup script (cc65 + Mesen 2.1.1)
-├── skills/                   # Reusable agent skills (pixel-art, music, level-design, 6502-physics, game-qa)
-├── src/                      # Rust CLI, OKLab art pipeline, builder, validator, MCP server
+├── skills/                   # Reusable agent skills (pixel-art, music, level-design, 6502-physics, game-qa, storytelling)
+├── src/                      # Rust CLI, music compiler, OKLab art pipeline, builder, validator, MCP server
 └── tests/                    # Integration tests (incl. live Mesen 2) & coverage suite
 ```
 

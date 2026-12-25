@@ -6,19 +6,20 @@ All three game engines are written in hand-tuned **6502 assembly** (`ca65`/`ld65
 
 | Module | Responsibility |
 |--------|----------------|
-| `spec.rs` | `GameSpec` schema, validation, and deterministic rule-based `plan` |
-| `art.rs` | Built-in 5×7 font, 16×16 ASCII metatiles, actors, flyer, and 8 themes |
+| `spec.rs` | `GameSpec` schema, validation (`story_line`, `npc_text`, `ending_text`, `room_cols`, `music`), and starter `plan` |
+| `music.rs` | NTSC 2A03 note/drum compiler emitting 3-song 64-step `data.inc` tables and jingles |
+| `art.rs` | Built-in 5×7 font, 13-slot metatiles, actors, flyer, boss, VFX, icons, and 8 themes |
 | `palette.rs` | NTSC 2C02 master palette, OKLab conversion/distance, saliency-aware extraction |
 | `art_gen.rs` | Chroma stripping, shared-scale normalization, Bayer dither, auditing, checkerboard previews |
-| `png_import.rs` | Bounded PNG decoder (`MAX_PNG_DIM = 2048`) and sprite/tilesheet slicer |
-| `chr.rs` | 2bpp CHR tile encoder, deduplication, BG/SPR packing, per-level palette tables |
-| `level.rs` | ASCII/JSON parsers, procedural generator, column-major encoder, `lint_platformer` BFS |
-| `build.rs` | Linker config generator, `data.inc` emitter, `ca65`/`ld65` runner, SHA-256 hashing |
-| `validate.rs` | Static iNES/NES 2.0 checks, `.dbg` parser, isolated headless Mesen 2 Lua harness |
+| `png_import.rs` | Bounded PNG decoder (`MAX_PNG_DIM = 2048`) and sprite/boss/tilesheet slicer |
+| `chr.rs` | 2bpp CHR tile encoder, deduplication, BG/SPR packing (`$A0..=$B7` VFX/icons/boss), per-level palettes |
+| `level.rs` | ASCII/JSON parsers (`mt 0..=12`, `kind 0..=4`), procedural generator, `lint_platformer`, `lint_topdown_with_rooms` |
+| `build.rs` | Linker config generator, `data.inc`/`config.inc` emitter, `ca65`/`ld65` runner, SHA-256 hashing |
+| `validate.rs` | Static iNES/NES 2.0 checks, `.dbg` parser, headless Mesen 2 harness, `emu_audio`, `ReplaySpec`/`validate_replay` |
 | `preview.rs` | Mesen 2 PNG/GIF frame capture and GIF encoder |
 | `hardware.rs` | Flash-cart compatibility plans (`everdrive`, `inlretro`, `nesmaker`, `powerpak`) and CRT checks |
-| `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server |
-| `cli.rs` | `clap` CLI subcommand parser and dispatcher |
+| `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server (`music`, `replay`) |
+| `cli.rs` | `clap` CLI subcommand parser and dispatcher (`--music`, `--replay`) |
 
 ## Mappers & Memory Layout
 
@@ -28,8 +29,8 @@ All three game engines are written in hand-tuned **6502 assembly** (`ca65`/`ld65
 
 ## 6502 Engines (`asm/`)
 
-All three engines share a **4-channel NES 2A03 APU driver** (Pulse 1 lead, Pulse 2 harmony/arp, Triangle bass, Noise drums, win/defeat jingles, per-channel SFX ducking), **Start-to-pause** with a `PAUSE` sprite banner, and procedural **`$E0..=$EF` BG3 backdrops** baked into Pattern Table 0.
+All three engines share a **data-driven 3-song 64-step 4-channel NES 2A03 APU driver** (`main`, `alt`, `boss` + `ENV_LEAD`/`ENV_HARM` volume decay + `JINGLE_1UP` + per-channel SFX ducking), non-blocking palette fade-in & shimmer, hitstop + 2-slot explosion VFX pool, **2P alternating mode** (`JOY1,x` toggled via `SELECT`), **HI-SCORE / 1-UP**, Game Over Continue & Victory Ending screens (`ST_END`), **Start-to-pause**, and procedural **`$E0..=$EF` BG3 backdrops**.
 
-- **`platformer.s`** — momentum acceleration, B-button sprint & directional Star Bolt projectile, 6-frame coyote time & jump buffer, variable jump height, 2px ceiling corner nudging, wall-snap borrow & pit-wrap carry guards, 3-frame jump pose, bidirectional column-streaming camera, ground walkers + sine-bobbing Moon Bat flyers (`SPR3`), forgiving stomp + 12-frame invuln + death hop, per-level biome palettes, HUD stage indicator (`1-N`), star/cloud/castle/mist skyline (`$E0..=$EF`), C-minor 4-channel BGM.
-- **`topdown.s`** — 4-directional room exploration with diagonal speed normalization (`spd_sub`), keys & locked doors, NPC interaction, melee attack, hazards, enemy X-wrap guards, invulnerability blink frames, score, HUD key/heart counter, chamfered dungeon flagstone floor (`$E0..=$EB`) & gatehouse title torches (`$EC..=$EF`), D-Dorian 4-channel BGM.
-- **`shmup.s`** — 8-directional flight with diagonal speed normalization (`$0200` cardinal vs `$016A` diagonal), `A`/`B` fire, 1px OAM bullet Y alignment, auto-scrolling starfield/nebula/ringed-planet/girder streaming (`$E0..=$EF`), player laser & enemy plasma orbs, blinking saucer drones, score/lives HUD, E-minor 4-channel arcade BGM.
+- **`platformer.s`** — momentum & B-sprint, Star Bolt, coyote time + jump buffer, variable jump height, 2px ceiling corner nudge, `?` blocks, breakable bricks, checkpoints, moving platforms, walkers/flyers/jumpers/bosses with HP pips, per-level biome palettes, skyline backdrop.
+- **`topdown.s`** — 4/8-way exploration with diagonal normalization, **2D multi-room grids (`ROOM_COLS`)**, directional sword slash, bordered NPC dialogue box (`ST_DIALOG`), treasure chests (`C`) & heart drops, keys & locked doors, patrollers/wisps/armored guards/bosses with aimed fireballs & HP pips, flagstone/torch backdrop.
+- **`shmup.s`** — 8-way flight with diagonal normalization, `A`/`B` fire, collidable & destructible asteroids, weapon upgrades (rapid/3-way spread) & shield orb, sine drones/dive-bombers/heavy cruisers/bosses with spread orbs & HP pips, per-level palettes, starfield/nebula/planet/girder backdrop.
