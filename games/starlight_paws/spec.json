@@ -1,0 +1,18 @@
+{
+  "title": "STARLIGHT PAWS",
+  "genre": "platformer",
+  "theme": "night",
+  "player": {
+    "sprite": "cat",
+    "abilities": ["run", "jump", "stomp", "collect"]
+  },
+  "enemies": ["slime"],
+  "collectibles": ["gem"],
+  "levels": 5,
+  "screens": 4,
+  "mapper": "unrom512",
+  "mirroring": "vertical",
+  "seed": 2026,
+  "tile_budget": 256,
+  "sprite_budget": 64
+}
