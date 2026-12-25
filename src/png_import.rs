@@ -4,7 +4,7 @@ use crate::palette::extract_subpalette;
 use std::fs::File;
 use std::path::Path;
 
-pub const MAX_PNG_DIM: u32 = 1024;
+pub const MAX_PNG_DIM: u32 = 2048;
 
 #[derive(Default, Clone, Debug)]
 pub struct AssetOverrides {

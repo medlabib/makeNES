@@ -1,4 +1,5 @@
 pub mod art;
+pub mod art_gen;
 pub mod build;
 pub mod chr;
 pub mod cli;

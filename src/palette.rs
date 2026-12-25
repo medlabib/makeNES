@@ -38,19 +38,42 @@ pub fn is_legal_color(idx: u8) -> bool {
     idx <= 0x3F && idx != 0x0D
 }
 
-fn sq_dist(a: (u8, u8, u8), b: (u8, u8, u8)) -> i32 {
-    let dr = a.0 as i32 - b.0 as i32;
-    let dg = a.1 as i32 - b.1 as i32;
-    let db = a.2 as i32 - b.2 as i32;
-    dr * dr + dg * dg + db * db
+fn srgb_to_linear(v: u8) -> f32 {
+    let c = v as f32 / 255.0;
+    if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
 }
 
-/// Quantize an sRGB triplet to the nearest legal canonical NES palette index.
+/// Convert an sRGB triplet into perceptual OKLab `(L, a, b)` coordinates.
+pub fn rgb_to_oklab(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
+    let (lr, lg, lb) = (srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b));
+    let l = (0.412_221_47 * lr + 0.536_332_54 * lg + 0.051_445_99 * lb).cbrt();
+    let m = (0.211_903_5 * lr + 0.680_699_5 * lg + 0.107_396_96 * lb).cbrt();
+    let s = (0.088_302_46 * lr + 0.281_718_84 * lg + 0.629_978_7 * lb).cbrt();
+    (
+        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_05 * s,
+        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+        0.025_904_04 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+    )
+}
+
+/// Squared Euclidean distance between two OKLab colors.
+pub fn oklab_dist_sq(a: (f32, f32, f32), b: (f32, f32, f32)) -> f32 {
+    let (dl, da, db) = (a.0 - b.0, a.1 - b.1, a.2 - b.2);
+    dl * dl + da * da + db * db
+}
+
+fn nes_oklab(idx: u8) -> (f32, f32, f32) {
+    let (r, g, b) = MASTER_PALETTE[(idx & 0x3F) as usize];
+    rgb_to_oklab(r, g, b)
+}
+
+/// Quantize an sRGB triplet to the perceptually nearest legal canonical NES palette index.
 pub fn quantize_rgb(r: u8, g: u8, b: u8) -> u8 {
+    let target = rgb_to_oklab(r, g, b);
     let mut best = 0x0Fu8;
-    let mut best_d = i32::MAX;
+    let mut best_d = f32::INFINITY;
     for &idx in CANONICAL_INDICES {
-        let d = sq_dist((r, g, b), MASTER_PALETTE[idx as usize]);
+        let d = oklab_dist_sq(target, nes_oklab(idx));
         if d < best_d {
             best_d = d;
             best = idx;
@@ -68,6 +91,8 @@ pub fn luminance(idx: u8) -> f32 {
 /// Extract up to 3 foreground NES palette colors from RGBA pixels and map every pixel to 0..=3.
 /// Transparent pixels (`a < 128`) or pixels matching `backdrop` (when `Some`) map to index 0.
 /// Pass `backdrop = None` for sprites so opaque black outlines are preserved on dark themes.
+/// When more than 3 NES colors are present, picks the dominant color first, then balances frequency
+/// against OKLab separation so small high-contrast eyes and outlines survive quantization.
 pub fn extract_subpalette(pixels_rgba: &[[u8; 4]], backdrop: Option<u8>) -> ([u8; 3], Vec<u8>) {
     let mut counts: BTreeMap<u8, usize> = BTreeMap::new();
     let quantized: Vec<Option<u8>> = pixels_rgba
@@ -88,27 +113,53 @@ pub fn extract_subpalette(pixels_rgba: &[[u8; 4]], backdrop: Option<u8>) -> ([u8
         .collect();
 
     let mut ranked: Vec<(u8, usize)> = counts.into_iter().collect();
-    // Sort by frequency descending, then palette index ascending for determinism.
     ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
     let mut colors = [0x0Fu8, 0x10u8, 0x20u8];
     let chosen_len = ranked.len().min(3);
-    for (i, &(idx, _)) in ranked.iter().take(chosen_len).enumerate() {
-        colors[i] = idx;
+    if ranked.len() <= 3 {
+        for (i, &(idx, _)) in ranked.iter().take(chosen_len).enumerate() {
+            colors[i] = idx;
+        }
+    } else {
+        colors[0] = ranked[0].0;
+        let mut picked = 1usize;
+        while picked < 3 {
+            let mut best_idx = ranked[0].0;
+            let mut best_score = -1.0f32;
+            for &(cand, count) in &ranked {
+                if colors[..picked].contains(&cand) {
+                    continue;
+                }
+                let c_lab = nes_oklab(cand);
+                let min_d = colors[..picked]
+                    .iter()
+                    .map(|&p| oklab_dist_sq(c_lab, nes_oklab(p)))
+                    .fold(f32::INFINITY, f32::min);
+                let score = (count as f32).sqrt() * min_d;
+                if score > best_score {
+                    best_score = score;
+                    best_idx = cand;
+                }
+            }
+            colors[picked] = best_idx;
+            picked += 1;
+        }
     }
     // Sort chosen colors by luminance descending so 1=brightest, 2=mid, 3=darkest matches theme BG palettes.
     colors[..chosen_len].sort_by(|&a, &b| luminance(b).total_cmp(&luminance(a)));
 
+    let chosen_labs: Vec<(f32, f32, f32)> = colors[..chosen_len.max(1)].iter().map(|&c| nes_oklab(c)).collect();
     let mapped = quantized
         .into_iter()
         .map(|q_opt| match q_opt {
             None => 0u8,
             Some(q) => {
-                let rgb = MASTER_PALETTE[q as usize];
+                let target = nes_oklab(q);
                 let mut best_i = 0usize;
-                let mut best_d = i32::MAX;
-                for i in 0..chosen_len.max(1) {
-                    let d = sq_dist(rgb, MASTER_PALETTE[colors[i] as usize]);
+                let mut best_d = f32::INFINITY;
+                for (i, &lab) in chosen_labs.iter().enumerate() {
+                    let d = oklab_dist_sq(target, lab);
                     if d < best_d {
                         best_d = d;
                         best_i = i;

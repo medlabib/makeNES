@@ -1,5 +1,5 @@
 //! CLI command parsing and dispatch (separated from `main.rs` for full test coverage).
-use crate::{art, build, hardware, level, mcp, png_import, preview, spec, validate};
+use crate::{art, art_gen, build, hardware, level, mcp, png_import, preview, spec, validate};
 use clap::{Parser, Subcommand};
 use std::ffi::OsString;
 use std::fs;
@@ -86,6 +86,34 @@ enum Commands {
         dbg: Option<PathBuf>,
         #[arg(long)]
         json: bool,
+    },
+    /// Normalize, preview, or audit NES pixel-art sprites and tile sheets
+    Art {
+        input: PathBuf,
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 16)]
+        width: u32,
+        #[arg(long, default_value_t = 16)]
+        height: u32,
+        #[arg(long, default_value_t = 1)]
+        frames: usize,
+        #[arg(long)]
+        strip_bg: bool,
+        #[arg(long, default_value = "bottom")]
+        anchor: String,
+        #[arg(long)]
+        dither: bool,
+        #[arg(long)]
+        palette: Option<String>,
+        #[arg(long)]
+        backdrop: Option<String>,
+        #[arg(long)]
+        preview: Option<PathBuf>,
+        #[arg(long, default_value_t = 6)]
+        scale: u32,
+        #[arg(long)]
+        audit_only: bool,
     },
     /// Run the JSON-RPC 2.0 MCP server over stdio
     Mcp {
@@ -251,6 +279,71 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 print!("{}", hardware::format_flash_guide(&guide));
             }
             Ok(guide.compatible && guide.crt.passed)
+        }
+        Commands::Art { input, output, width, height, frames, strip_bg, anchor, dither, palette, backdrop, preview: preview_path, scale, audit_only } => {
+            let anchor_val = art_gen::Anchor::parse(&anchor)?;
+            if audit_only {
+                let (w, h, rgba) = png_import::load_png_rgba(&input)?;
+                let audit = art_gen::audit_rgba(w, h, frames, &rgba, anchor_val);
+                if let Some(ref p) = preview_path {
+                    art_gen::write_preview_png(p, w, h, &rgba, scale)?;
+                }
+                let cols: Vec<String> = audit.nes_colors.iter().map(|c| format!("${c:02X}")).collect();
+                println!(
+                    "Audit {} ({w}x{h}, {frames} frame(s)): colors=[{}], fill={:.1}%, grounded={}, orphans={}, seamless={}",
+                    input.display(),
+                    cols.join(","),
+                    audit.fill_ratio * 100.0,
+                    audit.grounded,
+                    audit.orphan_pixels,
+                    audit.seamless_edges
+                );
+                for warn in &audit.warnings {
+                    println!("  [WARN] {warn}");
+                }
+                return Ok(audit.warnings.is_empty());
+            }
+            let out_path = output.ok_or("provide --output (-o) or pass --audit-only")?;
+            let forced_palette = palette.as_deref().map(art_gen::parse_palette_hex).transpose()?;
+            let backdrop_byte = backdrop
+                .as_deref()
+                .map(|s| {
+                    let clean = s.trim().strip_prefix('$').or_else(|| s.trim().strip_prefix("0x")).unwrap_or(s.trim());
+                    u8::from_str_radix(clean, 16).map_err(|_| format!("invalid backdrop hex '{s}'"))
+                })
+                .transpose()?;
+            let opts = art_gen::ArtOptions {
+                width,
+                height,
+                frames,
+                strip_bg,
+                anchor: anchor_val,
+                dither,
+                forced_palette,
+                backdrop: backdrop_byte,
+            };
+            let res = art_gen::process_png(&input, &opts)?;
+            art_gen::write_rgba_png(&out_path, res.width, res.height, &res.rgba)?;
+            if let Some(ref p) = preview_path {
+                art_gen::write_preview_png(p, res.width, res.height, &res.rgba, scale)?;
+            }
+            println!(
+                "Wrote {} ({}x{}, {} frame(s), palette=[${:02X},${:02X},${:02X}], fill={:.1}%, grounded={}, orphans={})",
+                out_path.display(),
+                res.width,
+                res.height,
+                res.audit.frames,
+                res.palette[0],
+                res.palette[1],
+                res.palette[2],
+                res.audit.fill_ratio * 100.0,
+                res.audit.grounded,
+                res.audit.orphan_pixels
+            );
+            for warn in &res.audit.warnings {
+                println!("  [WARN] {warn}");
+            }
+            Ok(true)
         }
         Commands::Mcp { root } => {
             let root_dir = match root {

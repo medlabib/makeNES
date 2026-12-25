@@ -154,7 +154,8 @@ fn png_import_and_chr_coverage() {
 
     // Oversized PNG rejected before buffer allocation.
     let big_png = dir.join("too_big.png");
-    write_test_png(&big_png, 1032, 8, png::ColorType::Rgba, &vec![0u8; 1032 * 8 * 4]);
+    let big_w = png_import::MAX_PNG_DIM + 8;
+    write_test_png(&big_png, big_w, 8, png::ColorType::Rgba, &vec![0u8; big_w as usize * 8 * 4]);
     assert!(png_import::load_png_rgba(&big_png).is_err());
 
     // Error paths.
@@ -702,3 +703,150 @@ fn preview_hardware_mcp_and_cli_coverage() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn oklab_art_gen_and_cli_art() {
+    use nes_forge::{art_gen, palette};
+
+    // OKLab math + saliency-aware 3-color extraction preserving rare high-contrast outline/accent.
+    let black = palette::rgb_to_oklab(0, 0, 0);
+    let white = palette::rgb_to_oklab(255, 255, 255);
+    assert!(palette::oklab_dist_sq(black, white) > 0.5);
+    assert_eq!(palette::quantize_rgb(0, 0, 0), 0x0F);
+    let mut rich = vec![[250, 158, 0, 255]; 40]; // dominant gold
+    rich.extend(vec![[255, 165, 20, 255]; 20]); // close warm shade
+    rich.extend(vec![[200, 120, 0, 255]; 15]);  // close mid brown
+    rich.extend(vec![[0, 0, 0, 255]; 4]);       // rare black outline
+    rich.extend(vec![[255, 255, 255, 255]; 4]); // rare bright eyes
+    let (cols, mapped) = palette::extract_subpalette(&rich, None);
+    assert!(cols.contains(&0x0F) && cols.contains(&0x20), "saliency lost accent/outline in {cols:?}");
+    assert_eq!(mapped.len(), rich.len());
+
+    // Anchor & palette parsing + error paths.
+    assert_eq!(art_gen::Anchor::parse("bottom").unwrap(), art_gen::Anchor::Bottom);
+    assert_eq!(art_gen::Anchor::parse("center").unwrap(), art_gen::Anchor::Center);
+    assert_eq!(art_gen::Anchor::parse("full").unwrap(), art_gen::Anchor::Full);
+    assert!(art_gen::Anchor::parse("top").is_err());
+    assert_eq!(art_gen::parse_palette_hex("20,$27,0x0F").unwrap(), [0x20, 0x27, 0x0F]);
+    assert!(art_gen::parse_palette_hex("20,27").is_err());
+    assert!(art_gen::parse_palette_hex("20,ZZ,0F").is_err());
+    assert!(art_gen::parse_palette_hex("20,0D,0F").is_err());
+    assert_eq!(art_gen::ArtOptions::default().width, 16);
+
+    // Strip background with opaque chroma + transparent corners no-op.
+    let trans_img = vec![[0, 0, 0, 0]; 16];
+    assert_eq!(art_gen::strip_background(4, 4, &trans_img), trans_img);
+    let mut chroma = vec![[255, 0, 255, 255]; 64 * 32];
+    for y in 4..28 {
+        for x in 6..26 {
+            chroma[y * 64 + x] = [250, 158, 0, 255];
+        }
+        // Semi-transparent fringe pixel becomes transparent.
+        chroma[y * 64 + 5] = [255, 0, 255, 100];
+    }
+    // Leave transparent corner notches and a two-color tie cell inside the bbox.
+    for y in 4..8 {
+        for x in 6..10 {
+            chroma[y * 64 + x] = [255, 0, 255, 255];
+        }
+    }
+    chroma[10 * 64 + 10] = [255, 255, 255, 255];
+    chroma[10 * 64 + 11] = [0, 0, 0, 255];
+    // Frame 0 has a sprite; frame 1 stays empty to cover empty-slot branch.
+    let opts = art_gen::ArtOptions {
+        width: 16,
+        height: 16,
+        frames: 2,
+        strip_bg: true,
+        anchor: art_gen::Anchor::Bottom,
+        dither: true,
+        forced_palette: None,
+        backdrop: None,
+    };
+    let res = art_gen::normalize_frames(64, 32, &chroma, &opts).unwrap();
+    assert_eq!((res.width, res.height), (32, 16));
+    assert_eq!(res.rgba[0][3], 0);
+    assert!(!res.audit.grounded); // empty frame 1 isn't grounded
+    assert!(!res.audit.warnings.is_empty());
+
+    // Center & Full anchors + forced_palette + illegal forced_palette + validation errors.
+    let full_opts = art_gen::ArtOptions {
+        width: 8,
+        height: 8,
+        frames: 1,
+        strip_bg: false,
+        anchor: art_gen::Anchor::Full,
+        dither: false,
+        forced_palette: Some([0x20, 0x16, 0x0F]),
+        backdrop: None,
+    };
+    let tile_in: Vec<[u8; 4]> = (0..16 * 16)
+        .map(|i| {
+            let (x, y) = (i % 16, i / 16);
+            if x < 2 || y < 2 { [255, 255, 255, 255] } else { [0, 0, 0, 255] }
+        })
+        .collect();
+    let tile_res = art_gen::normalize_frames(16, 16, &tile_in, &full_opts).unwrap();
+    assert!(!tile_res.audit.seamless_edges);
+    assert!(tile_res.audit.warnings.iter().any(|w| w.contains("seamlessly")));
+
+    let center_opts = art_gen::ArtOptions { anchor: art_gen::Anchor::Center, ..full_opts.clone() };
+    assert!(art_gen::normalize_frames(16, 16, &tile_in, &center_opts).unwrap().audit.grounded);
+
+    let bad_pal = art_gen::ArtOptions { forced_palette: Some([0x0D, 0x10, 0x20]), ..full_opts.clone() };
+    assert!(art_gen::normalize_frames(16, 16, &tile_in, &bad_pal).is_err());
+    assert!(art_gen::normalize_frames(16, 16, &tile_in, &art_gen::ArtOptions { width: 0, ..full_opts.clone() }).is_err());
+    assert!(art_gen::normalize_frames(1, 16, &tile_in[..16], &art_gen::ArtOptions { frames: 2, ..full_opts.clone() }).is_err());
+
+    // Audit warnings for >3 colors, low fill, orphan pixel.
+    let mut noisy = vec![[0, 0, 0, 0]; 16 * 16];
+    noisy[0] = [255, 255, 255, 255];
+    noisy[5] = [250, 158, 0, 255];
+    noisy[10] = [255, 87, 255, 255];
+    noisy[15] = [0, 0, 0, 255];
+    let audit = art_gen::audit_rgba(16, 16, 1, &noisy, art_gen::Anchor::Bottom);
+    assert_eq!(audit.orphan_pixels, 4);
+    assert!(audit.warnings.len() >= 4);
+
+    // Tied 2x2 cell directly covers sample_cell tie-breaker.
+    let tied = vec![[255, 255, 255, 255], [0, 0, 0, 255], [255, 255, 255, 255], [0, 0, 0, 255]];
+    let _ = art_gen::normalize_frames(2, 2, &tied, &art_gen::ArtOptions { width: 1, height: 1, anchor: art_gen::Anchor::Full, ..Default::default() }).unwrap();
+
+    // File I/O + CLI `nes-forge art`.
+    let dir = tmp_dir("art_cli");
+    let raw_p = dir.join("raw.png");
+    let out_p = dir.join("out.png");
+    let prev_p = dir.join("prev.png");
+    let prev_a = dir.join("prev_audit.png");
+    art_gen::write_rgba_png(&raw_p, 64, 32, &chroma).unwrap();
+    let noisy_p = dir.join("noisy.png");
+    art_gen::write_rgba_png(&noisy_p, 16, 16, &noisy).unwrap();
+    let os = |a: &[&str]| -> Vec<std::ffi::OsString> { a.iter().map(std::ffi::OsString::from).collect() };
+    assert!(cli::run_args(&os(&[
+        "nes-forge", "art", raw_p.to_str().unwrap(),
+        "-o", out_p.to_str().unwrap(),
+        "--width", "16", "--height", "16", "--frames", "2",
+        "--strip-bg", "--anchor", "bottom", "--dither",
+        "--palette", "20,27,0F", "--backdrop", "$01",
+        "--preview", prev_p.to_str().unwrap(), "--scale", "4",
+    ])).unwrap());
+    assert!(cli::run_args(&os(&[
+        "nes-forge", "art", raw_p.to_str().unwrap(),
+        "-o", out_p.to_str().unwrap(), "--strip-bg",
+    ])).unwrap());
+    assert!(out_p.is_file() && prev_p.is_file());
+    assert!(!cli::run_args(&os(&[
+        "nes-forge", "art", noisy_p.to_str().unwrap(),
+        "--audit-only", "--preview", prev_a.to_str().unwrap(),
+    ])).unwrap());
+    assert!(!cli::run_args(&os(&[
+        "nes-forge", "art", noisy_p.to_str().unwrap(),
+        "--audit-only",
+    ])).unwrap());
+    assert!(prev_a.is_file());
+    assert!(cli::run_args(&os(&["nes-forge", "art", raw_p.to_str().unwrap()])).is_err());
+    assert!(cli::run_args(&os(&["nes-forge", "art", raw_p.to_str().unwrap(), "-o", out_p.to_str().unwrap(), "--backdrop", "ZZ"])).is_err());
+    assert!(art_gen::write_rgba_png(&dir.join("zero.png"), 0, 0, &[]).is_err());
+    let _ = fs::remove_dir_all(&dir);
+}
+
