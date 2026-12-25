@@ -35,6 +35,10 @@ pub struct GameSpec {
     pub tile_budget: u16,
     pub sprite_budget: u8,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub level_themes: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mt_palettes: Option<[u8; 10]>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
 }
 
@@ -54,6 +58,8 @@ impl Default for GameSpec {
             seed: 1,
             tile_budget: 256,
             sprite_budget: 64,
+            level_themes: vec![],
+            mt_palettes: None,
             notes: vec![],
         }
     }
@@ -104,6 +110,13 @@ impl GameSpec {
             .ok_or_else(|| format!("unknown collectible '{item}'"))?;
         art::find(art::THEMES, &self.theme, |t| t.name)
             .ok_or_else(|| format!("unknown theme '{}'", self.theme))?;
+        for lt in &self.level_themes {
+            art::find(art::THEMES, lt, |t| t.name)
+                .ok_or_else(|| format!("unknown level theme '{lt}'"))?;
+        }
+        if self.mt_palettes.is_some_and(|mp| mp.iter().any(|&p| p > 3)) {
+            return Err("mt_palettes entries must be 0..=3".into());
+        }
         Ok(())
     }
 

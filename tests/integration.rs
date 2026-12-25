@@ -50,6 +50,12 @@ fn art_and_palette_coverage() {
     for s in [art::HEART, art::BULLET_P, art::BULLET_E, art::KEY_ICON] {
         assert!(art::parse_art(s, 8).is_ok());
     }
+    for f in art::FLYER_BAT.frames {
+        assert!(art::parse_art(f, 16).is_ok());
+    }
+    assert!(art::find(art::THEMES, "castle", |t| t.name).is_some());
+    assert!(art::find(art::THEMES, "twilight", |t| t.name).is_some());
+    assert!(art::find(art::THEMES, "citadel", |t| t.name).is_some());
     // Art parse errors.
     assert!(art::parse_art("....", 8).is_err());
     assert!(art::parse_art(".. .. .. .. .. .. .. ..", 8).is_err());
@@ -97,20 +103,28 @@ fn png_import_and_chr_coverage() {
     let cat_png = Path::new("examples/cat_sprite.png");
     let ov_single = png_import::load_assets(cat_png, 0x21).unwrap();
     assert!(ov_single.player_frames.is_some());
+    assert!(ov_single.player_jump_frame.is_none());
 
-    // 32x16 actor sheet, 16x16 item, 16x8 BG tile sheet (grayscale-alpha to hit GA branch too).
+    // 48x16 3-frame player sheet (includes jump pose), 32x16 enemy & flyer, 16x16 item, 16x8 BG tile sheet.
     let asset_dir = dir.join("assets");
     fs::create_dir_all(&asset_dir).unwrap();
+    let rgba48 = vec![255u8; 48 * 16 * 4];
     let rgba32 = vec![255u8; 32 * 16 * 4];
-    write_test_png(&asset_dir.join("player.png"), 32, 16, png::ColorType::Rgba, &rgba32);
+    write_test_png(&asset_dir.join("player.png"), 48, 16, png::ColorType::Rgba, &rgba48);
     write_test_png(&asset_dir.join("enemy.png"), 32, 16, png::ColorType::Rgba, &rgba32);
+    write_test_png(&asset_dir.join("flyer.png"), 32, 16, png::ColorType::Rgba, &rgba32);
     let rgba16 = vec![200u8; 16 * 16 * 4];
     write_test_png(&asset_dir.join("item.png"), 16, 16, png::ColorType::Rgba, &rgba16);
     let ga_tiles = vec![220u8; 16 * 8 * 2];
     write_test_png(&asset_dir.join("tiles.png"), 16, 8, png::ColorType::GrayscaleAlpha, &ga_tiles);
     let ov_dir = png_import::load_assets(&asset_dir, 0x21).unwrap();
-    assert!(ov_dir.player_frames.is_some() && ov_dir.enemy_frames.is_some() && ov_dir.item_tiles.is_some());
+    assert!(ov_dir.player_frames.is_some() && ov_dir.player_jump_frame.is_some());
+    assert!(ov_dir.enemy_frames.is_some() && ov_dir.flyer_frames.is_some() && ov_dir.item_tiles.is_some());
     assert_eq!(ov_dir.extra_bg_tiles.len(), 2);
+
+    // Single 48x16 player sheet file.
+    let ov_p48 = png_import::load_assets(&asset_dir.join("player.png"), 0x21).unwrap();
+    assert!(ov_p48.player_jump_frame.is_some());
 
     // 16x16-aligned tilesheet (10 blocks = 160x16): slot 1 transparent (kept built-in), slot 9 overflows to extra_bg_tiles.
     let mut sheet_px = vec![0u8; 160 * 16 * 4];
@@ -155,6 +169,10 @@ fn png_import_and_chr_coverage() {
     fs::create_dir_all(&bad_dir).unwrap();
     write_test_png(&bad_dir.join("player.png"), 8, 8, png::ColorType::Rgba, &vec![0u8; 8 * 8 * 4]);
     assert!(png_import::load_assets(&bad_dir, 0x21).is_err());
+    let bad_flyer_dir = dir.join("bad_flyer_dir");
+    fs::create_dir_all(&bad_flyer_dir).unwrap();
+    write_test_png(&bad_flyer_dir.join("flyer.png"), 8, 8, png::ColorType::Rgba, &vec![0u8; 8 * 8 * 4]);
+    assert!(png_import::load_assets(&bad_flyer_dir, 0x21).is_err());
     let bad_item_dir = dir.join("bad_item_dir");
     fs::create_dir_all(&bad_item_dir).unwrap();
     write_test_png(&bad_item_dir.join("item.png"), 8, 8, png::ColorType::Rgba, &vec![0u8; 8 * 8 * 4]);
@@ -164,11 +182,18 @@ fn png_import_and_chr_coverage() {
     assert!(png_import::load_png_rgba(&bad_file).is_err());
     assert!(png_import::load_png_rgba(&dir.join("nope.png")).is_err());
 
-    // CHR build across all genres + overrides + error branches.
-    let sp = spec::plan("simple platformer with a cat collecting fish", Some(1));
+    // CHR build across overrides + level_themes + mt_palettes + error branches.
+    let mut sp = spec::plan("simple platformer with a cat collecting fish", Some(1));
+    sp.level_themes = vec!["castle".into(), "twilight".into()];
+    sp.mt_palettes = Some([0, 0, 0, 1, 1, 1, 2, 2, 3, 2]);
     let base_c = chr::build_chr(&sp, None).unwrap();
+    assert_eq!(base_c.mt_pal[9], 2);
     let c = chr::build_chr(&sp, Some(&ov_dir)).unwrap();
     assert!(c.bg_tiles_used <= 256);
+    let pals = chr::build_level_palettes(&sp, Some(&ov_dir), 2).unwrap();
+    assert_eq!(pals.len(), 2);
+    assert_ne!(pals[0][0], pals[1][0]);
+
     let c_mt = chr::build_chr(&sp, Some(&ov_mt)).unwrap();
     let off1 = (c_mt.mt_tl[1] as usize) * 16;
     let base_off1 = (base_c.mt_tl[1] as usize) * 16;
@@ -183,7 +208,7 @@ fn png_import_and_chr_coverage() {
 
     let sp_ov_bad = sp.clone();
     let mut bad_ov = ov_dir.clone();
-    bad_ov.player_colors = Some([0x0D, 0x20, 0x30]);
+    bad_ov.flyer_colors = Some([0x0D, 0x20, 0x30]);
     assert!(chr::build_chr(&sp_ov_bad, Some(&bad_ov)).is_err());
 
     // Exhaust 256 BG tile slots.
@@ -198,6 +223,7 @@ fn png_import_and_chr_coverage() {
     assert!(chr::build_chr(&sp, Some(&huge_ov)).is_err());
 
     let mut sp_bad_t = sp.clone();
+    sp_bad_t.level_themes = vec![];
     sp_bad_t.theme = "mars".into();
     assert!(chr::build_chr(&sp_bad_t, None).is_err());
     let mut sp_bad_p = sp.clone();
@@ -244,7 +270,7 @@ fn planner_and_spec_validation_coverage() {
     assert_eq!(q.title, "NES FORGE");
     assert_eq!(q.screens, 2);
 
-    // Validation error branches (including title injection & length).
+    // Validation error branches (including title, level_themes, mt_palettes).
     let base = spec::GameSpec::default();
     let mut bad = base.clone();
     bad.title = "".into();
@@ -254,6 +280,12 @@ fn planner_and_spec_validation_coverage() {
     assert!(bad.validate().is_err());
     bad = base.clone();
     bad.title = "A\n.incbin \"/etc/passwd\"".into();
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.level_themes = vec!["mars".into()];
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.mt_palettes = Some([0, 0, 0, 0, 0, 0, 0, 0, 0, 4]);
     assert!(bad.validate().is_err());
     bad = base.clone();
     bad.genre = "racing".into();
@@ -311,12 +343,48 @@ fn level_parsers_and_generators_coverage() {
     let sh = level::Level::parse_many(&fs::read_to_string("examples/shmup.txt").unwrap(), "shmup").unwrap();
     assert_eq!(sh[0].cols(), 48);
 
+    // Flyer ASCII 'F' and JSON kind=1 encoding.
+    let fly_lv = level::Level::parse("......F.........\n..P........X....\n################\n").unwrap();
+    assert_eq!(fly_lv.ents[0].1 & 0x80, 0x80);
+    assert!(level::lint_platformer(&fly_lv, 0).is_empty());
+
     // JSON object and JSON array.
     let j_text = fs::read_to_string("examples/level1.json").unwrap();
     let j1 = level::Level::parse_many(&j_text, "platformer").unwrap();
     assert_eq!(j1.len(), 1);
     let j_arr = format!("[{j_text}]");
     assert_eq!(level::Level::parse_many(&j_arr, "platformer").unwrap().len(), 1);
+    let j_fly = level::Level::from_json(&level::LevelJson {
+        width: 16,
+        height: 2,
+        grid: vec![vec![0; 16], vec![1; 16]],
+        entities: vec![level::EntityJson { col: 5, row: 10, kind: 1 }],
+        start: level::EntityJson { col: 2, row: 13, kind: 0 },
+    })
+    .unwrap();
+    assert_eq!(j_fly.ents[0].1, 10 | 0x80);
+
+    // Platformer linter covering all 6 issue kinds + wall-blocked jump.
+    let spawn_pit_lv = level::Level::parse("..P........X....\n##.#############\n").unwrap();
+    assert!(level::lint_platformer(&spawn_pit_lv, 0).iter().any(|i| i.kind == "spawn_pit"));
+    let left_pit_lv = level::Level::parse("..P........X....\n..##############\n").unwrap();
+    assert!(level::lint_platformer(&left_pit_lv, 0).iter().any(|i| i.kind == "spawn_pit"));
+    let bad_lv = level::Level::parse(concat!(
+        "......===.......\n",
+        ".......#........\n",
+        ".......#........\n",
+        ".......#........\n",
+        ".......#........\n",
+        ".......#...F...X\n",
+        "..Pb...#E......#\n",
+        "###..#.#.#######\n",
+    ))
+    .unwrap();
+    let bad_issues = level::lint_platformer(&bad_lv, 0);
+    for k in ["edge_exit", "enemy_over_pit", "floating_decor", "unreachable_exit", "unreachable_platform"] {
+        assert!(bad_issues.iter().any(|i| i.kind == k), "missing {k} in {bad_issues:?}");
+    }
+    assert!(bad_issues[0].format_issue().contains("L1 ["));
 
     // Error paths.
     assert!(level::Level::parse_many("", "platformer").is_err());
@@ -331,22 +399,30 @@ fn level_parsers_and_generators_coverage() {
     let many_e = format!("P{}X\n", "E".repeat(65));
     assert!(level::Level::parse(&many_e).is_err());
 
-    let bad_j = level::LevelJson { width: 16, height: 0, grid: vec![], entities: vec![], start: level::EntityJson { col: 0, row: 0 } };
+    let bad_j = level::LevelJson { width: 16, height: 0, grid: vec![], entities: vec![], start: level::EntityJson { col: 0, row: 0, kind: 0 } };
     assert!(level::Level::from_json(&bad_j).is_err());
-    let bad_jw = level::LevelJson { width: 10, height: 1, grid: vec![vec![0; 10]], entities: vec![], start: level::EntityJson { col: 0, row: 0 } };
+    let bad_jw = level::LevelJson { width: 10, height: 1, grid: vec![vec![0; 10]], entities: vec![], start: level::EntityJson { col: 0, row: 0, kind: 0 } };
     assert!(level::Level::from_json(&bad_jw).is_err());
-    let bad_jr = level::LevelJson { width: 16, height: 1, grid: vec![vec![0; 15]], entities: vec![], start: level::EntityJson { col: 0, row: 0 } };
+    let bad_jr = level::LevelJson { width: 16, height: 1, grid: vec![vec![0; 15]], entities: vec![], start: level::EntityJson { col: 0, row: 0, kind: 0 } };
     assert!(level::Level::from_json(&bad_jr).is_err());
-    let bad_jm = level::LevelJson { width: 16, height: 1, grid: vec![vec![99; 16]], entities: vec![], start: level::EntityJson { col: 0, row: 0 } };
+    let bad_jm = level::LevelJson { width: 16, height: 1, grid: vec![vec![99; 16]], entities: vec![], start: level::EntityJson { col: 0, row: 0, kind: 0 } };
     assert!(level::Level::from_json(&bad_jm).is_err());
-    let bad_js = level::LevelJson { width: 16, height: 1, grid: vec![vec![0; 16]], entities: vec![], start: level::EntityJson { col: 20, row: 0 } };
+    let bad_js = level::LevelJson { width: 16, height: 1, grid: vec![vec![0; 16]], entities: vec![], start: level::EntityJson { col: 20, row: 0, kind: 0 } };
     assert!(level::Level::from_json(&bad_js).is_err());
+    let bad_jer = level::LevelJson {
+        width: 16,
+        height: 1,
+        grid: vec![vec![0; 16]],
+        entities: vec![level::EntityJson { col: 1, row: 20, kind: 0 }],
+        start: level::EntityJson { col: 0, row: 0, kind: 0 },
+    };
+    assert!(level::Level::from_json(&bad_jer).is_err());
     let bad_je = level::LevelJson {
         width: 16,
         height: 1,
         grid: vec![vec![0; 16]],
-        entities: vec![level::EntityJson { col: 1, row: 1 }; 65],
-        start: level::EntityJson { col: 0, row: 0 },
+        entities: vec![level::EntityJson { col: 1, row: 1, kind: 0 }; 65],
+        start: level::EntityJson { col: 0, row: 0, kind: 0 },
     };
     assert!(level::Level::from_json(&bad_je).is_err());
 
@@ -386,7 +462,7 @@ fn build_determinism_all_genres_and_mappers_in_mesen2() {
         let rom_path = dir.join(format!("{tag}.nes"));
         let shot_path = dir.join(format!("{tag}.png"));
         fs::write(&rom_path, &b1.rom).unwrap();
-        let rep = validate::validate_rom(&rom_path, Some(&b1.dbg), Some(&sp), Some(b1.bg_tiles), Some(&shot_path)).unwrap();
+        let mut rep = validate::validate_rom(&rom_path, Some(&b1.dbg), Some(&sp), Some(b1.bg_tiles), Some(&shot_path)).unwrap();
         assert!(rep.passed, "{tag} failed validation: {rep:#?}");
         let m = rep.metrics.as_ref().unwrap();
         assert!(m.hit_main_loop, "{tag} missed main_loop");
@@ -401,8 +477,12 @@ fn build_determinism_all_genres_and_mappers_in_mesen2() {
             assert!(m.interact_cnt.unwrap_or(0) > 0, "{tag} interact_cnt should be > 0");
         }
         if tag == "plat_nrom" {
+            validate::append_level_lint(&mut rep, &[]);
+            assert!(rep.passed);
             let md = validate::format_markdown(&rep);
-            assert!(md.contains("PASS") && md.contains("Screenshot:"));
+            assert!(md.contains("PASS") && md.contains("Screenshot:") && md.contains("level_lint"));
+            validate::append_level_lint(&mut rep, &["L1 [edge_exit] (15,10): bad".into()]);
+            assert!(!rep.passed);
         }
     }
 
@@ -417,7 +497,7 @@ fn build_determinism_all_genres_and_mappers_in_mesen2() {
         height: 1,
         grid: vec![vec![0; 16]],
         entities: vec![],
-        start: level::EntityJson { col: 2, row: 7 },
+        start: level::EntityJson { col: 2, row: 7, kind: 0 },
     })
     .unwrap();
     assert!(build::build_rom(&sp_sh, Some(vec![lv_16]), None).is_err());

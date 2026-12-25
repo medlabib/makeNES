@@ -400,6 +400,25 @@ pub const BULLET_E: &str = "........ ..333... .32223.. .32123.. .32223.. ..333..
 /// 8x8 HUD key icon ($93).
 pub const KEY_ICON: &str = "..222... .2...2.. .2...2.. ..222... ...2.... ...222.. ...2.... ...222..";
 
+/// Built-in flying enemy sprite (used by platformer `'F'` spawns and SPR3 palette).
+pub const FLYER_BAT: Actor = Actor {
+    name: "bat",
+    keywords: &["bat", "flyer", "bird", "wisp"],
+    colors: [0x30, 0x24, 0x0F],
+    frames: [
+        "
+................ ................ ................ ..33........33..
+.3223......3223. 322223.33.322223 3222223223222223 .32222222222223.
+..322212212223.. ...3222222223... ....32222223.... .....332233.....
+......3..3...... ................ ................ ................",
+        "
+................ ................ ................ ................
+................ ......3333...... .....322223..... ..3332212212233.
+.32222222222223. 3222222222222223 3223.322223.3223 .33..322223..33.
+......3..3...... ................ ................ ................",
+    ],
+};
+
 pub struct Theme {
     pub name: &'static str,
     pub keywords: &'static [&'static str],
@@ -415,6 +434,9 @@ pub const THEMES: &[Theme] = &[
     Theme { name: "snow", keywords: &["snow", "ice", "winter", "frozen", "arctic"], backdrop: 0x22, terrain: [0x30, 0x21, 0x11], brick: [0x21, 0x11, 0x0F], sky: [0x30, 0x10, 0x0F] },
     Theme { name: "night", keywords: &["night", "moon", "spooky", "haunted"], backdrop: 0x01, terrain: [0x1A, 0x0A, 0x0F], brick: [0x13, 0x03, 0x0F], sky: [0x30, 0x10, 0x00] },
     Theme { name: "space", keywords: &["space", "galaxy", "star", "cosmic", "orbit", "alien"], backdrop: 0x0F, terrain: [0x10, 0x00, 0x0F], brick: [0x13, 0x03, 0x00], sky: [0x30, 0x21, 0x12] },
+    Theme { name: "castle", keywords: &["castle", "fortress", "keep", "citadel", "gothic"], backdrop: 0x01, terrain: [0x10, 0x00, 0x0F], brick: [0x23, 0x13, 0x0F], sky: [0x30, 0x10, 0x00] },
+    Theme { name: "twilight", keywords: &["twilight", "dusk", "sunset", "evening"], backdrop: 0x03, terrain: [0x20, 0x10, 0x00], brick: [0x27, 0x17, 0x0F], sky: [0x37, 0x26, 0x15] },
+    Theme { name: "citadel", keywords: &["palace", "sanctum", "throne", "spire"], backdrop: 0x0F, terrain: [0x27, 0x16, 0x06], brick: [0x22, 0x12, 0x02], sky: [0x30, 0x21, 0x11] },
 ];
 
 pub fn find<'a, T>(list: &'a [T], name: &str, get: impl Fn(&T) -> &str) -> Option<&'a T> {

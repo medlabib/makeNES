@@ -117,9 +117,12 @@ fn alloc_bg_tile(
     Ok(slot)
 }
 
-pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<ChrData, String> {
-    let theme = art::find(art::THEMES, &spec.theme, |t| t.name)
-        .ok_or_else(|| format!("unknown theme '{}'", spec.theme))?;
+/// Build validated 32-byte NES palettes for each level using `spec.level_themes` (falling back to `spec.theme`).
+pub fn build_level_palettes(
+    spec: &GameSpec,
+    overrides: Option<&AssetOverrides>,
+    num_levels: usize,
+) -> Result<Vec<[u8; 32]>, String> {
     let player = art::find(art::PLAYERS, &spec.player.sprite, |a| a.name)
         .ok_or_else(|| format!("unknown player sprite '{}'", spec.player.sprite))?;
     let enemy_name = spec.enemies.first().map(|s| s.as_str()).unwrap_or("slime");
@@ -128,6 +131,44 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     let item_name = spec.collectibles.first().ok_or("need one collectible")?;
     let item = art::find(art::ITEMS, item_name, |i| i.name)
         .ok_or_else(|| format!("unknown collectible '{item_name}'"))?;
+
+    let p_col = overrides.and_then(|o| o.player_colors).unwrap_or(player.colors);
+    let e_col = overrides.and_then(|o| o.enemy_colors).unwrap_or(enemy.colors);
+    let i_col = overrides.and_then(|o| o.item_colors).unwrap_or(item.colors);
+    let f_col = overrides.and_then(|o| o.flyer_colors).unwrap_or(art::FLYER_BAT.colors);
+
+    let count = num_levels.max(1);
+    let mut out = Vec::with_capacity(count);
+    for i in 0..count {
+        let t_name = spec.level_themes.get(i).map(String::as_str).unwrap_or(&spec.theme);
+        let theme = art::find(art::THEMES, t_name, |t| t.name)
+            .ok_or_else(|| format!("unknown theme '{t_name}'"))?;
+        let b = theme.backdrop;
+        let pal: [u8; 32] = [
+            // BG0..BG3
+            b, theme.terrain[0], theme.terrain[1], theme.terrain[2],
+            b, theme.brick[0], theme.brick[1], theme.brick[2],
+            b, i_col[0], i_col[1], i_col[2],
+            b, theme.sky[0], theme.sky[1], theme.sky[2],
+            // SPR0..SPR3 (player, walker enemy, HUD/bolt, flyer enemy)
+            b, p_col[0], p_col[1], p_col[2],
+            b, e_col[0], e_col[1], e_col[2],
+            b, 0x30, 0x16, 0x0F,
+            b, f_col[0], f_col[1], f_col[2],
+        ];
+        check_palette(&pal)?;
+        out.push(pal);
+    }
+    Ok(out)
+}
+
+pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<ChrData, String> {
+    let palettes = build_level_palettes(spec, overrides, 1)?[0];
+    let player = art::find(art::PLAYERS, &spec.player.sprite, |a| a.name).unwrap();
+    let enemy_name = spec.enemies.first().map(|s| s.as_str()).unwrap_or("slime");
+    let enemy = art::find(art::ENEMIES, enemy_name, |a| a.name).unwrap();
+    let item_name = spec.collectibles.first().unwrap();
+    let item = art::find(art::ITEMS, item_name, |i| i.name).unwrap();
 
     let mut chr = [0u8; 8192];
     let mut bg_used = [false; 256];
@@ -149,7 +190,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     let mut mt_bl = [0u8; 10];
     let mut mt_br = [0u8; 10];
 
-    let (metatile_art, mt_col, mt_pal): ([&str; 9], [u8; 10], [u8; 10]) = match spec.genre.as_str() {
+    let (metatile_art, mt_col, base_mt_pal): ([&str; 9], [u8; 10], [u8; 10]) = match spec.genre.as_str() {
         "top-down" => (
             [
                 art::BRICK,
@@ -196,6 +237,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
             art::MT_PALETTE,
         ),
     };
+    let mt_pal = spec.mt_palettes.unwrap_or(base_mt_pal);
 
     for (i, art_str) in metatile_art.iter().enumerate() {
         let mt_id = i + 1;
@@ -233,7 +275,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     // Sprite table ($1000-$1FFF).
     let mut spr_used = 0usize;
     for &(ch, rows) in art::FONT {
-        if ch.is_ascii_digit() {
+        if ch.is_ascii_digit() || ch == '-' {
             write_tile(&mut chr, 1, ch as u8, &encode_font_glyph(rows));
             spr_used += 1;
         }
@@ -264,23 +306,21 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     write_tile(&mut chr, 1, 0x93, &encode_8x8_art(art::KEY_ICON)?);
     spr_used += 4;
 
-    let b = theme.backdrop;
-    let p_col = overrides.and_then(|o| o.player_colors).unwrap_or(player.colors);
-    let e_col = overrides.and_then(|o| o.enemy_colors).unwrap_or(enemy.colors);
-    let i_col = overrides.and_then(|o| o.item_colors).unwrap_or(item.colors);
-    let palettes: [u8; 32] = [
-        // BG0..BG3
-        b, theme.terrain[0], theme.terrain[1], theme.terrain[2],
-        b, theme.brick[0], theme.brick[1], theme.brick[2],
-        b, i_col[0], i_col[1], i_col[2],
-        b, theme.sky[0], theme.sky[1], theme.sky[2],
-        // SPR0..SPR3
-        b, p_col[0], p_col[1], p_col[2],
-        b, e_col[0], e_col[1], e_col[2],
-        b, 0x30, 0x16, 0x0F,
-        b, 0x30, 0x28, 0x0F,
-    ];
-    check_palette(&palettes)?;
+    let ff = match overrides.and_then(|o| o.flyer_frames) {
+        Some(frames) => frames,
+        None => [split_16x16(art::FLYER_BAT.frames[0])?, split_16x16(art::FLYER_BAT.frames[1])?],
+    };
+    for i in 0..4 {
+        write_tile(&mut chr, 1, 0x94 + i as u8, &ff[0][i]);
+        write_tile(&mut chr, 1, 0x98 + i as u8, &ff[1][i]);
+    }
+    spr_used += 8;
+
+    let pj = overrides.and_then(|o| o.player_jump_frame).unwrap_or(pf[1]);
+    for (i, tile) in pj.iter().enumerate() {
+        write_tile(&mut chr, 1, 0x9C + i as u8, tile);
+    }
+    spr_used += 4;
 
     Ok(ChrData {
         chr,

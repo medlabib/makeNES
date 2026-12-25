@@ -195,7 +195,10 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             );
 
             if do_val || screenshot.is_some() || report.is_some() {
-                let rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
+                let mut rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
+                if sp.genre == "platformer" {
+                    validate::append_level_lint(&mut rep, &out.level_issues);
+                }
                 print_report(&rep);
                 if let Some(ref rp) = report {
                     write_report(rp, &rep)?;

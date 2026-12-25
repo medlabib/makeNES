@@ -23,6 +23,7 @@ pub struct BuildOutput {
     pub mapper: String,
     pub genre: String,
     pub palettes: [u8; 32],
+    pub level_issues: Vec<String>,
 }
 
 fn format_bytes(out: &mut String, label: &str, data: &[u8]) {
@@ -119,14 +120,25 @@ fn make_unrom512_cfg(prg_banks: usize) -> String {
     s
 }
 
-fn emit_data_inc(spec: &GameSpec, chr: &chr::ChrData, levels: &[Level], bank_map: Option<&[u8]>) -> String {
+fn emit_data_inc(
+    spec: &GameSpec,
+    chr: &chr::ChrData,
+    level_palettes: &[[u8; 32]],
+    levels: &[Level],
+    bank_map: Option<&[u8]>,
+) -> String {
     let mut s = String::with_capacity(16384);
     let mut title_bytes = spec.title.as_bytes().to_vec();
     title_bytes.push(0);
     format_bytes(&mut s, "TITLE_STR", &title_bytes);
     s.push('\n');
 
-    format_bytes(&mut s, "PALETTES", &chr.palettes);
+    s.push_str("PALETTES:\n");
+    for (i, pal) in level_palettes.iter().enumerate() {
+        format_bytes(&mut s, &format!("PALETTES_{i}"), pal);
+    }
+    format_sym_table(&mut s, "LVL_PAL_LO", level_palettes.len(), "PALETTES_", false);
+    format_sym_table(&mut s, "LVL_PAL_HI", level_palettes.len(), "PALETTES_", true);
     s.push('\n');
 
     format_u8_table(&mut s, "MT_TL", &chr.mt_tl);
@@ -235,7 +247,19 @@ pub fn build_rom_with_tools(
             .collect(),
     };
 
+    let level_issues: Vec<String> = if spec.genre == "platformer" {
+        levels
+            .iter()
+            .enumerate()
+            .flat_map(|(i, lv)| crate::level::lint_platformer(lv, i))
+            .map(|issue| issue.format_issue())
+            .collect()
+    } else {
+        vec![]
+    };
+
     let chr = chr::build_chr(spec, overrides)?;
+    let level_palettes = chr::build_level_palettes(spec, overrides, levels.len())?;
     let (workdir, cleanup) = match source_dir {
         Some(p) => {
             fs::create_dir_all(p).map_err(crate::io_err)?;
@@ -263,7 +287,7 @@ pub fn build_rom_with_tools(
         if is_m30 {
             let _ = writeln!(config_inc, "PRG_BANKS = {prg_banks}");
         }
-        let data_inc = emit_data_inc(spec, &chr, &levels, bank_map.as_deref());
+        let data_inc = emit_data_inc(spec, &chr, &level_palettes, &levels, bank_map.as_deref());
 
         let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
             fs::write(workdir.join(name), bytes).map_err(crate::io_err)
@@ -294,7 +318,8 @@ pub fn build_rom_with_tools(
             levels: levels.len(),
             mapper: spec.mapper.clone(),
             genre: spec.genre.clone(),
-            palettes: chr.palettes,
+            palettes: level_palettes[0],
+            level_issues,
         })
     })();
 

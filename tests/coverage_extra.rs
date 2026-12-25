@@ -434,7 +434,7 @@ fn cli_remaining_branches_and_exit_failure() {
     assert!(m30_dbg.is_file());
 
     assert!(cli::run_args(&os(&[
-        "nes-forge", "build", "--idea", "cat", "--genre", "top-down", "-o", td_rom.to_str().unwrap(),
+        "nes-forge", "build", "--idea", "cat", "--genre", "top-down", "-o", td_rom.to_str().unwrap(), "--validate",
     ]))
     .unwrap());
 

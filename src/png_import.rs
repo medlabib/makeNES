@@ -9,9 +9,12 @@ pub const MAX_PNG_DIM: u32 = 1024;
 #[derive(Default, Clone, Debug)]
 pub struct AssetOverrides {
     pub player_frames: Option<[[[u8; 16]; 4]; 2]>,
+    pub player_jump_frame: Option<[[u8; 16]; 4]>,
     pub player_colors: Option<[u8; 3]>,
     pub enemy_frames: Option<[[[u8; 16]; 4]; 2]>,
     pub enemy_colors: Option<[u8; 3]>,
+    pub flyer_frames: Option<[[[u8; 16]; 4]; 2]>,
+    pub flyer_colors: Option<[u8; 3]>,
     pub item_tiles: Option<[[u8; 16]; 4]>,
     pub item_colors: Option<[u8; 3]>,
     pub metatile_overrides: [Option<[[u8; 16]; 4]>; 9],
@@ -45,6 +48,7 @@ pub fn load_png_rgba(path: &Path) -> Result<(u32, u32, Vec<[u8; 4]>), String> {
 }
 
 type ActorImport = ([[[u8; 16]; 4]; 2], [u8; 3]);
+type PlayerImport = ([[[u8; 16]; 4]; 2], Option<[[u8; 16]; 4]>, [u8; 3]);
 type SheetImport = (Vec<[u8; 16]>, [Option<[[u8; 16]; 4]>; 9]);
 
 fn slice_tile(indices: &[u8], sheet_w: usize, ox: usize, oy: usize) -> [u8; 16] {
@@ -57,19 +61,22 @@ fn slice_tile(indices: &[u8], sheet_w: usize, ox: usize, oy: usize) -> [u8; 16] 
     encode_tile(grid)
 }
 
+fn slice_quad(indices: &[u8], sheet_w: usize, ox: usize) -> [[u8; 16]; 4] {
+    [
+        slice_tile(indices, sheet_w, ox, 0),
+        slice_tile(indices, sheet_w, ox + 8, 0),
+        slice_tile(indices, sheet_w, ox, 8),
+        slice_tile(indices, sheet_w, ox + 8, 8),
+    ]
+}
+
 fn import_16x16(path: &Path, backdrop: u8) -> Result<([[u8; 16]; 4], [u8; 3]), String> {
     let (w, h, rgba) = load_png_rgba(path)?;
     if w != 16 || h != 16 {
         return Err(format!("{} must be 16x16, got {w}x{h}", path.display()));
     }
     let (colors, idx) = extract_subpalette(&rgba, Some(backdrop));
-    let tiles = [
-        slice_tile(&idx, 16, 0, 0),
-        slice_tile(&idx, 16, 8, 0),
-        slice_tile(&idx, 16, 0, 8),
-        slice_tile(&idx, 16, 8, 8),
-    ];
-    Ok((tiles, colors))
+    Ok((slice_quad(&idx, 16, 0), colors))
 }
 
 fn import_actor_png(path: &Path) -> Result<ActorImport, String> {
@@ -79,23 +86,22 @@ fn import_actor_png(path: &Path) -> Result<ActorImport, String> {
     }
     let (colors, idx) = extract_subpalette(&rgba, None);
     let sw = w as usize;
-    let frame0 = [
-        slice_tile(&idx, sw, 0, 0),
-        slice_tile(&idx, sw, 8, 0),
-        slice_tile(&idx, sw, 0, 8),
-        slice_tile(&idx, sw, 8, 8),
-    ];
-    let frame1 = if w == 32 {
-        [
-            slice_tile(&idx, sw, 16, 0),
-            slice_tile(&idx, sw, 24, 0),
-            slice_tile(&idx, sw, 16, 8),
-            slice_tile(&idx, sw, 24, 8),
-        ]
-    } else {
-        frame0
-    };
+    let frame0 = slice_quad(&idx, sw, 0);
+    let frame1 = if w == 32 { slice_quad(&idx, sw, 16) } else { frame0 };
     Ok(([frame0, frame1], colors))
+}
+
+fn import_player_png(path: &Path) -> Result<PlayerImport, String> {
+    let (w, h, rgba) = load_png_rgba(path)?;
+    if (w != 16 && w != 32 && w != 48) || h != 16 {
+        return Err(format!("{} must be 16x16, 32x16, or 48x16, got {w}x{h}", path.display()));
+    }
+    let (colors, idx) = extract_subpalette(&rgba, None);
+    let sw = w as usize;
+    let frame0 = slice_quad(&idx, sw, 0);
+    let frame1 = if w >= 32 { slice_quad(&idx, sw, 16) } else { frame0 };
+    let jump_frame = if w == 48 { Some(slice_quad(&idx, sw, 32)) } else { None };
+    Ok(([frame0, frame1], jump_frame, colors))
 }
 
 fn import_sheet_png(path: &Path, backdrop: u8) -> Result<SheetImport, String> {
@@ -118,12 +124,7 @@ fn import_sheet_png(path: &Path, backdrop: u8) -> Result<SheetImport, String> {
                 }
                 if block.iter().any(|p| p[3] >= 128) {
                     let (_colors, idx) = extract_subpalette(&block, Some(backdrop));
-                    let quads = [
-                        slice_tile(&idx, 16, 0, 0),
-                        slice_tile(&idx, 16, 8, 0),
-                        slice_tile(&idx, 16, 0, 8),
-                        slice_tile(&idx, 16, 8, 8),
-                    ];
+                    let quads = slice_quad(&idx, 16, 0);
                     if k < 9 {
                         metatile_overrides[k] = Some(quads);
                     } else {
@@ -145,7 +146,7 @@ fn import_sheet_png(path: &Path, backdrop: u8) -> Result<SheetImport, String> {
 }
 
 /// Load PNG asset overrides from either a single PNG file or a directory containing
-/// optional `player.png`, `enemy.png`, `item.png`, and `tiles.png`.
+/// optional `player.png`, `enemy.png`, `flyer.png`, `item.png`, and `tiles.png`.
 pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> {
     if !path.exists() {
         return Err(format!("asset path does not exist: {}", path.display()));
@@ -155,8 +156,9 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
         let mut loaded = false;
         let player_p = path.join("player.png");
         if player_p.is_file() {
-            let (frames, colors) = import_actor_png(&player_p)?;
+            let (frames, jump, colors) = import_player_png(&player_p)?;
             ov.player_frames = Some(frames);
+            ov.player_jump_frame = jump;
             ov.player_colors = Some(colors);
             loaded = true;
         }
@@ -165,6 +167,13 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
             let (frames, colors) = import_actor_png(&enemy_p)?;
             ov.enemy_frames = Some(frames);
             ov.enemy_colors = Some(colors);
+            loaded = true;
+        }
+        let flyer_p = path.join("flyer.png");
+        if flyer_p.is_file() {
+            let (frames, colors) = import_actor_png(&flyer_p)?;
+            ov.flyer_frames = Some(frames);
+            ov.flyer_colors = Some(colors);
             loaded = true;
         }
         let item_p = path.join("item.png");
@@ -183,16 +192,17 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
         }
         if !loaded {
             return Err(format!(
-                "no recognized PNGs (player.png, enemy.png, item.png, tiles.png) in {}",
+                "no recognized PNGs (player.png, enemy.png, flyer.png, item.png, tiles.png) in {}",
                 path.display()
             ));
         }
         Ok(ov)
     } else {
         let (w, h, _) = load_png_rgba(path)?;
-        if (w == 16 || w == 32) && h == 16 {
-            let (frames, colors) = import_actor_png(path)?;
+        if (w == 16 || w == 32 || w == 48) && h == 16 {
+            let (frames, jump, colors) = import_player_png(path)?;
             ov.player_frames = Some(frames);
+            ov.player_jump_frame = jump;
             ov.player_colors = Some(colors);
             Ok(ov)
         } else {

@@ -2,13 +2,30 @@
 use crate::art::*;
 use serde::{Deserialize, Serialize};
 
+use std::collections::VecDeque;
+
 pub const ROWS: usize = 15;
 pub const MAX_COLS: usize = 128;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LevelIssue {
+    pub level: usize,
+    pub kind: &'static str,
+    pub col: usize,
+    pub row: usize,
+    pub message: String,
+}
+
+impl LevelIssue {
+    pub fn format_issue(&self) -> String {
+        format!("L{} [{}] ({},{}): {}", self.level + 1, self.kind, self.col, self.row, self.message)
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Level {
     pub grid: Vec<[u8; ROWS]>, // grid[col][row] = metatile id
-    pub ents: Vec<(u8, u8)>,   // enemy spawn (col, row), sorted by col
+    pub ents: Vec<(u8, u8)>,   // enemy spawn (col, row | 0x80 for flyer), sorted by col
     pub start: (u8, u8),
 }
 
@@ -16,6 +33,8 @@ pub struct Level {
 pub struct EntityJson {
     pub col: u8,
     pub row: u8,
+    #[serde(default)]
+    pub kind: u8,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -121,7 +140,14 @@ impl Level {
         if lj.start.col as usize >= lj.width || lj.start.row as usize >= ROWS {
             return Err("JSON start position out of bounds".into());
         }
-        let mut ents: Vec<(u8, u8)> = lj.entities.iter().map(|e| (e.col, e.row)).collect();
+        let mut ents = Vec::with_capacity(lj.entities.len());
+        for e in &lj.entities {
+            if e.row as usize >= ROWS {
+                return Err("JSON entity row out of bounds".into());
+            }
+            let r = if e.kind != 0 { e.row | 0x80 } else { e.row };
+            ents.push((e.col, r));
+        }
         if ents.len() > 64 {
             return Err(format!("level has {} enemies, max 64", ents.len()));
         }
@@ -135,7 +161,7 @@ impl Level {
     }
 
     /// Legend:
-    /// - platformer: `#` ground, `B` brick, `=` platform, `^` spikes, `o` item, `E` enemy, `P` start, `X` exit, `c` cloud, `b` bush.
+    /// - platformer: `#` ground, `B` brick, `=` platform, `^` spikes, `o` item, `E` walker, `F` flyer, `P` start, `X` exit, `c` cloud, `b` bush.
     /// - top-down: `#` wall, `~` water, `D` locked door, `T` tree, `N` NPC, `o` item, `K` key, `E` enemy, `P` start, `X` exit, `b` decor.
     /// - shmup: `*` star1, `+` star2, `n` nebula, `A` asteroid, `E` enemy spawn, `P` start (optional), `X` exit (optional).
     pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
@@ -167,6 +193,10 @@ impl Level {
                     }
                     (_, 'E') => {
                         lv.ents.push((c as u8, row as u8));
+                        MT_EMPTY
+                    }
+                    ("platformer", 'F') => {
+                        lv.ents.push((c as u8, (row as u8) | 0x80));
                         MT_EMPTY
                     }
                     (_, 'X') => {
@@ -417,4 +447,154 @@ impl Level {
         g[ex][h[ex] as usize - 1] = MT_EXIT;
         Level { grid: g, ents, start: (2, 11) }
     }
+}
+
+fn is_support_tile(mt: u8) -> bool {
+    let cls = MT_COLLISION[mt as usize];
+    cls == 1 || cls == 2
+}
+
+/// Statically check a platformer level for pit spawns, edge-clipped exits, enemies/decor over pits,
+/// unreachable exits, and unreachable one-way platforms (based on engine jump physics).
+pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
+    let mut issues = Vec::new();
+    let cols = lv.cols();
+    let issue = |kind: &'static str, col: usize, row: usize, msg: String| LevelIssue {
+        level: level_index,
+        kind,
+        col,
+        row,
+        message: msg,
+    };
+
+    let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
+    if sr + 1 >= ROWS || !is_support_tile(lv.grid[sc][sr + 1]) {
+        issues.push(issue("spawn_pit", sc, sr, "player spawns without solid support below".into()));
+    } else if sc <= 2 && (0..sc).any(|c| !(sr + 1..ROWS).any(|r| is_support_tile(lv.grid[c][r]))) {
+        issues.push(issue("spawn_pit", 0, sr, "open pit immediately left of player start".into()));
+    }
+
+    for (r, &mt) in lv.grid[cols - 1].iter().enumerate() {
+        if mt == MT_EXIT {
+            issues.push(issue("edge_exit", cols - 1, r, "exit sits on final column; leave courtyard margin".into()));
+        }
+    }
+
+    for &(ec_u8, er_raw) in &lv.ents {
+        if (er_raw & 0x80) != 0 {
+            continue; // Flyers cross pits freely.
+        }
+        let (ec, er) = (ec_u8 as usize, er_raw as usize);
+        if er + 1 >= ROWS || !is_support_tile(lv.grid[ec][er + 1]) {
+            issues.push(issue("enemy_over_pit", ec, er, "ground walker spawns without support below".into()));
+        }
+    }
+
+    for (c, col_tiles) in lv.grid.iter().enumerate() {
+        for (r, &mt) in col_tiles.iter().enumerate() {
+            if mt == MT_BUSH && (r + 1 >= ROWS || !is_support_tile(col_tiles[r + 1])) {
+                issues.push(issue("floating_decor", c, r, "decor tile floats with no support below".into()));
+            }
+        }
+    }
+
+    let is_standable = |c: usize, r: usize| -> bool {
+        r + 1 < ROWS
+            && MT_COLLISION[lv.grid[c][r] as usize] != 1
+            && MT_COLLISION[lv.grid[c][r] as usize] != 3
+            && is_support_tile(lv.grid[c][r + 1])
+    };
+
+    let mut visited = vec![[false; ROWS]; cols];
+    let mut queue = VecDeque::new();
+    if is_standable(sc, sr) {
+        visited[sc][sr] = true;
+        queue.push_back((sc, sr));
+    }
+
+    while let Some((c, r)) = queue.pop_front() {
+        let c_lo = c.saturating_sub(6);
+        let c_hi = (c + 6).min(cols - 1);
+        for (c2, vis_col) in visited.iter_mut().enumerate().take(c_hi + 1).skip(c_lo) {
+            for (r2, vis) in vis_col.iter_mut().enumerate() {
+                if *vis || !is_standable(c2, r2) {
+                    continue;
+                }
+                let dc = c.abs_diff(c2);
+                let ok_jump = if r2 < r {
+                    let up = r - r2;
+                    up <= 3 && dc <= if up >= 2 { 3 } else { 4 }
+                } else {
+                    let down = r2 - r;
+                    dc <= (4 + down / 2).min(6)
+                };
+                if !ok_jump {
+                    continue;
+                }
+                let mut clear = true;
+                if dc > 1 {
+                    let (lo_c, hi_c) = (c.min(c2), c.max(c2));
+                    let lo_r = r.min(r2).saturating_sub(3);
+                    let hi_r = r.max(r2);
+                    for col_slice in lv.grid.iter().take(hi_c).skip(lo_c + 1) {
+                        if !(lo_r..=hi_r).any(|mr| MT_COLLISION[col_slice[mr] as usize] != 1) {
+                            clear = false;
+                            break;
+                        }
+                    }
+                }
+                if clear {
+                    *vis = true;
+                    queue.push_back((c2, r2));
+                }
+            }
+        }
+    }
+
+    let mut exit_found = false;
+    let mut exit_pos = (0usize, 0usize);
+    let mut exit_reachable = false;
+    for (c, col_tiles) in lv.grid.iter().enumerate() {
+        for (r, &mt) in col_tiles.iter().enumerate() {
+            if mt == MT_EXIT {
+                exit_found = true;
+                exit_pos = (c, r);
+                let near = visited.iter().enumerate().any(|(vc, vis_col)| {
+                    vis_col.iter().enumerate().any(|(vr, &v)| {
+                        v && vc.abs_diff(c) <= 2 && vr >= r && vr - r <= 3
+                    })
+                });
+                if visited[c][r] || near {
+                    exit_reachable = true;
+                }
+            }
+        }
+    }
+    if exit_found && !exit_reachable {
+        issues.push(issue("unreachable_exit", exit_pos.0, exit_pos.1, "exit cannot be reached from start".into()));
+    }
+
+    for r in 1..ROWS {
+        let mut c = 0usize;
+        while c < cols {
+            if lv.grid[c][r] == MT_PLATFORM {
+                let c0 = c;
+                while c < cols && lv.grid[c][r] == MT_PLATFORM {
+                    c += 1;
+                }
+                if !(c0..c).any(|pc| visited[pc][r - 1]) {
+                    issues.push(issue(
+                        "unreachable_platform",
+                        c0,
+                        r,
+                        format!("platform cols {c0}..{} cannot be reached", c - 1),
+                    ));
+                }
+            } else {
+                c += 1;
+            }
+        }
+    }
+
+    issues
 }

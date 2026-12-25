@@ -654,6 +654,16 @@ pub fn validate_rom_with_mesen(
     Ok(ValidationReport { passed, checks, metrics: Some(m), screenshot: shot_str })
 }
 
+/// Attach platformer static reachability/placement lint results to a validation report.
+pub fn append_level_lint(rep: &mut ValidationReport, issues: &[String]) {
+    if issues.is_empty() {
+        rep.checks.push(check("level_lint", "pass", "all levels pass reachability and placement checks"));
+    } else {
+        rep.checks.push(check("level_lint", "fail", issues.join("; ")));
+        rep.passed = false;
+    }
+}
+
 pub fn format_markdown(report: &ValidationReport) -> String {
     let mut s = String::new();
     let _ = writeln!(s, "# NES Forge Validation Report\n\nResult: **{}**\n", if report.passed { "PASS" } else { "FAIL" });
