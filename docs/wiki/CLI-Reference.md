@@ -4,7 +4,7 @@ The **makeNES** CLI binary is built as `nes-forge` (`cargo run -- <subcommand>`)
 
 ## `plan`
 
-Convert a natural-language idea into a deterministic `GameSpec` JSON.
+Deterministic keyword/rule **starter planner** that drafts a `GameSpec` JSON from a short idea. It does not perform general natural-language understanding; for richer games, let an AI agent or human author the `GameSpec` JSON directly.
 
 ```bash
 cargo run -- plan --idea "top-down dungeon adventure with a knight" --seed 42 -o game.json
@@ -12,7 +12,7 @@ cargo run -- plan --idea "top-down dungeon adventure with a knight" --seed 42 -o
 
 | Flag | Description |
 |------|-------------|
-| `--idea <TEXT>` | Required natural-language game idea |
+| `--idea <TEXT>` | Required short game idea string (keyword/rule matching) |
 | `--seed <U64>` | Optional deterministic seed (defaults to FNV-1a hash of `--idea`) |
 | `-o, --output <PATH>` | Write JSON to file instead of stdout |
 

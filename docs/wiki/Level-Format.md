@@ -46,9 +46,9 @@ Levels can be supplied as **ASCII `.txt`** files (multiple levels separated by a
 }
 ```
 
-- `kind: 0` = ground walker (`E`), `kind: 1` = flying enemy (`F`, sets bit `0x80`).
+- `kind: 0` = ground walker (`E`), `kind: 1` = flying enemy (`F`, sets bit `0x80`). Values outside `0..=1`, `start.kind != 0`, `entity.col >= width`, and `entity.row >= 15` are rejected with an error.
 
-## Static Platformer Linter (`level_lint`)
+## Static Level Linter (`level_lint`)
 
 When building a `platformer` with `--validate`, **makeNES** checks every level using jump-envelope BFS physics:
 
@@ -58,3 +58,8 @@ When building a `platformer` with `--validate`, **makeNES** checks every level u
 - `floating_decor` — `b` decor tile floats with no support below
 - `unreachable_exit` — no valid jump path from `P` to `X`
 - `unreachable_platform` — one-way platform run cannot be reached from `P`
+
+When building a `top-down` level with `--validate`, **makeNES** checks key/door reachability and softlocks:
+
+- `spawn_blocked` — player starts on a solid wall, water, tree, NPC, or locked door
+- `unreachable_exit` — no walkable path from `P` to `X` (doors unlock only if a `K` key is reachable first)

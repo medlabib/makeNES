@@ -4,18 +4,20 @@
 
 - **Rust toolchain** (`cargo`, stable)
 - **cc65** (`ca65` and `ld65`) for 6502 assembly and linking
-- **Optional (recommended):** **Mesen 2.1.1** + `xvfb` for headless runtime validation and PNG/GIF capture (`MESEN_BIN`, `PATH`, or `~/tools/mesen/Mesen`)
+- **Optional (recommended):** **Mesen 2.1.1** + `xvfb` + `libsdl2-2.0-0` for headless runtime validation and PNG/GIF capture (`MESEN_BIN`, `PATH`, or `~/tools/mesen/Mesen`)
 
-On Ubuntu/Debian:
+On Ubuntu/Debian (`./scripts/setup.sh` checks each package independently and installs any missing ones):
 
 ```bash
-sudo apt-get update && sudo apt-get install -y cc65 xvfb jq
+sudo apt-get update && sudo apt-get install -y cc65 xvfb libsdl2-2.0-0 curl unzip jq
 ./scripts/setup.sh
 ```
 
+Reference toolchain for reproducible ROM hashes: `rustc 1.100.0` (stable), `cc65 V2.18 (Ubuntu 2.19-1)`, and `Mesen 2.1.1` (SHA-256 `7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9`).
+
 ## Build Your First ROM
 
-From a one-line prompt:
+From the deterministic keyword/rule starter planner:
 
 ```bash
 cargo run -- build \

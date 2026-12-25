@@ -8,11 +8,12 @@ Thank you for helping improve **makeNES**! Contributions of Rust engine code, 65
    ```bash
    rustup component add clippy llvm-tools-preview
    ```
-2. Install **cc65** (`ca65` and `ld65`), **xvfb**, and **Mesen 2.1.1**:
+2. Install **cc65** (`ca65` and `ld65`), **xvfb**, **SDL2** (`libsdl2-2.0-0`), and **Mesen 2.1.1**:
    ```bash
-   sudo apt-get install -y cc65 xvfb jq
+   sudo apt-get install -y cc65 xvfb libsdl2-2.0-0 curl unzip jq
    ./scripts/setup.sh
    ```
+   > Reference reproducible build toolchain: `rustc 1.100.0` (stable), `cc65 V2.18 (Ubuntu 2.19-1)`, and `Mesen 2.1.1` (SHA-256 `7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9`). Different `ca65`/`ld65` versions can alter object layout and ROM hashes.
 3. Run the verification suite before opening a PR:
    ```bash
    cargo clippy --all-targets -- -D warnings

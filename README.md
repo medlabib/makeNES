@@ -2,7 +2,7 @@
 
 <img src="docs/assets/logo.png" alt="makeNES logo" width="640" />
 
-### Turn a one-line idea into a deterministic, playable, Mesen 2-validated NES ROM
+### Agent-native deterministic NES compiler & Mesen 2 verification environment
 
 [![CI](https://github.com/medlabib/makeNES/actions/workflows/ci.yml/badge.svg)](https://github.com/medlabib/makeNES/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-crimson.svg)](LICENSE)
@@ -91,12 +91,12 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 
 - **Rust** (`cargo`, stable)
 - **cc65** (`ca65`, `ld65`)
-- Optional (recommended): **Mesen 2.1.1** + `xvfb` (`./scripts/setup.sh` installs `cc65` and Mesen 2.1.1 on Ubuntu)
+- Optional (recommended): **Mesen 2.1.1** + `xvfb` + `libsdl2-2.0-0` (`./scripts/setup.sh` checks and installs missing Ubuntu packages and Mesen 2.1.1)
 
 ### Build & Validate
 
 ```bash
-# Plan a GameSpec JSON from a one-line idea
+# Draft a starter GameSpec JSON via the deterministic keyword/rule planner
 cargo run -- plan --idea "side-scrolling platformer with a cat collecting fish" -o game.json
 
 # Build + validate a ROM with screenshot and Markdown report

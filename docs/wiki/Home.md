@@ -2,7 +2,7 @@
 
 Welcome to the **makeNES** documentation wiki!
 
-**makeNES** (Rust crate & CLI: `nes-forge`) turns a one-line idea or structured `GameSpec` JSON into a deterministic, bootable Nintendo Entertainment System ROM — validated statically, checked for CRT safety, and exercised inside headless **Mesen 2**.
+**makeNES** (Rust crate & CLI: `nes-forge`) is an agent-native, deterministic Nintendo Entertainment System compiler and verification environment. An external AI agent (or human) authors a `GameSpec` JSON, custom assets, and levels — or drafts a starting point with the deterministic keyword/rule starter planner (`plan`) — and **makeNES** compiles a bootable ROM, checks CRT safety, lints reachability, and verifies it inside headless **Mesen 2**.
 
 ## Quick Links
 
