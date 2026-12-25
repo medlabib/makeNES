@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
-#[command(name = "nes-forge", version, about = "Generate playable NES ROMs from a one-line idea")]
+#[command(name = "nes-forge", version, about = "Deterministic NES ROM compiler, pixel-art pipeline, and Mesen 2 validator")]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -15,7 +15,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Convert a natural-language idea into a deterministic GameSpec JSON
+    /// Starter keyword/rule planner: draft a GameSpec JSON from a short idea
     Plan {
         #[arg(long)]
         idea: String,
@@ -224,7 +224,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
 
             if do_val || screenshot.is_some() || report.is_some() {
                 let mut rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
-                if sp.genre == "platformer" {
+                if sp.genre == "platformer" || sp.genre == "top-down" {
                     validate::append_level_lint(&mut rep, &out.level_issues);
                 }
                 print_report(&rep);

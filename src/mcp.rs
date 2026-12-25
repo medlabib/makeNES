@@ -64,12 +64,22 @@ pub fn base64_encode(data: &[u8]) -> String {
     out
 }
 
+pub const MCP_LATEST_VERSION: &str = "2026-07-28";
+pub const MCP_LEGACY_VERSION: &str = "2025-11-25";
+pub const MCP_SUPPORTED_VERSIONS: &[&str] = &[
+    "2026-07-28",
+    "2025-11-25",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05",
+];
+
 fn tool_definitions() -> Value {
     json!({
         "tools": [
             {
                 "name": "nes_forge_plan",
-                "description": "Convert a natural-language game idea into a deterministic NES Forge GameSpec JSON.",
+                "description": "Deterministic keyword/rule starter planner that drafts a GameSpec JSON from a short idea. For rich custom games, author GameSpec JSON directly and pass it to nes_forge_build.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -81,7 +91,7 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "nes_forge_build",
-                "description": "Build a deterministic iNES/NES 2.0 ROM from a GameSpec (or idea) with optional assets and levels.",
+                "description": "Build a deterministic iNES/NES 2.0 ROM from a GameSpec JSON (preferred) or a starter-planner idea string, with optional PNG assets and levels.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -91,18 +101,25 @@ fn tool_definitions() -> Value {
                         "levels": { "type": "string" },
                         "output": { "type": "string" }
                     },
-                    "required": ["output"]
+                    "required": ["output"],
+                    "oneOf": [
+                        { "required": ["idea"] },
+                        { "required": ["spec"] }
+                    ]
                 }
             },
             {
                 "name": "nes_forge_validate",
-                "description": "Validate a generated NES ROM statically and in headless Mesen 2.",
+                "description": "Validate a generated NES ROM statically and in headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "rom": { "type": "string" },
                         "dbg": { "type": "string" },
-                        "genre": { "type": "string" },
+                        "genre": {
+                            "type": "string",
+                            "enum": ["platformer", "top-down", "shmup"]
+                        },
                         "screenshot": { "type": "string" }
                     },
                     "required": ["rom"]
@@ -110,14 +127,17 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "nes_forge_preview",
-                "description": "Capture a PNG screenshot or animated GIF preview from a NES ROM via headless Mesen 2.",
+                "description": "Capture a PNG screenshot or animated GIF preview from a NES ROM via headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "rom": { "type": "string" },
                         "output": { "type": "string" },
                         "format": { "type": "string", "enum": ["png", "gif"] },
-                        "genre": { "type": "string" },
+                        "genre": {
+                            "type": "string",
+                            "enum": ["platformer", "top-down", "shmup"]
+                        },
                         "frames": { "type": "integer" }
                     },
                     "required": ["rom", "output"]
@@ -125,6 +145,22 @@ fn tool_definitions() -> Value {
             }
         ]
     })
+}
+
+fn resolve_tool_genre(raw: Option<&Value>, dbg_text: Option<&str>) -> Result<String, String> {
+    if let Some(v) = raw {
+        let g = v
+            .as_str()
+            .ok_or_else(|| "field 'genre' must be a string ('platformer', 'top-down', or 'shmup')".to_string())?;
+        if !["platformer", "top-down", "shmup"].contains(&g) {
+            return Err(format!("invalid genre '{g}' (expected platformer, top-down, or shmup)"));
+        }
+        return Ok(g.to_string());
+    }
+    dbg_text
+        .and_then(validate::infer_genre_from_dbg)
+        .map(String::from)
+        .ok_or_else(|| "missing required 'genre' (platformer, top-down, or shmup); could not infer genre from .dbg metadata".into())
 }
 
 fn ok_text(val: Value) -> Value {
@@ -158,15 +194,17 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Ok(p) => p,
                 Err(e) => return err_text(e),
             };
-            let sp = if let Some(sv) = args.get("spec") {
-                match serde_json::from_value::<spec::GameSpec>(sv.clone()) {
+            let sp = match (args.get("spec"), args.get("idea")) {
+                (Some(_), Some(_)) => return err_text("provide either 'spec' or 'idea', not both".into()),
+                (Some(sv), None) => match serde_json::from_value::<spec::GameSpec>(sv.clone()) {
                     Ok(s) => s,
                     Err(e) => return err_text(format!("invalid spec: {e}")),
-                }
-            } else if let Some(idea) = args.get("idea").and_then(|v| v.as_str()) {
-                spec::plan(idea, None)
-            } else {
-                return err_text("provide either 'spec' or 'idea'".into());
+                },
+                (None, Some(iv)) => match iv.as_str() {
+                    Some(idea) => spec::plan(idea, None),
+                    None => return err_text("field 'idea' must be a string".into()),
+                },
+                (None, None) => return err_text("provide either 'spec' or 'idea'".into()),
             };
             let theme_bg = crate::art::find(crate::art::THEMES, &sp.theme, |t| t.name)
                 .map(|t| t.backdrop)
@@ -227,7 +265,10 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                     .and_then(|p| resolve_in_root(root, &p.to_string_lossy(), true).ok())
                     .and_then(|p| crate::read_text_bounded(&p, crate::MAX_TEXT_FILE_BYTES).ok()),
             };
-            let genre = args.get("genre").and_then(|v| v.as_str()).unwrap_or("platformer");
+            let genre = match resolve_tool_genre(args.get("genre"), dbg_text.as_deref()) {
+                Ok(g) => g,
+                Err(e) => return err_text(e),
+            };
             let shot = match args.get("screenshot").and_then(|v| v.as_str()) {
                 Some(p) => match resolve_in_root(root, p, false) {
                     Ok(rp) => Some(rp),
@@ -240,7 +281,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 dbg_text.as_deref(),
                 None,
                 None,
-                genre,
+                &genre,
                 shot.as_deref(),
                 validate::find_mesen().as_deref(),
             ) {
@@ -267,9 +308,15 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Ok(f) => f,
                 Err(e) => return err_text(e),
             };
-            let genre = args.get("genre").and_then(|v| v.as_str()).unwrap_or("platformer");
+            let dbg_text = crate::dbg_path_for(&rom_path)
+                .and_then(|p| resolve_in_root(root, &p.to_string_lossy(), true).ok())
+                .and_then(|p| crate::read_text_bounded(&p, crate::MAX_TEXT_FILE_BYTES).ok());
+            let genre = match resolve_tool_genre(args.get("genre"), dbg_text.as_deref()) {
+                Ok(g) => g,
+                Err(e) => return err_text(e),
+            };
             let frames = args.get("frames").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
-            match preview::capture_preview(&rom_path, &out_path, fmt, genre, frames, None) {
+            match preview::capture_preview(&rom_path, &out_path, fmt, &genre, frames, None) {
                 Ok(prev) => {
                     let mime = if fmt == preview::PreviewFormat::Gif { "image/gif" } else { "image/png" };
                     let b64 = fs::read(&prev.path).map(|b| base64_encode(&b)).unwrap_or_default();
@@ -296,7 +343,25 @@ fn rpc_err(id: Value, code: i32, msg: &str) -> String {
     serde_json::to_string(&json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": msg } })).unwrap()
 }
 
+fn rpc_err_data(id: Value, code: i32, msg: &str, data: Value) -> String {
+    serde_json::to_string(&json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": msg, "data": data } })).unwrap()
+}
+
+fn wrap_modern(mut result: Value, modern: bool, cacheable: bool) -> Value {
+    if modern {
+        let obj = result.as_object_mut().expect("MCP tool result is a JSON object");
+        obj.insert("resultType".into(), json!("complete"));
+        if cacheable {
+            obj.insert("ttlMs".into(), json!(3_600_000));
+            obj.insert("cacheScope".into(), json!("public"));
+        }
+    }
+    result
+}
+
 /// Process a single JSON-RPC 2.0 line using `root` as the file sandbox directory.
+/// Supports both modern MCP `2026-07-28` (`server/discover` + per-request `_meta`) and
+/// legacy handshake clients (`2024-11-05` through `2025-11-25`).
 pub fn handle_line_in_root(line: &str, root: &Path) -> Option<String> {
     let trimmed = line.trim();
     if trimmed.is_empty() {
@@ -310,24 +375,66 @@ pub fn handle_line_in_root(line: &str, root: &Path) -> Option<String> {
     let method = req.get("method").and_then(|v| v.as_str()).unwrap_or("");
     let params = req.get("params").cloned().unwrap_or(Value::Null);
 
+    let meta_ver = params
+        .get("_meta")
+        .and_then(|m| m.get("io.modelcontextprotocol/protocolVersion"))
+        .and_then(|v| v.as_str());
+    if let Some(ver) = meta_ver {
+        if !MCP_SUPPORTED_VERSIONS.contains(&ver) {
+            return id.map(|i| {
+                rpc_err_data(
+                    i,
+                    -32022,
+                    &format!("unsupported protocol version: {ver}"),
+                    json!({ "supportedVersions": MCP_SUPPORTED_VERSIONS }),
+                )
+            });
+        }
+    }
+    let is_modern = meta_ver == Some(MCP_LATEST_VERSION);
+
     match method {
         "notifications/initialized" => None,
-        "initialize" => id.map(|i| {
+        "server/discover" => id.map(|i| {
             rpc_ok(
                 i,
                 json!({
-                    "protocolVersion": "2024-11-05",
+                    "resultType": "complete",
+                    "supportedVersions": MCP_SUPPORTED_VERSIONS,
+                    "capabilities": { "tools": {} },
+                    "_meta": {
+                        "io.modelcontextprotocol/serverInfo": {
+                            "name": "nes-forge",
+                            "version": env!("CARGO_PKG_VERSION")
+                        }
+                    },
+                    "instructions": "Deterministic NES ROM compiler, pixel-art/level validator, and Mesen 2 preview server. nes_forge_plan is a keyword/rule starter planner; pass authored GameSpec JSON to nes_forge_build for rich games.",
+                    "ttlMs": 3_600_000,
+                    "cacheScope": "public"
+                }),
+            )
+        }),
+        "initialize" => id.map(|i| {
+            let negotiated = params
+                .get("protocolVersion")
+                .and_then(|v| v.as_str())
+                .filter(|v| MCP_SUPPORTED_VERSIONS.contains(v) && *v != MCP_LATEST_VERSION)
+                .unwrap_or(MCP_LEGACY_VERSION);
+            rpc_ok(
+                i,
+                json!({
+                    "protocolVersion": negotiated,
                     "capabilities": { "tools": {} },
                     "serverInfo": { "name": "nes-forge", "version": env!("CARGO_PKG_VERSION") }
                 }),
             )
         }),
-        "ping" => id.map(|i| rpc_ok(i, json!({}))),
-        "tools/list" => id.map(|i| rpc_ok(i, tool_definitions())),
+        "ping" => id.map(|i| rpc_ok(i, wrap_modern(json!({}), is_modern, false))),
+        "tools/list" => id.map(|i| rpc_ok(i, wrap_modern(tool_definitions(), is_modern, true))),
         "tools/call" => {
             let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            id.map(|i| rpc_ok(i, call_tool(name, &args, root)))
+            id.map(|i| rpc_ok(i, wrap_modern(call_tool(name, &args, root), is_modern, false)))
         }
         other => id.map(|i| rpc_err(i, -32601, &format!("method not found: {other}"))),
     }

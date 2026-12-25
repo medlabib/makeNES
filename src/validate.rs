@@ -36,6 +36,11 @@ pub struct EmuMetrics {
     pub lag_cnt: Option<u8>,
     pub max_scanline_sprites: u8,
     pub bad_palette: bool,
+    pub title_colors: Option<u32>,
+    pub sig_title: Option<u32>,
+    pub sig_start: Option<u32>,
+    pub sig_play: Option<u32>,
+    pub sig_end: Option<u32>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -73,6 +78,21 @@ pub fn parse_dbg_symbols(dbg: &str) -> BTreeMap<String, u32> {
         }
     }
     map
+}
+
+/// Infer the ROM genre from unique engine RAM symbols in an `ld65` `.dbg` file.
+pub fn infer_genre_from_dbg(dbg: &str) -> Option<&'static str> {
+    let syms = parse_dbg_symbols(dbg);
+    match (
+        syms.contains_key("coyote"),
+        syms.contains_key("interact_cnt"),
+        syms.contains_key("shots_fired"),
+    ) {
+        (true, false, false) => Some("platformer"),
+        (false, true, false) => Some("top-down"),
+        (false, false, true) => Some("shmup"),
+        _ => None,
+    }
 }
 
 /// Extract the 32-byte PALETTES table from a ROM using the `.dbg` symbol address.
@@ -286,6 +306,22 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
         );
     }
 
+    let input_body = match genre {
+        "top-down" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 60 then inp.right = true end
+  if f >= 65 and f <= 95 then inp.down = true end
+  if f >= 105 and f <= 130 then inp.left = true end
+  if f >= 135 and f <= 170 then inp.up = true end
+  if f >= 172 and f <= 176 then inp.a = true end"#,
+        "shmup" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.right = true; inp.down = true; inp.a = true end
+  if f >= 110 and f <= 150 then inp.left = true; inp.up = true; inp.a = true end"#,
+        _ => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.right = true end
+  if f >= 105 and f <= 125 then inp.a = true end
+  if f >= 145 and f <= 170 then inp.left = true end"#,
+    };
+
     if has_game_syms {
         let _ = writeln!(lua, "local ST={}", syms["state"]);
         let _ = writeln!(lua, "local PX_LO={}", syms["px_lo"]);
@@ -306,22 +342,6 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
             let _ = writeln!(lua, "local INTERACT=nil");
         }
 
-        let input_body = match genre {
-            "top-down" => r#"  if f >= 15 and f <= 20 then inp.start = true end
-  if f >= 35 and f <= 60 then inp.right = true end
-  if f >= 65 and f <= 95 then inp.down = true end
-  if f >= 105 and f <= 130 then inp.left = true end
-  if f >= 135 and f <= 170 then inp.up = true end
-  if f >= 172 and f <= 176 then inp.a = true end"#,
-            "shmup" => r#"  if f >= 15 and f <= 20 then inp.start = true end
-  if f >= 35 and f <= 95 then inp.right = true; inp.down = true; inp.a = true end
-  if f >= 110 and f <= 150 then inp.left = true; inp.up = true; inp.a = true end"#,
-            _ => r#"  if f >= 15 and f <= 20 then inp.start = true end
-  if f >= 35 and f <= 95 then inp.right = true end
-  if f >= 105 and f <= 125 then inp.a = true end
-  if f >= 145 and f <= 170 then inp.left = true end"#,
-        };
-
         let _ = write!(
             lua,
             r#"
@@ -329,12 +349,6 @@ local state_play, x0, y0, cam0, x_right, cam_right, x_left, y_down, y_up, min_y,
 local function rb(a) return emu.read(a, emu.memType.nesInternalRam) end
 local function rpx() return rb(PX_LO) + rb(PX_HI) * 256 end
 local function rcam() return rb(CAM_LO) + rb(CAM_HI) * 256 end
-
-emu.addEventCallback(function()
-  local inp = {{}}
-{input_body}
-  emu.setInput(inp, 0)
-end, emu.eventType.inputPolled)
 "#
         );
     }
@@ -342,6 +356,27 @@ end, emu.eventType.inputPolled)
     let _ = write!(
         lua,
         r#"
+local title_colors, sig_title, sig_start, sig_play, sig_end
+
+local function frame_sig()
+  local buf = emu.getScreenBuffer()
+  local h = 2166136261
+  local seen = {{}}
+  local u = 0
+  for i = 1, #buf, 17 do
+    local p = buf[i] & 0xFFFFFF
+    if not seen[p] then seen[p] = true; u = u + 1 end
+    h = ((h ~ p) * 16777619) & 0xFFFFFFFF
+  end
+  return h, u
+end
+
+emu.addEventCallback(function()
+  local inp = {{}}
+{input_body}
+  emu.setInput(inp, 0)
+end, emu.eventType.inputPolled)
+
 local function check_ppu()
   local line = {{}}
   for i = 0, 63 do
@@ -370,6 +405,11 @@ local function write_metrics()
   out:write("hit_main=" .. tostring(hit_main) .. "\n")
   out:write("max_spr=" .. tostring(max_spr) .. "\n")
   out:write("bad_pal=" .. tostring(bad_pal) .. "\n")
+  if title_colors ~= nil then out:write("title_colors=" .. tostring(title_colors) .. "\n") end
+  if sig_title ~= nil then out:write("sig_title=" .. tostring(sig_title) .. "\n") end
+  if sig_start ~= nil then out:write("sig_start=" .. tostring(sig_start) .. "\n") end
+  if sig_play ~= nil then out:write("sig_play=" .. tostring(sig_play) .. "\n") end
+  if sig_end ~= nil then out:write("sig_end=" .. tostring(sig_end) .. "\n") end
 "#
     );
 
@@ -402,6 +442,15 @@ end
 emu.addEventCallback(function()
   f = f + 1
   if {ppu_gate} then check_ppu() end
+  if f == 10 then
+    sig_title, title_colors = frame_sig()
+  end
+  if f == 28 then
+    sig_start = frame_sig()
+  end
+  if f == 95 then
+    sig_play = frame_sig()
+  end
 "#
     );
 
@@ -442,6 +491,7 @@ emu.addEventCallback(function()
     if sf then sf:write(png); sf:close() end
   end
   if f >= {total_frames} then
+    sig_end = frame_sig()
     write_metrics()
     emu.stop(0)
   end
@@ -460,6 +510,11 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
             "hit_main" => m.hit_main_loop = v == "true",
             "max_spr" => m.max_scanline_sprites = v.parse().unwrap_or(0),
             "bad_pal" => m.bad_palette = v == "true",
+            "title_colors" => m.title_colors = v.parse().ok(),
+            "sig_title" => m.sig_title = v.parse().ok(),
+            "sig_start" => m.sig_start = v.parse().ok(),
+            "sig_play" => m.sig_play = v.parse().ok(),
+            "sig_end" => m.sig_end = v.parse().ok(),
             "state_play" => m.state_play = v.parse().ok(),
             "x0" => m.x0 = v.parse().ok(),
             "y0" => m.y0 = v.parse().ok(),
@@ -648,13 +703,28 @@ pub fn validate_rom_with_mesen(
         if !m.bad_palette { "pass" } else { "fail" },
         if !m.bad_palette { "all palette RAM entries valid" } else { "illegal palette byte ($0D or >$3F) detected" },
     ));
+    let title_cols = m.title_colors.unwrap_or(0);
+    checks.push(check(
+        "emu_screen_rendered",
+        if title_cols >= 2 { "pass" } else { "fail" },
+        format!("sampled {title_cols} distinct colors on frame 10"),
+    ));
+    let start_changed = matches!((m.sig_title, m.sig_start), (Some(a), Some(b)) if a != b);
+    let play_changed = matches!((m.sig_start, m.sig_play), (Some(a), Some(b)) if a != b);
+    let end_changed = matches!((m.sig_play, m.sig_end), (Some(a), Some(b)) if a != b);
+    let visual_ok = start_changed && play_changed && end_changed;
+    checks.push(check(
+        "emu_visual_response",
+        if visual_ok { "pass" } else if has_game_syms { "fail" } else { "warn" },
+        format!("title->start={start_changed} start->play={play_changed} play->end={end_changed}"),
+    ));
 
     let passed = checks.iter().all(|c| c.status != "fail");
     let shot_str = abs_shot.filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned());
     Ok(ValidationReport { passed, checks, metrics: Some(m), screenshot: shot_str })
 }
 
-/// Attach platformer static reachability/placement lint results to a validation report.
+/// Attach static reachability/placement lint results (platformer or top-down) to a validation report.
 pub fn append_level_lint(rep: &mut ValidationReport, issues: &[String]) {
     if issues.is_empty() {
         rep.checks.push(check("level_lint", "pass", "all levels pass reachability and placement checks"));

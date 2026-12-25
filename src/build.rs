@@ -247,15 +247,20 @@ pub fn build_rom_with_tools(
             .collect(),
     };
 
-    let level_issues: Vec<String> = if spec.genre == "platformer" {
-        levels
+    let level_issues: Vec<String> = match spec.genre.as_str() {
+        "platformer" => levels
             .iter()
             .enumerate()
             .flat_map(|(i, lv)| crate::level::lint_platformer(lv, i))
             .map(|issue| issue.format_issue())
-            .collect()
-    } else {
-        vec![]
+            .collect(),
+        "top-down" => levels
+            .iter()
+            .enumerate()
+            .flat_map(|(i, lv)| crate::level::lint_topdown(lv, i))
+            .map(|issue| issue.format_issue())
+            .collect(),
+        _ => vec![],
     };
 
     let chr = chr::build_chr(spec, overrides)?;

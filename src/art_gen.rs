@@ -204,6 +204,9 @@ pub fn normalize_frames(in_w: u32, in_h: u32, rgba: &[[u8; 4]], opts: &ArtOption
     if opts.width == 0 || opts.height == 0 || opts.frames == 0 {
         return Err("target width, height, and frames must be non-zero".into());
     }
+    if in_h == 0 || rgba.len() != (in_w as usize).saturating_mul(in_h as usize) {
+        return Err(format!("input pixel buffer length {} does not match {in_w}x{in_h}", rgba.len()));
+    }
     if (in_w as usize) < opts.frames {
         return Err(format!("input width {in_w} is smaller than frame count {}", opts.frames));
     }

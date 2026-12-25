@@ -426,6 +426,54 @@ fn level_parsers_and_generators_coverage() {
         start: level::EntityJson { col: 0, row: 0, kind: 0 },
     };
     assert!(level::Level::from_json(&bad_je).is_err());
+    // Regression tests: entity col >= width, invalid entity kind, invalid start kind, unknown genre.
+    let bad_jec = level::LevelJson {
+        width: 16,
+        height: 1,
+        grid: vec![vec![0; 16]],
+        entities: vec![level::EntityJson { col: 16, row: 0, kind: 0 }],
+        start: level::EntityJson { col: 0, row: 0, kind: 0 },
+    };
+    assert!(level::Level::from_json(&bad_jec).is_err());
+    let bad_jek = level::LevelJson {
+        width: 16,
+        height: 1,
+        grid: vec![vec![0; 16]],
+        entities: vec![level::EntityJson { col: 1, row: 0, kind: 2 }],
+        start: level::EntityJson { col: 0, row: 0, kind: 0 },
+    };
+    assert!(level::Level::from_json(&bad_jek).is_err());
+    let bad_jsk = level::LevelJson {
+        width: 16,
+        height: 1,
+        grid: vec![vec![0; 16]],
+        entities: vec![],
+        start: level::EntityJson { col: 0, row: 0, kind: 1 },
+    };
+    assert!(level::Level::from_json(&bad_jsk).is_err());
+    let bad_j_str = r#"{"width":16,"height":1,"grid":[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"entities":[{"col":25,"row":14,"kind":0}],"start":{"col":0,"row":14}}"#;
+    assert!(level::Level::parse_many(bad_j_str, "platformer").is_err());
+    assert!(level::Level::parse_for_genre("..P..X..\n", "racing").is_err());
+
+    // Top-down static reachability & key-door softlock linter.
+    assert!(level::lint_topdown(&td[0], 0).is_empty());
+    let td_gen = level::Level::generate_for_genre("top-down", 1, 0, 2, true);
+    assert!(level::lint_topdown(&td_gen, 0).is_empty());
+    let td_softlock = level::Level::parse_for_genre(
+        "################\n#..P...D..K..X.#\n################\n",
+        "top-down",
+    )
+    .unwrap();
+    let td_issues = level::lint_topdown(&td_softlock, 0);
+    assert!(td_issues.iter().any(|i| i.kind == "unreachable_exit"), "{td_issues:?}");
+    let td_sp = spec::plan("top-down dungeon adventure with a knight", Some(1));
+    let td_out = build::build_rom(&td_sp, Some(vec![td_softlock.clone()]), None).unwrap();
+    assert!(!td_out.level_issues.is_empty());
+    let td_open = level::Level::parse_for_genre("..P..X..\n", "top-down").unwrap();
+    assert!(level::lint_topdown(&td_open, 0).is_empty());
+    let mut td_blocked = td_softlock.clone();
+    td_blocked.grid[td_blocked.start.0 as usize][td_blocked.start.1 as usize] = art::TD_WALL;
+    assert!(level::lint_topdown(&td_blocked, 0).iter().any(|i| i.kind == "spawn_blocked"));
 
     // Generators for all 3 genres (including shmup padding to 32 cols and multi-room top-down).
     let sh_short = level::Level::parse_for_genre("..*..+..n..A..E..\n", "shmup").unwrap();
@@ -457,14 +505,20 @@ fn build_determinism_all_genres_and_mappers_in_mesen2() {
         let sp = spec::plan(idea, Some(7));
         assert_eq!(sp.genre, genre);
         assert_eq!(sp.mapper, mapper);
-        let b1 = build::build_rom(&sp, None, None).unwrap_or_else(|e| panic!("{tag}: {e}"));
-        let b2 = build::build_rom(&sp, None, None).unwrap();
+        let dir_a = dir.join(format!("{tag}_a"));
+        let dir_b = dir.join(format!("{tag}_b"));
+        let b1 = build::build_rom(&sp, None, Some(&dir_a)).unwrap_or_else(|e| panic!("{tag}: {e}"));
+        let b2 = build::build_rom(&sp, None, Some(&dir_b)).unwrap();
+        assert_eq!(b1.rom, b2.rom, "{tag} ROM bytes not deterministic across clean dirs");
         assert_eq!(b1.sha256, b2.sha256, "{tag} not deterministic");
+        assert_eq!(validate::infer_genre_from_dbg(&b1.dbg), Some(genre));
         let rom_path = dir.join(format!("{tag}.nes"));
         let shot_path = dir.join(format!("{tag}.png"));
         fs::write(&rom_path, &b1.rom).unwrap();
         let mut rep = validate::validate_rom(&rom_path, Some(&b1.dbg), Some(&sp), Some(b1.bg_tiles), Some(&shot_path)).unwrap();
         assert!(rep.passed, "{tag} failed validation: {rep:#?}");
+        assert!(rep.checks.iter().any(|c| c.name == "emu_screen_rendered" && c.status == "pass"), "{tag}: {rep:#?}");
+        assert!(rep.checks.iter().any(|c| c.name == "emu_visual_response" && c.status == "pass"), "{tag}: {rep:#?}");
         let m = rep.metrics.as_ref().unwrap();
         assert!(m.hit_main_loop, "{tag} missed main_loop");
         assert_eq!(m.state_play, Some(1), "{tag} missed ST_PLAY");
@@ -486,6 +540,16 @@ fn build_determinism_all_genres_and_mappers_in_mesen2() {
             assert!(!rep.passed);
         }
     }
+    assert_eq!(validate::infer_genre_from_dbg(""), None);
+
+    // Determinism regression with identical GameSpec + PNG assets + custom levels built in two clean directories.
+    let det_sp = spec::plan("simple platformer with a cat collecting fish", Some(42));
+    let det_ov = png_import::load_assets(Path::new("examples/cat_sprite.png"), 0x21).unwrap();
+    let det_lv = level::Level::parse_many(&fs::read_to_string("examples/level1.txt").unwrap(), "platformer").unwrap();
+    let det1 = build::build_rom_with_assets(&det_sp, Some(det_lv.clone()), Some(&det_ov), Some(&dir.join("det_a"))).unwrap();
+    let det2 = build::build_rom_with_assets(&det_sp, Some(det_lv), Some(&det_ov), Some(&dir.join("det_b"))).unwrap();
+    assert_eq!(det1.rom, det2.rom);
+    assert_eq!(det1.sha256, det2.sha256);
 
     // Build custom level error cases (0 levels, >4 on NROM, <32-col shmup).
     let sp = spec::plan("simple platformer with a cat", Some(1));
@@ -630,10 +694,36 @@ fn preview_hardware_mcp_and_cli_coverage() {
     assert!(mcp::handle_line_in_root("", &dir).is_none());
     assert!(mcp::handle_line_in_root("{bad", &dir).unwrap().contains("-32700"));
     assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}).to_string(), &dir).is_none());
-    assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":1,"method":"initialize"}).to_string(), &dir).unwrap().contains("nes-forge"));
+    let disc: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":0,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}).to_string(), &dir).unwrap()).unwrap();
+    assert_eq!(disc["result"]["resultType"], "complete");
+    assert_eq!(disc["result"]["supportedVersions"][0], "2026-07-28");
+    assert_eq!(disc["result"]["cacheScope"], "public");
+    let bad_ver: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":9,"method":"ping","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2099-01-01"}}}).to_string(), &dir).unwrap()).unwrap();
+    assert_eq!(bad_ver["error"]["code"], -32022);
+    assert!(bad_ver["error"]["data"]["supportedVersions"].is_array());
+    for req_ver in ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"] {
+        let init: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":req_ver}}).to_string(), &dir).unwrap()).unwrap();
+        assert_eq!(init["result"]["protocolVersion"], req_ver);
+        assert_eq!(init["result"]["serverInfo"]["name"], "nes-forge");
+    }
+    let init_def: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":1,"method":"initialize"}).to_string(), &dir).unwrap()).unwrap();
+    assert_eq!(init_def["result"]["protocolVersion"], "2025-11-25");
     assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":2,"method":"ping"}).to_string(), &dir).unwrap().contains("{}"));
+    let mod_ping: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":2,"method":"ping","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}).to_string(), &dir).unwrap()).unwrap();
+    assert_eq!(mod_ping["result"]["resultType"], "complete");
+    let tools_mod: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}).to_string(), &dir).unwrap()).unwrap();
+    assert_eq!(tools_mod["result"]["resultType"], "complete");
+    assert_eq!(tools_mod["result"]["ttlMs"], 3_600_000);
+    assert!(tools_mod["result"]["tools"][1]["inputSchema"]["oneOf"].is_array());
+    assert!(tools_mod["result"]["tools"][2]["inputSchema"]["properties"]["genre"]["enum"].is_array());
+    assert!(tools_mod["result"]["tools"][3]["inputSchema"]["properties"]["genre"]["enum"].is_array());
     assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}).to_string(), &dir).unwrap().contains("nes_forge_preview"));
     assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":4,"method":"unknown"}).to_string(), &dir).unwrap().contains("-32601"));
+
+    // Standalone ROM with no sibling .dbg: validate/preview MUST reject omitted genre rather than defaulting to platformer.
+    let nodbg_dir = dir.join("nodbg");
+    fs::create_dir_all(&nodbg_dir).unwrap();
+    fs::copy(&rom_path, nodbg_dir.join("bare.nes")).unwrap();
 
     let reqs = [
         json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"nes_forge_plan","arguments":{"idea":"cat collecting fish","seed":42}}}),
@@ -650,6 +740,12 @@ fn preview_hardware_mcp_and_cli_coverage() {
         json!({"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{}}}),
         json!({"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"sub/mcp.nes","output":"x.bmp","format":"bmp"}}}),
         json!({"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"nope","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","spec":{},"output":"both.nes"}}}),
+        json!({"jsonrpc":"2.0","id":25,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":123,"output":"badidea.nes"}}}),
+        json!({"jsonrpc":"2.0","id":26,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes"}}}),
+        json!({"jsonrpc":"2.0","id":27,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes","genre":"racing"}}}),
+        json!({"jsonrpc":"2.0","id":28,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes","genre":42}}}),
+        json!({"jsonrpc":"2.0","id":29,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"nodbg/bare.nes","output":"bare.png"}}}),
     ];
     let mut input = String::new();
     for r in &reqs {
@@ -667,6 +763,13 @@ fn preview_hardware_mcp_and_cli_coverage() {
     assert_eq!(lines[3]["result"]["isError"], false);
     assert!(lines[4..].iter().all(|l| l["result"]["isError"] == true));
     assert!(dir.join("sub/mcp.dbg").is_file());
+
+    // Shmup build + validate with omitted genre proves .dbg genre inference runs shmup checks (emu_fire), not platformer.
+    let sh_b: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":30,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"space shmup shooter with a ship","output":"sh/game.nes"}}}).to_string(), &dir).unwrap()).unwrap();
+    assert_eq!(sh_b["result"]["isError"], false);
+    let sh_v: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"sh/game.nes"}}}).to_string(), &dir).unwrap()).unwrap();
+    assert_eq!(sh_v["result"]["isError"], false);
+    assert!(sh_v["result"]["content"][0]["text"].as_str().unwrap().contains("emu_fire"));
 
     // CLI module coverage (verifies auto sibling .dbg and --dbg flag).
     let spec_out = dir.join("spec.json");
@@ -796,6 +899,8 @@ fn oklab_art_gen_and_cli_art() {
     let bad_pal = art_gen::ArtOptions { forced_palette: Some([0x0D, 0x10, 0x20]), ..full_opts.clone() };
     assert!(art_gen::normalize_frames(16, 16, &tile_in, &bad_pal).is_err());
     assert!(art_gen::normalize_frames(16, 16, &tile_in, &art_gen::ArtOptions { width: 0, ..full_opts.clone() }).is_err());
+    assert!(art_gen::normalize_frames(16, 0, &[], &full_opts).is_err());
+    assert!(art_gen::normalize_frames(16, 16, &tile_in[..4], &full_opts).is_err());
     assert!(art_gen::normalize_frames(1, 16, &tile_in[..16], &art_gen::ArtOptions { frames: 2, ..full_opts.clone() }).is_err());
 
     // Audit warnings for >3 colors, low fill, orphan pixel.

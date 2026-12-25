@@ -140,10 +140,19 @@ impl Level {
         if lj.start.col as usize >= lj.width || lj.start.row as usize >= ROWS {
             return Err("JSON start position out of bounds".into());
         }
+        if lj.start.kind != 0 {
+            return Err(format!("invalid JSON start kind {} (expected 0)", lj.start.kind));
+        }
         let mut ents = Vec::with_capacity(lj.entities.len());
         for e in &lj.entities {
+            if e.col as usize >= lj.width {
+                return Err(format!("JSON entity column {} out of bounds (width {})", e.col, lj.width));
+            }
             if e.row as usize >= ROWS {
                 return Err("JSON entity row out of bounds".into());
+            }
+            if e.kind > 1 {
+                return Err(format!("invalid JSON entity kind {} (expected 0 or 1)", e.kind));
             }
             let r = if e.kind != 0 { e.row | 0x80 } else { e.row };
             ents.push((e.col, r));
@@ -165,6 +174,9 @@ impl Level {
     /// - top-down: `#` wall, `~` water, `D` locked door, `T` tree, `N` NPC, `o` item, `K` key, `E` enemy, `P` start, `X` exit, `b` decor.
     /// - shmup: `*` star1, `+` star2, `n` nebula, `A` asteroid, `E` enemy spawn, `P` start (optional), `X` exit (optional).
     pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
+        if !["platformer", "top-down", "shmup"].contains(&genre) {
+            return Err(format!("unknown genre '{genre}' (expected platformer, top-down, or shmup)"));
+        }
         let lines: Vec<&str> = text
             .lines()
             .map(|l| l.trim_end())
@@ -596,5 +608,68 @@ pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
         }
     }
 
+    issues
+}
+
+fn topdown_bfs(lv: &Level, unlock_doors: bool) -> (Vec<[bool; ROWS]>, bool) {
+    let cols = lv.cols();
+    let mut visited = vec![[false; ROWS]; cols];
+    let mut queue = VecDeque::new();
+    let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
+    let can_enter = |mt: u8| {
+        let cls = TD_COLLISION[mt as usize];
+        cls != 1 && cls != 8 && (unlock_doors || cls != 6)
+    };
+    let mut saw_key = false;
+    if can_enter(lv.grid[sc][sr]) {
+        visited[sc][sr] = true;
+        queue.push_back((sc, sr));
+    }
+    while let Some((c, r)) = queue.pop_front() {
+        if lv.grid[c][r] == TD_KEY {
+            saw_key = true;
+        }
+        for (dc, dr) in [(-1isize, 0isize), (1, 0), (0, -1), (0, 1)] {
+            let (nc, nr) = (c as isize + dc, r as isize + dr);
+            if nc >= 0 && nc < cols as isize && nr >= 0 && nr < ROWS as isize {
+                let (nu, ru) = (nc as usize, nr as usize);
+                if !visited[nu][ru] && can_enter(lv.grid[nu][ru]) {
+                    visited[nu][ru] = true;
+                    queue.push_back((nu, ru));
+                }
+            }
+        }
+    }
+    (visited, saw_key)
+}
+
+/// Statically check a top-down level for blocked spawns and unreachable exits or key-door softlocks.
+pub fn lint_topdown(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
+    let mut issues = Vec::new();
+    let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
+    let (vis_locked, saw_key) = topdown_bfs(lv, false);
+    if !vis_locked[sc][sr] {
+        issues.push(LevelIssue {
+            level: level_index,
+            kind: "spawn_blocked",
+            col: sc,
+            row: sr,
+            message: "player spawns on a solid or locked tile".into(),
+        });
+    }
+    let vis = if saw_key { topdown_bfs(lv, true).0 } else { vis_locked };
+    for (c, col_tiles) in lv.grid.iter().enumerate() {
+        for (r, &mt) in col_tiles.iter().enumerate() {
+            if mt == TD_EXIT && !vis[c][r] {
+                issues.push(LevelIssue {
+                    level: level_index,
+                    kind: "unreachable_exit",
+                    col: c,
+                    row: r,
+                    message: "exit cannot be reached from start (check walls/water/key-door)".into(),
+                });
+            }
+        }
+    }
     issues
 }

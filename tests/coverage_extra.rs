@@ -325,9 +325,9 @@ fn mcp_extra_branches_and_binary_stdio() {
         ("nes_forge_build", json!({"idea": "cat", "output": "../out.nes"})),
         ("nes_forge_validate", json!({"rom": "m.nes", "dbg": "../bad.dbg"})),
         ("nes_forge_validate", json!({"rom": "m.nes", "screenshot": "../bad.png"})),
-        ("nes_forge_validate", json!({"rom": "is_dir"})),
+        ("nes_forge_validate", json!({"rom": "is_dir", "genre": "platformer"})),
         ("nes_forge_preview", json!({"rom": "m.nes", "output": "../bad.png"})),
-        ("nes_forge_preview", json!({"rom": "is_dir", "output": "dir_prev.png"})),
+        ("nes_forge_preview", json!({"rom": "is_dir", "output": "dir_prev.png", "genre": "platformer"})),
     ] {
         let resp = mcp::handle_line_in_root(
             &json!({"jsonrpc":"2.0","id":99,"method":"tools/call","params":{"name":tool,"arguments":args}}).to_string(),
@@ -371,8 +371,17 @@ fn mcp_extra_branches_and_binary_stdio() {
     assert!(mcp::serve_in_root_with_limit(&mut Cursor::new(b"\xFF\xFE\n".as_slice()), &mut ok_out, &dir, 64).is_err());
     assert!(mcp::serve_in_root_with_limit(&mut Cursor::new(b"\xFF\xFE".as_slice()), &mut ok_out, &dir, 64).is_err());
 
-    // Spawn real `nes-forge mcp --root <dir>` and `nes-forge mcp` binaries and verify ping.
+    // Spawn real `nes-forge mcp --root <dir>` and `nes-forge mcp` binaries and verify full MCP lifecycle.
     let bin = env!("CARGO_BIN_EXE_nes-forge");
+    let session = concat!(
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}}}\n",
+        "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}\n",
+        "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n",
+        "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}\n",
+        "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"nes_forge_plan\",\"arguments\":{\"idea\":\"cat\"}}}\n",
+        "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"nes_forge_validate\",\"arguments\":{}}}\n",
+        "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"ping\"}\n"
+    );
     for args in [vec!["mcp", "--root", dir.to_str().unwrap()], vec!["mcp"]] {
         let mut child = Command::new(bin)
             .args(&args)
@@ -380,15 +389,16 @@ fn mcp_extra_branches_and_binary_stdio() {
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
-        child
-            .stdin
-            .as_mut()
-            .unwrap()
-            .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n")
-            .unwrap();
+        child.stdin.as_mut().unwrap().write_all(session.as_bytes()).unwrap();
         let out = child.wait_with_output().unwrap();
         assert!(out.status.success());
-        assert!(String::from_utf8_lossy(&out.stdout).contains("\"result\":{}"));
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(stdout.contains("\"supportedVersions\""));
+        assert!(stdout.contains("\"protocolVersion\":\"2025-11-25\""));
+        assert!(stdout.contains("\"nes_forge_build\""));
+        assert!(stdout.contains("\"isError\":false"));
+        assert!(stdout.contains("\"isError\":true"));
+        assert!(stdout.contains("\"result\":{}"));
     }
 
     let _ = fs::remove_dir_all(&dir);
@@ -435,6 +445,11 @@ fn cli_remaining_branches_and_exit_failure() {
 
     assert!(cli::run_args(&os(&[
         "nes-forge", "build", "--idea", "cat", "--genre", "top-down", "-o", td_rom.to_str().unwrap(), "--validate",
+    ]))
+    .unwrap());
+    let sh_rom = dir.join("sh.nes");
+    assert!(cli::run_args(&os(&[
+        "nes-forge", "build", "--idea", "space shmup shooter with a ship", "-o", sh_rom.to_str().unwrap(), "--validate",
     ]))
     .unwrap());
 
