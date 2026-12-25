@@ -1,0 +1,18 @@
+{
+  "title": "CAT FISH QUEST",
+  "genre": "platformer",
+  "theme": "grass",
+  "player": {
+    "sprite": "cat",
+    "abilities": ["run", "jump", "stomp", "collect"]
+  },
+  "enemies": ["slime"],
+  "collectibles": ["fish"],
+  "levels": 2,
+  "screens": 4,
+  "mapper": "nrom",
+  "mirroring": "vertical",
+  "seed": 42,
+  "tile_budget": 256,
+  "sprite_budget": 64
+}
