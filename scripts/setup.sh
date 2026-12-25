@@ -1,13 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install cc65 (ca65/ld65) and xvfb
+# Check and install each required dependency independently (Ubuntu/Debian)
+MISSING_PKGS=()
 if ! command -v ca65 >/dev/null 2>&1 || ! command -v ld65 >/dev/null 2>&1; then
+  MISSING_PKGS+=(cc65)
+fi
+if ! command -v xvfb-run >/dev/null 2>&1; then
+  MISSING_PKGS+=(xvfb)
+fi
+if ! ldconfig -p 2>/dev/null | grep -q 'libSDL2-2\.0\.so\.0'; then
+  MISSING_PKGS+=(libsdl2-2.0-0)
+fi
+for tool_pkg in curl:curl unzip:unzip jq:jq; do
+  tool="${tool_pkg%%:*}"
+  pkg="${tool_pkg##*:}"
+  if ! command -v "${tool}" >/dev/null 2>&1; then
+    MISSING_PKGS+=("${pkg}")
+  fi
+done
+
+if [[ ${#MISSING_PKGS[@]} -gt 0 ]]; then
   sudo apt-get update -qq
-  sudo apt-get install -y cc65 xvfb
+  sudo apt-get install -y "${MISSING_PKGS[@]}"
 fi
 
-# Optionally download Mesen 2.1.1 (Linux x64) into ~/tools/mesen with SHA-256 verification
+# Download Mesen 2.1.1 (Linux x64) into ~/tools/mesen with SHA-256 verification
 MESEN_DIR="${HOME}/tools/mesen"
 MESEN_SHA256="7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9"
 if [[ ! -x "${MESEN_DIR}/Mesen" ]]; then
@@ -23,4 +41,6 @@ fi
 
 # Note: nes-forge passes an isolated temporary XDG_CONFIG_HOME to Mesen 2 automatically.
 echo "ca65:  $(ca65 --version 2>&1 | head -1)"
+echo "ld65:  $(ld65 --version 2>&1 | head -1)"
+echo "sdl2:  $(ldconfig -p 2>/dev/null | grep -m1 'libSDL2-2\.0\.so\.0' | awk '{print $NF}')"
 echo "mesen: ${MESEN_DIR}/Mesen"
