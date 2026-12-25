@@ -1,0 +1,97 @@
+# CLI Reference
+
+The **makeNES** CLI binary is built as `nes-forge` (`cargo run -- <subcommand>`).
+
+## `plan`
+
+Convert a natural-language idea into a deterministic `GameSpec` JSON.
+
+```bash
+cargo run -- plan --idea "top-down dungeon adventure with a knight" --seed 42 -o game.json
+```
+
+| Flag | Description |
+|------|-------------|
+| `--idea <TEXT>` | Required natural-language game idea |
+| `--seed <U64>` | Optional deterministic seed (defaults to FNV-1a hash of `--idea`) |
+| `-o, --output <PATH>` | Write JSON to file instead of stdout |
+
+## `build`
+
+Build a deterministic iNES 1.0 (NROM-256) or NES 2.0 (UNROM 512) `.nes` ROM and sibling `.dbg` symbol file.
+
+```bash
+cargo run -- build --spec games/starlight_paws/spec.json \
+  --assets games/starlight_paws/assets \
+  --levels games/starlight_paws/levels.txt \
+  --output starlight_paws.nes \
+  --validate --screenshot shot.png --report report.md
+```
+
+| Flag | Description |
+|------|-------------|
+| `--idea <TEXT>` / `--spec <PATH>` | Mutually exclusive game source |
+| `--assets <PATH>` | Single PNG or directory (`player.png`, `enemy.png`, `flyer.png`, `item.png`, `tiles.png`) |
+| `--levels <PATH>` | ASCII `.txt` or `.json` levels file |
+| `-o, --output <PATH>` | Output ROM path (default: `out.nes`) |
+| `--dbg <PATH>` | Custom `.dbg` output path |
+| `--genre <NAME>` | Override genre (`platformer`, `top-down`, `shmup`) |
+| `--mapper <NAME>` | Override mapper (`nrom`, `unrom512`) |
+| `--seed <U64>` | Override deterministic seed |
+| `--source <DIR>` | Keep generated `engine.s`, `data.inc`, `chr.bin`, linker config |
+| `--validate` | Run static, CRT, `level_lint`, and headless Mesen 2 checks |
+| `--screenshot <PATH>` | Capture gameplay screenshot via Mesen 2 |
+| `--report <PATH>` | Write validation report (`.md` or `.json`) |
+
+## `validate`
+
+Validate an existing `.nes` ROM statically and in headless Mesen 2.
+
+```bash
+cargo run -- validate out.nes --genre platformer --screenshot shot.png --report report.md
+```
+
+## `preview`
+
+Capture a PNG screenshot or animated GIF preview from headless Mesen 2.
+
+```bash
+cargo run -- preview out.nes -o preview.gif --genre shmup --frames 24
+```
+
+## `flash`
+
+Generate flash-cart instructions and CRT safety checks (`everdrive`, `inlretro`, `nesmaker`, `powerpak`).
+
+```bash
+cargo run -- flash out.nes --target everdrive [--json]
+```
+
+## `art`
+
+Normalize raw/AI images into NES-ready pixel art, render zoomed checkerboard previews, and audit craft constraints.
+
+```bash
+cargo run -- art raw_strip.png -o assets/player.png \
+  --width 16 --height 16 --frames 3 --strip-bg --anchor bottom \
+  --palette 20,27,0F --preview preview_6x.png --scale 6
+
+cargo run -- art assets/player.png --audit-only --frames 3 --anchor bottom
+```
+
+| Flag | Description |
+|------|-------------|
+| `--width`, `--height` | Target per-frame logical dimensions (default `16`) |
+| `--frames <N>` | Horizontal animation frame count (default `1`) |
+| `--strip-bg` | Alpha hardening + corner-color OKLab flood-fill background removal |
+| `--anchor <MODE>` | `bottom`, `center`, or `full` |
+| `--dither` | Apply subtle 2×2 Bayer dithering during palette mapping |
+| `--palette <HEX3>` | Lock 3 comma-separated hex NES bytes (e.g. `20,27,0F`) |
+| `--backdrop <HEX>` | Optional transparent backdrop NES index |
+| `--preview <PATH>` | Write integer-scaled preview over dark checkerboard |
+| `--scale <N>` | Preview scale factor (`1..=16`, default `6`) |
+| `--audit-only` | Check palette count, fill ratio, grounding, orphans, and tile wrap without writing output |
+
+## `mcp`
+
+Run the sandboxed JSON-RPC 2.0 MCP server over stdio. See [MCP Server](MCP-Server.md).

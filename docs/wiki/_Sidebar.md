@@ -1,0 +1,12 @@
+- **[Home](Home.md)**
+- **Guides**
+  - [Getting Started](Getting-Started.md)
+  - [CLI Reference](CLI-Reference.md)
+  - [Pixel-Art Pipeline](Pixel-Art-Pipeline.md)
+- **Specs & Formats**
+  - [GameSpec Reference](GameSpec-Reference.md)
+  - [Level Format](Level-Format.md)
+- **Internals & Hardware**
+  - [Engine Architecture](Engine-Architecture.md)
+  - [Hardware & Flash Carts](Hardware-and-Flash-Carts.md)
+  - [MCP Server](MCP-Server.md)

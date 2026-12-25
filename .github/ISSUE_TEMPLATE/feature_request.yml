@@ -1,0 +1,27 @@
+name: Feature Request
+description: Propose a new feature, engine mechanic, theme, mapper, or tooling improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature summary
+      description: Describe what you would like makeNES to support and why it helps NES game makers.
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Area
+      options:
+        - Platformer / Top-down / Shmup 6502 engines
+        - Pixel-art / PNG / OKLab pipeline
+        - New mapper or hardware target
+        - CLI / GameSpec / Level format
+        - MCP server / AI agent workflow
+        - Documentation / Wiki / Showcase game
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed design or constraints (optional)
+      description: Note any NES hardware budgets (PRG bank space, CHR tiles, scanline sprites, CRT safety).

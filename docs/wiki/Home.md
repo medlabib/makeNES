@@ -1,0 +1,21 @@
+# makeNES Wiki
+
+Welcome to the **makeNES** documentation wiki!
+
+**makeNES** (Rust crate & CLI: `nes-forge`) turns a one-line idea or structured `GameSpec` JSON into a deterministic, bootable Nintendo Entertainment System ROM — validated statically, checked for CRT safety, and exercised inside headless **Mesen 2**.
+
+## Quick Links
+
+- **[Getting Started](Getting-Started.md)** — install dependencies and build your first NES ROM in under a minute
+- **[CLI Reference](CLI-Reference.md)** — every `nes-forge` subcommand (`plan`, `build`, `validate`, `preview`, `flash`, `art`, `mcp`)
+- **[GameSpec Reference](GameSpec-Reference.md)** — JSON schema, genres, themes, per-level palettes, and metatile bank overrides
+- **[Level Format](Level-Format.md)** — ASCII `.txt` and `.json` formats for `platformer`, `top-down`, and `shmup`
+- **[Pixel-Art Pipeline](Pixel-Art-Pipeline.md)** — OKLab quantization, `nes-forge art`, and AI-to-NES sprite workflows
+- **[Engine Architecture](Engine-Architecture.md)** — 6502 memory maps, NROM vs UNROM 512 banking, audio, and camera streaming
+- **[Hardware & Flash Carts](Hardware-and-Flash-Carts.md)** — EverDrive, INLRetro, NESMaker, PowerPak, and CRT safety rules
+- **[MCP Server](MCP-Server.md)** — integrate makeNES with AI coding agents over JSON-RPC 2.0 stdio
+
+## Showcase Games
+
+- **Starlight Paws** (`games/starlight_paws/`) — 5-level, 5-biome UNROM 512 (Mapper 30) platformer
+- **Solar Drift** (`games/solar_drift/`) — 3-stage NROM-256 (Mapper 0) horizontal space shoot-'em-up

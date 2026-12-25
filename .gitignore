@@ -1,3 +1,8 @@
 /target
 *.nes
 *.dbg
+*.profraw
+*.profdata
+.DS_Store
+*.swp
+*.swo

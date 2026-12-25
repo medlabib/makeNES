@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a bug in makeNES, the nes-forge CLI, 6502 engines, or Mesen 2 validator
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug in **makeNES**! Please include minimal reproduction details.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component
+      options:
+        - CLI / Build pipeline (src/build.rs, src/cli.rs)
+        - 6502 Engine - platformer (asm/platformer.s)
+        - 6502 Engine - top-down (asm/topdown.s)
+        - 6502 Engine - shmup (asm/shmup.s)
+        - Art pipeline / OKLab quantization (src/art_gen.rs, src/png_import.rs, src/palette.rs)
+        - Validator / Mesen 2 preview (src/validate.rs, src/preview.rs)
+        - MCP server (src/mcp.rs)
+        - Docs / Wiki / Other
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction command or files
+      placeholder: |
+        cargo run -- build --idea "..." -o out.nes --validate
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Logs / error output / validation report
+      render: text

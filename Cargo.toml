@@ -2,8 +2,12 @@
 name = "nes-forge"
 version = "0.1.0"
 edition = "2021"
-description = "Generate playable NES ROMs from a one-line idea"
+description = "makeNES — deterministic Rust CLI, 6502 engine suite & MCP server that generates playable NES ROMs"
 license = "MIT"
+readme = "README.md"
+repository = "https://github.com/medlabib/makeNES"
+keywords = ["nes", "homebrew", "6502", "gamedev", "mcp"]
+categories = ["command-line-utilities", "games"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
