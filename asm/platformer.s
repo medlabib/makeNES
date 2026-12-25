@@ -120,6 +120,7 @@ ent_cnt:       .res 1
 sfx_t:         .res 1
 sfx_p1_t:      .res 1
 sfx_p2_t:      .res 1
+sfx_noise_t:   .res 1
 mus_idx:       .res 1
 mus_t:         .res 1
 jingle_mode:   .res 1           ; 0 = off, 1 = win, 2 = die
@@ -597,11 +598,12 @@ silence_apu:
     lda #$30
     sta $4000
     sta $4004
+    sta $400C
     lda #0
     sta $4008
     rts
 
-; A = sfx id; triggers APU regs and ducks BGM channel briefly
+; A = sfx id; triggers APU regs and ducks matching BGM channel briefly (clobbers A, X, Y)
 play_sfx:
     sta sfx_t
     cmp #SFX_JUMP
@@ -614,6 +616,8 @@ play_sfx:
     beq @p2
     cmp #SFX_SHOT
     beq @p2
+    cmp #SFX_STOMP
+    beq @ns
     jmp @write
 @p1:
     lda #14
@@ -622,6 +626,10 @@ play_sfx:
 @p2:
     lda #10
     sta sfx_p2_t
+    jmp @write
+@ns:
+    lda #9
+    sta sfx_noise_t
 @write:
     lda sfx_t
     asl
@@ -657,6 +665,10 @@ update_audio:
     beq @np2
     dec sfx_p2_t
 @np2:
+    lda sfx_noise_t
+    beq @nn
+    dec sfx_noise_t
+@nn:
     lda jingle_mode
     beq @bgm
     jmp step_jingle
@@ -670,16 +682,16 @@ update_audio:
     beq @tick
     rts
 @tick:
-    lda #9
+    lda #8
     sta mus_t
     ldx mus_idx
-    ; Pulse 1 melody (skip if P1 SFX active)
+    ; Pulse 1 melody (25% duty)
     lda sfx_p1_t
-    bne @bass
+    bne @harm
     lda BGM_LEAD,x
     beq @m_rest
     tay
-    lda #$94
+    lda #$95
     sta $4000
     lda #$08
     sta $4001
@@ -687,11 +699,31 @@ update_audio:
     sta $4002
     lda NOTE_HI,y
     sta $4003
-    jmp @bass
+    jmp @harm
 @m_rest:
     lda #$30
     sta $4000
+@harm:
+    ; Pulse 2 arpeggio harmony (12.5% duty, softer)
+    lda sfx_p2_t
+    bne @bass
+    lda BGM_HARM,x
+    beq @h_rest
+    tay
+    lda #$52
+    sta $4004
+    lda #$08
+    sta $4005
+    lda NOTE_LO,y
+    sta $4006
+    lda NOTE_HI,y
+    sta $4007
+    jmp @bass
+@h_rest:
+    lda #$30
+    sta $4004
 @bass:
+    ; Triangle bass
     lda BGM_BASS,x
     beq @b_rest
     tay
@@ -701,10 +733,42 @@ update_audio:
     sta $400A
     lda NOTE_HI,y
     sta $400B
-    jmp @adv
+    jmp @drum
 @b_rest:
     lda #0
     sta $4008
+@drum:
+    ; Noise drums (0=rest, 1=kick, 2=snare, 3=hat)
+    lda sfx_noise_t
+    bne @adv
+    lda BGM_DRUM,x
+    beq @adv
+    cmp #1
+    beq @kick
+    cmp #2
+    beq @snare
+    lda #$12                    ; hi-hat
+    sta $400C
+    lda #$01
+    sta $400E
+    lda #$10
+    sta $400F
+    jmp @adv
+@kick:
+    lda #$18                    ; punchy kick
+    sta $400C
+    lda #$0E
+    sta $400E
+    lda #$18
+    sta $400F
+    jmp @adv
+@snare:
+    lda #$1A                    ; snappy snare
+    sta $400C
+    lda #$07
+    sta $400E
+    lda #$20
+    sta $400F
 @adv:
     inx
     txa
@@ -719,6 +783,9 @@ step_jingle:
 @go:
     lda #0
     sta $4008
+    lda #$30
+    sta $4000
+    sta $400C
     lda jingle_mode
     cmp #1
     beq @win
@@ -764,17 +831,284 @@ step_jingle:
     sta $4004
     rts
 
+; ---------------------------------------------------------------- backdrop helper
+; Inputs: tmp = metatile col (0..127), tmp+1 = metatile row (0..14)
+; Outputs: tmp+2..3? No — returns 4 tile IDs in mt_tl/tr/bl/br scratch (`str_buf+0..3`)
+; Uses only A, X, Y and `str_buf` (leaves `ptr`/`tmp` untouched).
+compute_sky_tiles:
+    lda #0
+    sta str_buf
+    sta str_buf+1
+    sta str_buf+2
+    sta str_buf+3
+    lda tmp+1
+    cmp #7
+    bcc @sky
+    rts
+@sky:
+    cmp #3
+    bcs @not_up
+    jmp @upper
+@not_up:
+    cmp #6
+    bne @not_base
+    jmp @base_mist
+@not_base:
+    ; Rows 3..5: distant mountain peaks, castle spire/battlements, rolling hills
+    cmp #3
+    beq @r3
+    cmp #4
+    bne @r5_go
+    jmp @r4
+@r5_go:
+    jmp @r5
+@r3:
+    lda tmp
+    and #7
+    cmp #1
+    beq @r3_ml
+    cmp #2
+    beq @r3_mr
+    cmp #5
+    beq @r3_tw
+    rts
+@r3_ml:
+    lda #$E4
+    sta str_buf+2
+    lda #$E6
+    sta str_buf+3
+    rts
+@r3_mr:
+    lda #$E6
+    sta str_buf+2
+    lda #$E5
+    sta str_buf+3
+    rts
+@r3_tw:
+    lda #$E8
+    sta str_buf+2
+    lda #$E9
+    sta str_buf+3
+    rts
+@r4:
+    lda tmp
+    and #7
+    cmp #1
+    beq @r4_m
+    cmp #2
+    beq @r4_m
+    cmp #4
+    beq @r4_bat
+    cmp #5
+    beq @r4_win
+    cmp #6
+    beq @r4_bat
+    rts
+@r4_m:
+    lda #$E6
+    sta str_buf
+    sta str_buf+1
+    sta str_buf+2
+    sta str_buf+3
+    rts
+@r4_bat:
+    lda #$E8
+    sta str_buf
+    lda #$E9
+    sta str_buf+1
+    lda #$EB
+    sta str_buf+2
+    sta str_buf+3
+    rts
+@r4_win:
+    lda #$EA
+    sta str_buf
+    lda #$EB
+    sta str_buf+1
+    sta str_buf+2
+    sta str_buf+3
+    rts
+@r5:
+    lda tmp
+    and #7
+    cmp #1
+    beq @r5_ml
+    cmp #2
+    beq @r5_mr
+    cmp #4
+    beq @r5_w
+    cmp #5
+    beq @r4_win
+    cmp #6
+    beq @r5_w
+    ; Rolling hills filling gaps between towers and peaks
+    lda #$EC
+    sta str_buf+2
+    lda #$ED
+    sta str_buf+3
+    rts
+@r5_ml:
+    lda #$E6
+    sta str_buf
+    sta str_buf+1
+    sta str_buf+2
+    lda #$E7
+    sta str_buf+3
+    rts
+@r5_mr:
+    lda #$E6
+    sta str_buf
+    sta str_buf+1
+    lda #$E7
+    sta str_buf+2
+    lda #$E6
+    sta str_buf+3
+    rts
+@r5_w:
+    lda #$EB
+    sta str_buf
+    sta str_buf+1
+    sta str_buf+2
+    sta str_buf+3
+    rts
+@base_mist:
+    lda tmp
+    and #7
+    cmp #1
+    beq @bm_arch
+    cmp #2
+    beq @bm_arch
+    lda #$EF
+    jmp @bm_fill
+@bm_arch:
+    lda #$E7
+@bm_fill:
+    sta str_buf
+    sta str_buf+1
+    lda #$EE
+    sta str_buf+2
+    sta str_buf+3
+    rts
+@upper:
+    lda tmp+1
+    bne @not_r0
+    lda tmp
+    and #3
+    cmp #1
+    bne @u_r0b
+    lda #$E0
+    sta str_buf+1
+    rts
+@u_r0b:
+    cmp #3
+    bne @u_done
+    lda #$E1
+    sta str_buf
+@u_done:
+    rts
+@not_r0:
+    cmp #1
+    bne @r2_stars
+    lda tmp
+    and #7
+    beq @cld_l
+    cmp #1
+    beq @cld_r
+    cmp #4
+    beq @r1_st
+    rts
+@cld_l:
+    lda #$E2
+    sta str_buf
+    lda #$E3
+    sta str_buf+1
+    rts
+@cld_r:
+    lda #$E0
+    sta str_buf+2
+    rts
+@r1_st:
+    lda #$E0
+    sta str_buf+1
+    rts
+@r2_stars:
+    lda tmp
+    and #3
+    cmp #2
+    bne @u_done2
+    lda #$E0
+    sta str_buf
+@u_done2:
+    rts
+
 ; ---------------------------------------------------------------- screens
 goto_title:
     jsr ppu_off
     lda #0
     jsr load_level_palette
-    lda #0
+    lda #$FF                    ; BG3 sky backdrop across entire title screen
     jsr clear_nt
     jsr silence_apu
     lda #0
     sta jingle_mode
-    ; Draw decorative castle floor across tile rows 24..29
+    ; Draw procedural castle/mountain horizon across metatile rows 0..6 (tile rows 0..13)
+    lda #0
+    sta tmp+1
+@bg_r:
+    lda #0
+    sta tmp
+@bg_c:
+    jsr compute_sky_tiles
+    lda tmp+1
+    asl
+    lsr
+    lsr
+    lsr
+    ora #$20
+    sta tmp+2
+    lda tmp+1
+    asl
+    asl
+    asl
+    asl
+    asl
+    asl
+    sta tmp+3
+    lda tmp
+    asl
+    ora tmp+3
+    sta tmp+3
+    lda PPUSTATUS
+    lda tmp+2
+    sta PPUADDR
+    lda tmp+3
+    sta PPUADDR
+    lda str_buf
+    sta PPUDATA
+    lda str_buf+1
+    sta PPUDATA
+    lda tmp+3
+    clc
+    adc #32
+    sta tmp+3
+    lda tmp+2
+    adc #0
+    sta PPUADDR
+    lda tmp+3
+    sta PPUADDR
+    lda str_buf+2
+    sta PPUDATA
+    lda str_buf+3
+    sta PPUDATA
+    inc tmp
+    lda tmp
+    cmp #16
+    bne @bg_c
+    inc tmp+1
+    lda tmp+1
+    cmp #7
+    bne @bg_r
+    ; Draw decorative castle floor across tile rows 24..29 (BG0 palette)
     lda #0
     sta tmp
 @flr:
@@ -795,7 +1129,19 @@ goto_title:
     lda tmp
     cmp #32
     bne @flr
-    ; Moons (metatile 8, BG3) and stars (metatile 6, BG2)
+    ; Clear bottom attribute rows ($23F0..$23FF) to BG0 for terrain floor
+    lda PPUSTATUS
+    lda #$23
+    sta PPUADDR
+    lda #$F0
+    sta PPUADDR
+    ldx #16
+    lda #0
+@fattr:
+    sta PPUDATA
+    dex
+    bne @fattr
+    ; Moons (metatile 8, BG3) and stars (metatile 6, BG2) positioned in open sky
     lda #4
     sta tmp
     lda #4
@@ -808,60 +1154,37 @@ goto_title:
     sta tmp+1
     lda #8
     jsr draw_mt_nt0
-    lda #8
+    lda #4
     sta tmp
-    lda #6
+    lda #16
     sta tmp+1
     lda #6
     jsr draw_mt_nt0
-    lda #22
+    lda #26
     sta tmp
-    lda #6
+    lda #16
     sta tmp+1
     lda #6
     jsr draw_mt_nt0
-    ; Title attributes: moons -> BG3 ($FF), stars -> BG2 ($AA)
+    ; Star attributes -> BG2 ($AA) at tile cols 4..7 ($23E1) and 24..27 ($23E6)
     lda PPUSTATUS
     lda #$23
     sta PPUADDR
-    lda #$C9
-    sta PPUADDR
-    lda #$FF
-    sta PPUDATA
-    lda #$23
-    sta PPUADDR
-    lda #$CE
-    sta PPUADDR
-    lda #$FF
-    sta PPUDATA
-    lda #$23
-    sta PPUADDR
-    lda #$CA
+    lda #$E1
     sta PPUADDR
     lda #$AA
     sta PPUDATA
     lda #$23
     sta PPUADDR
-    lda #$CD
+    lda #$E6
     sta PPUADDR
     lda #$AA
     sta PPUDATA
-    ; Set title text rows 8..23 ($23D0..$23EF) to BG3 ($FF)
-    lda #$23
-    sta PPUADDR
-    lda #$D0
-    sta PPUADDR
-    ldx #32
-    lda #$FF
-@tattr:
-    sta PPUDATA
-    dex
-    bne @tattr
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
     sta ptr+1
-    lda #11
+    lda #5
     jsr print_center
     lda #<STR_PRESS
     sta ptr
@@ -1051,6 +1374,9 @@ start_level:
     sta col_flag
     sta mus_idx
     sta jingle_mode
+    sta sfx_p1_t
+    sta sfx_p2_t
+    sta sfx_noise_t
     lda #1
     sta mus_t
     ldx #MAX_ENT-1
@@ -1254,6 +1580,7 @@ build_column_at:
     adc tmp+3
     tax
     lda mtA,x
+    beq @sky_mt
     tax
     sty tmp+1
     tya
@@ -1267,6 +1594,24 @@ build_column_at:
     sta col_l+1,y
     lda MT_BR,x
     sta col_r+1,y
+    jmp @tnext
+@sky_mt:
+    lda tmp+2
+    sta tmp
+    sty tmp+1
+    jsr compute_sky_tiles
+    lda tmp+1
+    asl
+    tay
+    lda str_buf
+    sta col_l,y
+    lda str_buf+1
+    sta col_r,y
+    lda str_buf+2
+    sta col_l+1,y
+    lda str_buf+3
+    sta col_r+1,y
+@tnext:
     ldy tmp+1
     iny
     cpy #15
@@ -1631,6 +1976,10 @@ player_move_x:
     lda qx_hi
     sbc #0
     sta px_hi
+    bpl @zero_x
+    lda #0
+    sta px_lo
+    sta px_hi
     jmp @zero_x
 @wall_l:
     lda #2
@@ -1741,11 +2090,12 @@ player_move_y:
     lda py
     adc vy_hi
     sta py
-    lda vy_hi
+    ldx vy_hi
     bmi @up
-    lda py
+    bcs @pit_die
     cmp #240
     bcc @alive
+@pit_die:
     jmp kill_player
 @alive:
     lda #0
@@ -1789,16 +2139,52 @@ player_move_y:
     rts
 @inside:
     sta qy
-    lda #3
+    lda #4
+    jsr set_qx
+    jsr class_at
+    cmp #1
+    bne @chk_hr
+    lda #11
     jsr set_qx
     jsr class_at
     cmp #1
     beq @bonk
-    lda #12
+    lda #6
     jsr set_qx
     jsr class_at
     cmp #1
     beq @bonk
+    lda px_lo
+    clc
+    adc #2
+    sta px_lo
+    lda px_hi
+    adc #0
+    sta px_hi
+    rts
+@chk_hr:
+    lda #11
+    jsr set_qx
+    jsr class_at
+    cmp #1
+    bne @no_bonk
+    lda #9
+    jsr set_qx
+    jsr class_at
+    cmp #1
+    beq @bonk
+    lda px_lo
+    sec
+    sbc #2
+    sta px_lo
+    lda px_hi
+    sbc #0
+    sta px_hi
+    bpl @no_bonk
+    lda #0
+    sta px_lo
+    sta px_hi
+@no_bonk:
     rts
 @bonk:
     lda qy
@@ -1922,6 +2308,10 @@ update_bolt:
     adc #4
     sta bolt_y
     lda #12
+    ldx facing
+    beq @bspawn
+    lda #0
+@bspawn:
     jsr set_qx
     lda qx_lo
     sta bolt_xlo
@@ -2022,6 +2412,11 @@ collect:
     cmp #5
     bcs @score
     lda q_col
+    sta tmp
+    lda q_row
+    sta tmp+1
+    jsr compute_sky_tiles
+    lda q_col
     and #$10
     lsr
     lsr
@@ -2064,10 +2459,13 @@ collect:
     sta patch_lo+2,x
     ora #1
     sta patch_lo+3,x
-    lda #0
+    lda str_buf
     sta patch_t,x
+    lda str_buf+1
     sta patch_t+1,x
+    lda str_buf+2
     sta patch_t+2,x
+    lda str_buf+3
     sta patch_t+3,x
     txa
     clc
@@ -2610,7 +3008,35 @@ draw_sprites:
     cmp #ST_DYING
     beq @go
     cmp #ST_PAUSE
-    beq @go
+    beq @paused
+    rts
+@paused:
+    jsr hide_sprites
+    jsr draw_hud
+    ldy oam_i
+    ldx #0
+@pb:
+    lda #112
+    sta oam,y
+    lda STR_PAUSE,x
+    sta oam+1,y
+    lda #2
+    sta oam+2,y
+    txa
+    asl
+    asl
+    asl
+    clc
+    adc #108
+    sta oam+3,y
+    iny
+    iny
+    iny
+    iny
+    inx
+    cpx #5
+    bne @pb
+    sty oam_i
     rts
 @go:
     jsr hide_sprites
@@ -2760,6 +3186,7 @@ STR_CLEAR: .byte "LEVEL CLEAR!", 0
 STR_WIN:   .byte "YOU WIN!", 0
 STR_OVER:  .byte "GAME OVER", 0
 STR_SCORE: .byte "SCORE "
+STR_PAUSE: .byte "PAUSE"
 
 ; channel base, then 4 register values
 SFX_TABLE:
@@ -2774,24 +3201,33 @@ SFX_TABLE:
 FLY_WAVE:
     .byte 0, 4, 7, 9, 10, 9, 7, 4, 0, $FC, $F9, $F7, $F6, $F7, $F9, $FC
 
-; NTSC note table (0=rest, 1..20 = C3..G5)
+; NTSC APU note table (0=rest, 1..27: C3, D3, Eb3, E3..G5)
 NOTE_LO:
-    .byte $00, $5A, $F1, $93, $3E, $EF, $AB, $6E, $36, $04, $D6, $AC, $85, $61, $41, $23, $07, $EC, $D4, $BE, $A9
+    .byte $00, $56, $F9, $CE, $A6, $80, $3A, $1A, $FB, $DF, $C4, $AB, $7C, $67
+    .byte $52, $3F, $2D, $1C, $0C, $FD, $EF, $E1, $D5, $BD, $B3, $A9, $9F, $8E
 NOTE_HI:
-    .byte $00, $03, $02, $02, $02, $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+    .byte $00, $03, $02, $02, $02, $02, $02, $02, $01, $01, $01, $01, $01, $01
+    .byte $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00
 
-; 32-step moody night-adventure chiptune loop (C minor / pentatonic)
+; 32-step 4-channel nocturnal adventure loop (C minor, ~140 BPM @ 8 frames/step)
 BGM_LEAD:
-    .byte  8,  0, 10, 11, 13,  0, 11, 10,  8,  0,  0,  8, 10,  0, 11,  0
-    .byte 13,  0, 15, 13, 11,  0, 10,  8,  6,  0,  8,  0, 10,  0,  0,  0
+    .byte 17,  0, 19, 20, 22,  0, 20, 19, 17,  0,  0, 17, 19,  0, 20,  0
+    .byte 22,  0, 23, 22, 20,  0, 19, 17, 15,  0, 17,  0, 19,  0,  0,  0
+BGM_HARM:
+    .byte 11, 13, 17, 13, 15, 18, 22, 18, 17, 20, 23, 20, 17, 21, 23, 21
+    .byte 11, 13, 17, 13, 15, 18, 22, 18, 12, 15, 20, 15, 17, 21, 23,  0
 BGM_BASS:
-    .byte  1,  0,  1,  0,  4,  0,  4,  0,  3,  0,  3,  0,  5,  0,  5,  0
-    .byte  1,  0,  1,  0,  4,  0,  4,  0,  2,  0,  2,  0,  5,  0,  4,  0
+    .byte  1,  0,  1,  0,  5,  0,  5,  0,  3,  0,  3,  0,  6,  0,  6,  0
+    .byte  1,  0,  1,  0,  5,  0,  5,  0,  2,  0,  2,  0,  6,  0,  5,  0
+; 0=rest, 1=kick, 2=snare, 3=hi-hat
+BGM_DRUM:
+    .byte  1,  3,  3,  3,  2,  3,  1,  3,  1,  3,  3,  3,  2,  3,  3,  2
+    .byte  1,  3,  3,  3,  2,  3,  1,  3,  1,  3,  2,  3,  1,  2,  3,  3
 
 JINGLE_WIN:
-    .byte  8, 10, 11, 13, 15, 17, $FF
+    .byte 11, 13, 17, 22, 23, 27, $FF
 JINGLE_DIE:
-    .byte 10,  8,  6,  4, $FF
+    .byte 17, 15, 13, 11, $FF
 
 .ifdef MAPPER_30
 BANK_TABLE:

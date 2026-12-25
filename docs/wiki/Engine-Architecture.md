@@ -28,6 +28,8 @@ All three game engines are written in hand-tuned **6502 assembly** (`ca65`/`ld65
 
 ## 6502 Engines (`asm/`)
 
-- **`platformer.s`** — momentum acceleration, B-button sprint & Star Bolt projectile, 6-frame coyote time & jump buffer, variable jump height, Start-to-pause, 3-frame jump pose, bidirectional column-streaming camera, ground walkers + sine-bobbing Moon Bat flyers (`SPR3`), forgiving stomp + 12-frame invuln + death hop, per-level biome palettes, HUD stage indicator (`1-N`), 2-channel chiptune BGM with SFX ducking, win/defeat jingles.
-- **`topdown.s`** — 4-directional room exploration, keys & locked doors, NPC interaction, melee attack, hazards, score, HUD key/heart counter.
-- **`shmup.s`** — 8-directional flight, auto-scrolling starfield/nebula/asteroid streaming, player laser & enemy plasma orbs, blinking saucer drones, score/lives HUD.
+All three engines share a **4-channel NES 2A03 APU driver** (Pulse 1 lead, Pulse 2 harmony/arp, Triangle bass, Noise drums, win/defeat jingles, per-channel SFX ducking), **Start-to-pause** with a `PAUSE` sprite banner, and procedural **`$E0..=$EF` BG3 backdrops** baked into Pattern Table 0.
+
+- **`platformer.s`** — momentum acceleration, B-button sprint & directional Star Bolt projectile, 6-frame coyote time & jump buffer, variable jump height, 2px ceiling corner nudging, wall-snap borrow & pit-wrap carry guards, 3-frame jump pose, bidirectional column-streaming camera, ground walkers + sine-bobbing Moon Bat flyers (`SPR3`), forgiving stomp + 12-frame invuln + death hop, per-level biome palettes, HUD stage indicator (`1-N`), star/cloud/castle/mist skyline (`$E0..=$EF`), C-minor 4-channel BGM.
+- **`topdown.s`** — 4-directional room exploration with diagonal speed normalization (`spd_sub`), keys & locked doors, NPC interaction, melee attack, hazards, enemy X-wrap guards, invulnerability blink frames, score, HUD key/heart counter, chamfered dungeon flagstone floor (`$E0..=$EB`) & gatehouse title torches (`$EC..=$EF`), D-Dorian 4-channel BGM.
+- **`shmup.s`** — 8-directional flight with diagonal speed normalization (`$0200` cardinal vs `$016A` diagonal), `A`/`B` fire, 1px OAM bullet Y alignment, auto-scrolling starfield/nebula/ringed-planet/girder streaming (`$E0..=$EF`), player laser & enemy plasma orbs, blinking saucer drones, score/lives HUD, E-minor 4-channel arcade BGM.

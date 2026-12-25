@@ -181,6 +181,17 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
         bg_used[idx] = true;
     }
 
+    let backdrop_tiles = match spec.genre.as_str() {
+        "top-down" => &art::BG_TOPDOWN,
+        "shmup" => &art::BG_SHMUP,
+        _ => &art::BG_PLATFORMER,
+    };
+    for (i, tile_art) in backdrop_tiles.iter().enumerate() {
+        let slot = 0xE0 + i as u8;
+        write_tile(&mut chr, 0, slot, &encode_8x8_art(tile_art)?);
+        bg_used[slot as usize] = true;
+    }
+
     let mut free_slots: Vec<u8> = (0x80u8..=0xFF).chain(0x01u8..=0x1F).collect();
     free_slots.retain(|&s| !bg_used[s as usize]);
     let mut free_pos = 0usize;
@@ -275,7 +286,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     // Sprite table ($1000-$1FFF).
     let mut spr_used = 0usize;
     for &(ch, rows) in art::FONT {
-        if ch.is_ascii_digit() || ch == '-' {
+        if ch.is_ascii_digit() || matches!(ch, '-' | 'P' | 'A' | 'U' | 'S' | 'E') {
             write_tile(&mut chr, 1, ch as u8, &encode_font_glyph(rows));
             spr_used += 1;
         }

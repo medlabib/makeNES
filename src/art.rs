@@ -79,15 +79,15 @@ pub const SH_ASTEROID: u8 = 4;
 
 /// Platformer collision classes: 0 empty, 1 solid, 2 platform, 3 hazard, 4 item, 5 exit.
 pub const MT_COLLISION: [u8; 10] = [0, 1, 1, 1, 2, 3, 4, 5, 0, 0];
-pub const MT_PALETTE: [u8; 10] = [0, 0, 0, 1, 1, 1, 2, 2, 3, 0];
+pub const MT_PALETTE: [u8; 10] = [3, 0, 0, 1, 1, 1, 2, 2, 3, 0];
 
 /// Top-down collision classes: 0 empty, 1 solid, 4 item, 5 exit, 6 door, 7 key, 8 npc.
 pub const TD_COLLISION: [u8; 10] = [0, 1, 1, 6, 1, 8, 4, 5, 7, 0];
-pub const TD_PALETTE: [u8; 10] = [0, 1, 3, 1, 0, 2, 2, 2, 2, 0];
+pub const TD_PALETTE: [u8; 10] = [3, 1, 3, 1, 0, 2, 2, 2, 2, 0];
 
 /// Shmup collision classes (pure scrolling backdrop).
 pub const SH_COLLISION: [u8; 10] = [0; 10];
-pub const SH_PALETTE: [u8; 10] = [0, 3, 3, 1, 1, 0, 0, 0, 0, 0];
+pub const SH_PALETTE: [u8; 10] = [3, 3, 3, 3, 1, 0, 0, 0, 0, 0];
 
 pub const GRASS: &str = "
 1111111111111111 1111111111111111 1311111311111131 2133112213311322
@@ -429,14 +429,105 @@ pub struct Theme {
 }
 
 pub const THEMES: &[Theme] = &[
-    Theme { name: "grass", keywords: &["grass", "forest", "meadow", "field"], backdrop: 0x21, terrain: [0x29, 0x17, 0x07], brick: [0x27, 0x17, 0x0F], sky: [0x30, 0x10, 0x0F] },
-    Theme { name: "cave", keywords: &["cave", "underground", "dungeon", "mine", "dark"], backdrop: 0x0F, terrain: [0x10, 0x00, 0x2D], brick: [0x17, 0x07, 0x00], sky: [0x30, 0x00, 0x10] },
-    Theme { name: "snow", keywords: &["snow", "ice", "winter", "frozen", "arctic"], backdrop: 0x22, terrain: [0x30, 0x21, 0x11], brick: [0x21, 0x11, 0x0F], sky: [0x30, 0x10, 0x0F] },
-    Theme { name: "night", keywords: &["night", "moon", "spooky", "haunted"], backdrop: 0x01, terrain: [0x1A, 0x0A, 0x0F], brick: [0x13, 0x03, 0x0F], sky: [0x30, 0x10, 0x00] },
-    Theme { name: "space", keywords: &["space", "galaxy", "star", "cosmic", "orbit", "alien"], backdrop: 0x0F, terrain: [0x10, 0x00, 0x0F], brick: [0x13, 0x03, 0x00], sky: [0x30, 0x21, 0x12] },
-    Theme { name: "castle", keywords: &["castle", "fortress", "keep", "citadel", "gothic"], backdrop: 0x01, terrain: [0x10, 0x00, 0x0F], brick: [0x23, 0x13, 0x0F], sky: [0x30, 0x10, 0x00] },
-    Theme { name: "twilight", keywords: &["twilight", "dusk", "sunset", "evening"], backdrop: 0x03, terrain: [0x20, 0x10, 0x00], brick: [0x27, 0x17, 0x0F], sky: [0x37, 0x26, 0x15] },
-    Theme { name: "citadel", keywords: &["palace", "sanctum", "throne", "spire"], backdrop: 0x0F, terrain: [0x27, 0x16, 0x06], brick: [0x22, 0x12, 0x02], sky: [0x30, 0x21, 0x11] },
+    Theme { name: "grass", keywords: &["grass", "forest", "meadow", "field"], backdrop: 0x21, terrain: [0x29, 0x17, 0x07], brick: [0x27, 0x17, 0x0F], sky: [0x30, 0x31, 0x11] },
+    Theme { name: "cave", keywords: &["cave", "underground", "dungeon", "mine", "dark"], backdrop: 0x0F, terrain: [0x10, 0x00, 0x2D], brick: [0x17, 0x07, 0x00], sky: [0x30, 0x12, 0x00] },
+    Theme { name: "snow", keywords: &["snow", "ice", "winter", "frozen", "arctic"], backdrop: 0x22, terrain: [0x30, 0x21, 0x11], brick: [0x21, 0x11, 0x0F], sky: [0x30, 0x31, 0x12] },
+    Theme { name: "night", keywords: &["night", "moon", "spooky", "haunted"], backdrop: 0x01, terrain: [0x1A, 0x0A, 0x0F], brick: [0x13, 0x03, 0x0F], sky: [0x30, 0x12, 0x02] },
+    Theme { name: "space", keywords: &["space", "galaxy", "star", "cosmic", "orbit", "alien"], backdrop: 0x0F, terrain: [0x10, 0x00, 0x0F], brick: [0x27, 0x17, 0x07], sky: [0x30, 0x12, 0x02] },
+    Theme { name: "castle", keywords: &["castle", "fortress", "keep", "citadel", "gothic"], backdrop: 0x01, terrain: [0x10, 0x00, 0x0F], brick: [0x23, 0x13, 0x0F], sky: [0x30, 0x13, 0x02] },
+    Theme { name: "twilight", keywords: &["twilight", "dusk", "sunset", "evening"], backdrop: 0x03, terrain: [0x20, 0x10, 0x00], brick: [0x27, 0x17, 0x0F], sky: [0x30, 0x14, 0x04] },
+    Theme { name: "citadel", keywords: &["palace", "sanctum", "throne", "spire"], backdrop: 0x0F, terrain: [0x27, 0x16, 0x06], brick: [0x22, 0x12, 0x02], sky: [0x30, 0x12, 0x01] },
+];
+
+/// 16 dedicated 8x8 backdrop tiles placed at Pattern Table 0 slots `$E0..=$EF` (BG3 palette):
+/// stars, clouds, distant mountain peaks, castle battlements/windows, hills, and soft mist fade.
+pub const BG_PLATFORMER: [&str; 16] = [
+    // $E0: single twinkling star
+    "........ ...1.... ..111... ...1.... ........ ........ ........ ........",
+    // $E1: sparse twin stars
+    ".2...... ........ ........ .....1.. ....111. .....1.. ........ ........",
+    // $E2: soft cloud wisp left
+    "........ ........ ...222.. ..22222. .2223322 23333333 .3333333 ........",
+    // $E3: soft cloud wisp right
+    "........ ........ ..222... .222222. 2233222. 33333332 3333333. ........",
+    // $E4: distant mountain slope left
+    ".......2 ......23 .....233 ....2333 ...23333 ..233333 .2333333 23333333",
+    // $E5: distant mountain slope right
+    "2....... 32...... 332..... 3332.... 33332... 333332.. 3333332. 33333332",
+    // $E6: calm mountain/tower fill
+    "33333333 33333333 33223333 33333333 33333333 33333223 33333333 33333333",
+    // $E7: mountain base arch / ridge
+    "33333333 33322333 332..233 332..233 333..333 333..333 333..333 33333333",
+    // $E8: castle battlement A
+    ".22..22. .33..33. 23322332 33333333 33333333 33333333 33333333 33333333",
+    // $E9: castle battlement B
+    "..22..22 ..33..33 22332233 33333333 33333333 33333333 33333333 33333333",
+    // $EA: castle tower lit slit window
+    "33333333 33322333 33211233 33211233 33211233 33322333 33333333 33333333",
+    // $EB: castle stone subtle course
+    "33333333 33333333 23333332 33333333 33333333 33323333 33333333 33333333",
+    // $EC: rolling hill crest left
+    "........ ........ ....2222 ..223333 .2333333 23333333 33333333 33333333",
+    // $ED: rolling hill crest right
+    "........ ........ 2222.... 333322.. 3333332. 33333332 33333333 33333333",
+    // $EE: soft horizon mist fade-out
+    "33333333 33333333 33233323 3.3.3.3. .3...3.. ........ ........ ........",
+    // $EF: deep silhouette base fill
+    "33333333 33333333 33333333 33333333 33333333 33333333 33333333 33333333",
+];
+
+/// 16 dedicated 8x8 backdrop tiles for `top-down` (`$E0..=$EF`): subtle ashlar flagstone mortar
+/// on backdrop color 0 (no attribute cutout seams behind objects), plus title archway/torch motifs.
+pub const BG_TOPDOWN: [&str; 16] = [
+    // $E0..$E3: clean subtle chamfered dungeon flagstone corners (2x2 on backdrop 0)
+    "33...... 3....... ........ ........ ........ ........ ........ ........",
+    "......33 .......3 ........ ........ ........ ........ ........ ........",
+    "........ ........ ........ ........ ........ ........ 3....... 33......",
+    "........ ........ ........ ........ ........ ........ .......3 ......33",
+    // $E4..$E7: weathered stone crack
+    "33...... 3....... ..3..... ...33... ........ ........ ........ ........",
+    "......33 .......3 ........ ...3.... ..3..... ........ ........ ........",
+    "........ ........ ........ ........ ........ .33..... 3..3.... 33......",
+    "........ ........ ........ ...3.... ....3... ........ .......3 ......33",
+    // $E8..$EB: pebbled stone variation
+    "33...... 3....... ........ .....3.. ........ ........ ........ ........",
+    "......33 .......3 ........ ..3..... ........ .....3.. ........ ........",
+    "........ ........ ...3.... ........ ........ ........ 3....... 33......",
+    "........ ........ ........ ........ ...33... ........ .......3 ......33",
+    // $EC..$EF: title torch/pillar motifs
+    "...11... ..1221.. ..1111.. ...22... ..3223.. ..3333.. ..3333.. ..3333..",
+    "33333333 32222223 32333323 32333323 32333323 32333323 32222223 33333333",
+    "..2222.. .233332. 23333332 23311332 23311332 23333332 23333332 23333332",
+    "33333333 32333323 33333333 33333333 33333333 33333333 33333333 33333333",
+];
+
+/// 16 dedicated 8x8 backdrop tiles for `shmup` (`$E0..=$EF`): multi-depth stars,
+/// continuous nebula gas ribbons, distant ringed planet, orbital girders, and speed streaks.
+pub const BG_SHMUP: [&str; 16] = [
+    // $E0: distant pinpoint star
+    "........ ........ ...2.... ........ ........ ........ ........ ........",
+    // $E1: bright diamond star
+    "........ ..1..... .1111... ..1..... ........ ......2. ........ ........",
+    // $E2..$E5: seamless horizontal cosmic nebula ribbon (left cap, core, right cap, under-wisp)
+    "........ .....333 ...33222 .3322222 .3333333 ..333333 ....3333 ........",
+    "..3333.. 33333333 22222222 22223322 33333333 33333333 33333333 ...333..",
+    "........ 333..... 22233... 2222233. 3333333. 333333.. 3333.... ........",
+    "........ ........ ..3333.. 33333333 .33333.. ...33... ........ ........",
+    // $E6..$E9: distant ringed planet quadrants (equatorial ring across rows 0..1 of $E8/$E9)
+    "....3333 ..332222 .3322211 .3222111 33222111 32222222 33222222 33333333",
+    "3333.... 22233... 122333.. 223333.. 2333333. 33333333 33333333 33333333",
+    "11222222 22211122 .3333333 .3333333 ..333333 ...33333 .....333 ........",
+    "22222211 22111222 3333333. 3333333. 333333.. 33333... 333..... ........",
+    // $EA..$EB: outer ring arcs connecting seamlessly to $E8/$E9
+    ".....211 ..222222 .222.... ..2..... ........ ........ ........ ........",
+    "112..... 222222.. ....222. .....2.. ........ ........ ........ ........",
+    // $EC..$ED: distant horizon station girder
+    "33333333 3.3..3.3 33333333 ........ ........ ........ ........ ........",
+    "........ ........ ........ ........ ........ 33333333 3.3..3.3 33333333",
+    // $EE: warp streak
+    "........ ........ ........ .33221.. ........ ........ ........ ........",
+    // $EF: deep space dust cluster
+    "........ .3...... ........ .....3.. ..3..... ........ ......2. ........",
 ];
 
 pub fn find<'a, T>(list: &'a [T], name: &str, get: impl Fn(&T) -> &str) -> Option<&'a T> {

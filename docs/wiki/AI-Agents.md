@@ -59,9 +59,15 @@
   gemini mcp add makenes cargo -- run --quiet -- mcp --root .
   ```
 
-## Shared Pixel-Art Skill
+## Reusable Agent Skills (`skills/`)
 
-Copy or symlink `skills/nes-pixel-art/` into your agent's skills directory (for example `~/.claude/skills/nes-pixel-art` or `~/.codex/skills/nes-pixel-art`) so any agent follows the OKLab normalization, 3-color NES palette, grounding, and 6× visual audit workflow.
+Copy or symlink `skills/*` into your agent's skills directory (for example `~/.claude/skills/` or `~/.codex/skills/`) so any agent follows makeNES hardware constraints end-to-end:
+
+- **`nes-pixel-art`** — OKLab normalization, 3-color NES palette rules, reserved `$E0..=$EF` backdrop slots, grounding, and 6× visual audit workflow.
+- **`nes-music`** — 4-channel NES 2A03 APU composition, SFX ducking, and `scripts/compose_nes.py` (converts note names to NTSC `NOTE_LO`/`NOTE_HI` tables and ca65 `.byte` rows).
+- **`nes-level-design`** — platformer jump envelopes, layered backgrounds, top-down dungeon softlock prevention, and shmup wave pacing.
+- **`nes-6502-physics`** — fixed-point movement, carry/borrow & wrap guards, ceiling corner nudging, diagonal normalization, and Mapper 30 bus-conflict safety.
+- **`nes-game-qa`** — end-to-end build, Mesen 2 validation, preview inspection, byte-for-byte determinism checks, and flash-cart readiness.
 
 ## MCP Tools Exposed
 

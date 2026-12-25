@@ -14,7 +14,7 @@ Welcome to the **makeNES** documentation wiki!
 - **[Engine Architecture](Engine-Architecture.md)** — 6502 memory maps, NROM vs UNROM 512 banking, audio, and camera streaming
 - **[Hardware & Flash Carts](Hardware-and-Flash-Carts.md)** — EverDrive, INLRetro, NESMaker, PowerPak, and CRT safety rules
 - **[MCP Server](MCP-Server.md)** — integrate makeNES with AI coding agents over JSON-RPC 2.0 stdio
-- **[AI Agents](AI-Agents.md)** — one-click setup for Claude, Codex, Grok, and Gemini
+- **[AI Agents](AI-Agents.md)** — one-click setup for Claude, Codex, Grok, and Gemini plus 5 reusable skills (`nes-pixel-art`, `nes-music`, `nes-level-design`, `nes-6502-physics`, `nes-game-qa`)
 
 ## Showcase Games
 

@@ -76,13 +76,13 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 ## Features
 
 - **3 Playable 6502 Engines (`asm/`):**
-  - `platformer`: momentum & B-sprint, Star Bolt projectile, coyote time + jump buffer, variable jump height, Start-to-pause, bidirectional camera streaming, flying + walker enemies, per-level biome palettes, HUD stage indicator (`1-N`), 2-channel chiptune BGM with SFX ducking, and win/defeat jingles.
-  - `top-down`: 4-way exploration, keys & locked doors, NPCs, melee combat, and HUD counters.
-  - `shmup`: 8-way flight, auto-scrolling starfields/nebulae/asteroids, player/enemy projectiles, and blinking saucer waves.
+  - `platformer`: momentum & B-sprint, directional Star Bolt, coyote time + jump buffer, variable jump height, 2px ceiling corner nudge, pit-wrap guard, Start-to-pause (`PAUSE`), bidirectional camera streaming, flying + walker enemies, moonlit castle/mountain/cloud horizon backdrop, per-level biome palettes, HUD stage indicator (`1-N`), **4-channel chiptune BGM** (Pulse 1 lead, Pulse 2 harmony, Triangle bass, Noise drums) with SFX ducking, and win/defeat jingles.
+  - `top-down`: 4/8-way exploration with diagonal speed normalization, textured stone flagstones, dungeon gatehouse title screen, keys & locked doors, NPCs, melee combat, enemy wrap guards, invulnerability frames, Start-to-pause, **4-channel D-Dorian dungeon BGM**, and HUD counters.
+  - `shmup`: 8-way flight with diagonal normalization, A/B fire, 1px OAM-aligned bullets, auto-scrolling nebula/planet/starfield/girder backdrop, Start-to-pause, **4-channel E-minor arcade BGM**, blinking saucer waves, and jingles.
 - **Perceptual Pixel-Art Pipeline (`src/palette.rs`, `src/art_gen.rs`):** OKLab palette matching, saliency-aware 3-color extraction, chroma flood-fill background stripping, shared-scale animation normalization, optional 2×2 Bayer dithering, craft auditing, and 6× checkerboard preview export.
-- **Static & Runtime Verification (`src/level.rs`, `src/validate.rs`):** jump-envelope BFS `level_lint`, CRT safety checks (no `$0D`, outline contrast, overscan title-safe HUD), isolated headless Mesen 2 execution, lag-frame detection, and scanline sprite limits (`<= 8`).
+- **Static & Runtime Verification (`src/level.rs`, `src/validate.rs`):** jump-envelope BFS `level_lint` (`platformer`) + key/door softlock checks (`top-down`), CRT safety checks (no `$0D`, outline contrast, overscan title-safe HUD), isolated headless Mesen 2 execution, black-box visual responsiveness checks, lag-frame detection, and scanline sprite limits (`<= 8`).
 - **Real-Hardware Ready (`src/hardware.rs`):** flash-cart guides for **EverDrive N8 / Pro**, **INLRetro**, **NESMaker**, and **PowerPak**, plus bus-conflict-safe Mapper 30 bank switching.
-- **AI-Agent Friendly (`src/mcp.rs`, `skills/nes-pixel-art/`):** sandboxed JSON-RPC 2.0 MCP server over stdio + reusable NES 2C02 pixel-art workflow skill.
+- **AI-Agent Friendly (`src/mcp.rs`, `skills/`):** sandboxed dual-era MCP server (`2026-07-28` + legacy) and 5 reusable skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py` NTSC period helper), `nes-level-design`, `nes-6502-physics`, and `nes-game-qa`.
 - **100% Coverage Gate:** `cargo clippy --all-targets -- -D warnings`, live Mesen 2 integration tests across all 6 genre × mapper combinations, and **100.00% Rust line and function coverage** enforced in CI.
 
 ## Quick Start
@@ -147,7 +147,7 @@ makeNES/
 │   ├── solar_drift/          # 3-stage NROM-256 horizontal shmup showcase
 │   └── starlight_paws/       # 5-level UNROM 512 platformer showcase
 ├── scripts/setup.sh          # Ubuntu setup script (cc65 + Mesen 2.1.1)
-├── skills/nes-pixel-art/     # Reusable NES 2C02 pixel-art authoring skill
+├── skills/                   # Reusable agent skills (pixel-art, music, level-design, 6502-physics, game-qa)
 ├── src/                      # Rust CLI, OKLab art pipeline, builder, validator, MCP server
 └── tests/                    # Integration tests (incl. live Mesen 2) & coverage suite
 ```

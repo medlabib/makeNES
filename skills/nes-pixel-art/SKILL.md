@@ -57,4 +57,4 @@ Request these invariants explicitly in the prompt:
 | `item.png` | `16x16` | Collectible tile; also sets BG palette 2 |
 | `tiles.png` | `144x16` | 9 horizontal 16×16 metatiles (slot 5 transparent preserves `item.png`) |
 
-Configure per-level palettes via `level_themes` (e.g. `["castle", "twilight", "cave", "snow", "citadel"]`) and per-metatile palette banks via `mt_palettes` (10 entries, `0..=3`) in `spec.json`.
+Configure per-level palettes via `level_themes` (e.g. `["castle", "twilight", "cave", "snow", "citadel"]`) and per-metatile palette banks via `mt_palettes` (10 entries, `0..=3`) in `spec.json`. Keep `mt_palettes[0] = 3` so the 16 engine-reserved backdrop tiles (`$E0..=$EF` in Pattern Table 0) render in the atmospheric `BG3` sky palette.

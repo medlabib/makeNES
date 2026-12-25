@@ -22,6 +22,7 @@ OAMDMA    = $4014
 JOY1      = $4016
 
 PAD_A     = $80
+PAD_B     = $40
 PAD_START = $10
 PAD_U     = $08
 PAD_D     = $04
@@ -32,6 +33,7 @@ ST_TITLE = 0
 ST_PLAY  = 1
 ST_DYING = 2
 ST_MSG   = 3
+ST_PAUSE = 4
 
 MAX_ENT   = 4
 MAX_PB    = 4
@@ -72,8 +74,10 @@ maxcam_hi:   .res 1
 level_cols:  .res 1
 next_col:    .res 1
 spawn_idx:   .res 1
+px_sub:      .res 1
 px_lo:       .res 1
 px_hi:       .res 1
+py_sub:      .res 1
 py:          .res 1
 fire_cd:     .res 1
 shots_fired: .res 1
@@ -87,6 +91,13 @@ ent_i:       .res 1
 ent_rot:     .res 1
 ent_cnt:     .res 1
 sfx_t:       .res 1
+sfx_p1_t:    .res 1
+sfx_p2_t:    .res 1
+sfx_noise_t: .res 1
+mus_idx:     .res 1
+mus_t:       .res 1
+jingle_mode: .res 1
+jingle_idx:  .res 1
 score:       .res 4
 
 .segment "OAM"
@@ -155,6 +166,7 @@ reset:
 .ifdef MAPPER_30
     jsr upload_chr_ram
 .endif
+    jsr silence_apu
     jsr load_palette
     lda #$88
     sta ctrl_sh
@@ -164,19 +176,42 @@ main_loop:
     lda state
     cmp #ST_PLAY
     bne @not_play
+    lda pad_new
+    and #PAD_START
+    beq @run_play
+    lda #ST_PAUSE
+    sta state
+    jsr silence_apu
+    jsr draw_sprites
+    jmp @done
+@run_play:
     jsr play_frame
     jmp @done
 @not_play:
+    cmp #ST_PAUSE
+    bne @not_pause
+    lda pad_new
+    and #PAD_START
+    beq @done
+    lda #ST_PLAY
+    sta state
+    jmp @done
+@not_pause:
     cmp #ST_DYING
-    bne @wait_start
+    bne @not_die
     jsr dying_frame
     jmp @done
+@not_die:
+    cmp #ST_TITLE
+    bne @wait_start
+    jsr draw_title_sprite
 @wait_start:
     lda pad_new
     and #PAD_START
     beq @done
     jsr start_pressed
 @done:
+    jsr update_audio
     jsr wait_frame
     jmp main_loop
 
@@ -459,8 +494,40 @@ read_pad:
     sta pad_new
     rts
 
+silence_apu:
+    lda #$30
+    sta $4000
+    sta $4004
+    sta $400C
+    lda #0
+    sta $4008
+    rts
+
+; A = sfx id; triggers APU regs and ducks matching BGM channel briefly (clobbers A, X, Y)
 play_sfx:
     sta sfx_t
+    cmp #SFX_SHOT
+    beq @p1
+    cmp #SFX_DIE
+    beq @p1
+    cmp #SFX_WIN
+    beq @p2
+    cmp #SFX_HIT
+    beq @ns
+    jmp @write
+@p1:
+    lda #9
+    sta sfx_p1_t
+    jmp @write
+@p2:
+    lda #12
+    sta sfx_p2_t
+    jmp @write
+@ns:
+    lda #8
+    sta sfx_noise_t
+@write:
+    lda sfx_t
     asl
     asl
     clc
@@ -477,10 +544,395 @@ play_sfx:
     sta $4003,y
     rts
 
+start_jingle:
+    sta jingle_mode
+    lda #0
+    sta jingle_idx
+    lda #1
+    sta mus_t
+    rts
+
+update_audio:
+    lda sfx_p1_t
+    beq @np1
+    dec sfx_p1_t
+@np1:
+    lda sfx_p2_t
+    beq @np2
+    dec sfx_p2_t
+@np2:
+    lda sfx_noise_t
+    beq @nn
+    dec sfx_noise_t
+@nn:
+    lda jingle_mode
+    beq @bgm
+    jmp step_jingle
+@bgm:
+    lda state
+    cmp #ST_PLAY
+    beq @play
+    rts
+@play:
+    dec mus_t
+    beq @tick
+    rts
+@tick:
+    lda #7
+    sta mus_t
+    ldx mus_idx
+    lda sfx_p1_t
+    bne @harm
+    lda BGM_LEAD,x
+    beq @m_rest
+    tay
+    lda #$96
+    sta $4000
+    lda #$08
+    sta $4001
+    lda NOTE_LO,y
+    sta $4002
+    lda NOTE_HI,y
+    sta $4003
+    jmp @harm
+@m_rest:
+    lda #$30
+    sta $4000
+@harm:
+    lda sfx_p2_t
+    bne @bass
+    lda BGM_HARM,x
+    beq @h_rest
+    tay
+    lda #$52
+    sta $4004
+    lda #$08
+    sta $4005
+    lda NOTE_LO,y
+    sta $4006
+    lda NOTE_HI,y
+    sta $4007
+    jmp @bass
+@h_rest:
+    lda #$30
+    sta $4004
+@bass:
+    lda BGM_BASS,x
+    beq @b_rest
+    tay
+    lda #$81
+    sta $4008
+    lda NOTE_LO,y
+    sta $400A
+    lda NOTE_HI,y
+    sta $400B
+    jmp @drum
+@b_rest:
+    lda #0
+    sta $4008
+@drum:
+    lda sfx_noise_t
+    bne @adv
+    lda BGM_DRUM,x
+    beq @adv
+    cmp #1
+    beq @kick
+    cmp #2
+    beq @snare
+    lda #$12
+    sta $400C
+    lda #$01
+    sta $400E
+    lda #$10
+    sta $400F
+    jmp @adv
+@kick:
+    lda #$18
+    sta $400C
+    lda #$0E
+    sta $400E
+    lda #$18
+    sta $400F
+    jmp @adv
+@snare:
+    lda #$1A
+    sta $400C
+    lda #$07
+    sta $400E
+    lda #$20
+    sta $400F
+@adv:
+    inx
+    txa
+    and #$1F
+    sta mus_idx
+    rts
+
+step_jingle:
+    dec mus_t
+    beq @go
+    rts
+@go:
+    lda #0
+    sta $4008
+    lda #$30
+    sta $4000
+    sta $400C
+    lda jingle_mode
+    cmp #1
+    beq @win
+    lda #9
+    sta mus_t
+    ldx jingle_idx
+    lda JINGLE_DIE,x
+    cmp #$FF
+    beq @stop
+    tay
+    lda #$98
+    sta $4004
+    lda #$08
+    sta $4005
+    lda NOTE_LO,y
+    sta $4006
+    lda NOTE_HI,y
+    sta $4007
+    inc jingle_idx
+    rts
+@win:
+    lda #6
+    sta mus_t
+    ldx jingle_idx
+    lda JINGLE_WIN,x
+    cmp #$FF
+    beq @stop
+    tay
+    lda #$98
+    sta $4004
+    lda #$08
+    sta $4005
+    lda NOTE_LO,y
+    sta $4006
+    lda NOTE_HI,y
+    sta $4007
+    inc jingle_idx
+    rts
+@stop:
+    lda #0
+    sta jingle_mode
+    lda #$30
+    sta $4004
+    rts
+
+; Input: tmp = metatile col, tmp+1 = metatile row -> fills str_buf+0..3 (TL,TR,BL,BR)
+compute_space_tiles:
+    lda #0
+    sta str_buf
+    sta str_buf+1
+    sta str_buf+2
+    sta str_buf+3
+    ; Top & bottom orbital station girder framing (rows 0 and 14)
+    lda tmp+1
+    bne @not_top
+    lda tmp
+    and #3
+    beq @top_d
+    lda #$EC
+    sta str_buf
+    sta str_buf+1
+    rts
+@top_d:
+    lda #$EC
+    sta str_buf
+    lda #$ED
+    sta str_buf+1
+    rts
+@not_top:
+    cmp #14
+    bne @planet_chk
+    lda #$ED
+    sta str_buf+2
+    sta str_buf+3
+    rts
+@planet_chk:
+    ; Distant ringed gas giant every 16 cols (local col 10..11, row 3 only)
+    lda tmp+1
+    cmp #3
+    bne @neb_chk
+    lda tmp
+    and #$0F
+    cmp #10
+    beq @pl_l
+    cmp #11
+    beq @pl_r
+    jmp @neb_chk
+@pl_l:
+    lda #$E6
+    sta str_buf+1
+    lda #$EA
+    sta str_buf+2
+    lda #$E8
+    sta str_buf+3
+    rts
+@pl_r:
+    lda #$E7
+    sta str_buf
+    lda #$E9
+    sta str_buf+2
+    lda #$EB
+    sta str_buf+3
+    rts
+@neb_chk:
+    ; Continuous horizontal cosmic nebula ribbons (row 6 cols 2..4, row 11 cols 12..14)
+    lda tmp+1
+    cmp #6
+    beq @neb_a
+    cmp #11
+    beq @neb_b
+    jmp @stars
+@neb_a:
+    lda tmp
+    and #$0F
+    sec
+    sbc #2
+    jmp @neb_idx
+@neb_b:
+    lda tmp
+    and #$0F
+    sec
+    sbc #12
+@neb_idx:
+    cmp #0
+    beq @n_l
+    cmp #1
+    beq @n_m
+    cmp #2
+    beq @n_r
+    jmp @stars
+@n_l:
+    lda #$E2
+    sta str_buf
+    lda #$E3
+    sta str_buf+1
+    rts
+@n_m:
+    lda #$E3
+    sta str_buf
+    sta str_buf+1
+    lda #$E5
+    sta str_buf+2
+    rts
+@n_r:
+    lda #$E3
+    sta str_buf
+    lda #$E4
+    sta str_buf+1
+    rts
+@stars:
+    ; Sparse multi-depth stars & dust streaks (bit-mixed hash avoids diagonal stripes)
+    lda tmp
+    asl
+    asl
+    clc
+    adc tmp
+    sta tmp+2
+    lda tmp+1
+    asl
+    clc
+    adc tmp+1
+    eor tmp+2
+    and #$0F
+    cmp #1
+    beq @s1
+    cmp #5
+    beq @s2
+    cmp #9
+    beq @s3
+    cmp #13
+    beq @s4
+    rts
+@s1:
+    lda #$E0
+    sta str_buf+1
+    rts
+@s2:
+    lda #$E1
+    sta str_buf+2
+    rts
+@s3:
+    lda #$EF
+    sta str_buf
+    lda #$E0
+    sta str_buf+3
+    rts
+@s4:
+    lda #$EE
+    sta str_buf
+    rts
+
 goto_title:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr silence_apu
+    lda #0
+    sta jingle_mode
+    ; Render starfield, cosmic nebula, ringed planet, and girders behind title
+    lda #0
+    sta tmp+1
+@bg_r:
+    lda #0
+    sta tmp
+@bg_c:
+    jsr compute_space_tiles
+    lda tmp+1
+    asl
+    lsr
+    lsr
+    lsr
+    ora #$20
+    sta tmp+2
+    lda tmp+1
+    asl
+    asl
+    asl
+    asl
+    asl
+    asl
+    sta tmp+3
+    lda tmp
+    asl
+    ora tmp+3
+    sta tmp+3
+    lda PPUSTATUS
+    lda tmp+2
+    sta PPUADDR
+    lda tmp+3
+    sta PPUADDR
+    lda str_buf
+    sta PPUDATA
+    lda str_buf+1
+    sta PPUDATA
+    lda tmp+3
+    clc
+    adc #32
+    sta tmp+3
+    lda tmp+2
+    adc #0
+    sta PPUADDR
+    lda tmp+3
+    sta PPUADDR
+    lda str_buf+2
+    sta PPUDATA
+    lda str_buf+3
+    sta PPUDATA
+    inc tmp
+    lda tmp
+    cmp #16
+    bne @bg_c
+    inc tmp+1
+    lda tmp+1
+    cmp #15
+    bne @bg_r
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -495,7 +947,29 @@ goto_title:
     jsr print_center
     lda #ST_TITLE
     sta state
-    jmp screen_common
+    jsr screen_common
+    jmp draw_title_sprite
+
+draw_title_sprite:
+    jsr hide_sprites
+    lda #0
+    sta oam_i
+    lda #120
+    sta tmp
+    lda #110
+    sta tmp+1
+    lda frame
+    and #8
+    beq @f0
+    lda #SPR_PLAYER_B
+    jmp @go
+@f0:
+    lda #SPR_PLAYER
+@go:
+    sta tmp+2
+    lda #0
+    sta tmp+3
+    jmp draw16
 
 show_message:
     jsr ppu_off
@@ -619,6 +1093,8 @@ start_level:
     sta py
     lda #0
     sta px_hi
+    sta px_sub
+    sta py_sub
     sta cam_lo
     sta cam_hi
     sta spawn_idx
@@ -626,7 +1102,15 @@ start_level:
     sta invuln
     sta col_flag
     sta next_col
+    sta mus_idx
+    sta jingle_mode
+    sta sfx_p1_t
+    sta sfx_p2_t
+    sta sfx_noise_t
+    lda #1
+    sta mus_t
     ldx #MAX_ENT-1
+    lda #0
 @ce:
     sta e_alive,x
     dex
@@ -744,6 +1228,7 @@ build_column:
     adc tmp+3
     tax
     lda mtA,x
+    beq @sp_mt
     tax
     sty tmp+1
     tya
@@ -757,6 +1242,24 @@ build_column:
     sta col_l+1,y
     lda MT_BR,x
     sta col_r+1,y
+    jmp @tnext
+@sp_mt:
+    lda next_col
+    sta tmp
+    sty tmp+1
+    jsr compute_space_tiles
+    lda tmp+1
+    asl
+    tay
+    lda str_buf
+    sta col_l,y
+    lda str_buf+1
+    sta col_r,y
+    lda str_buf+2
+    sta col_l+1,y
+    lda str_buf+3
+    sta col_r+1,y
+@tnext:
     ldy tmp+1
     iny
     cpy #15
@@ -849,13 +1352,31 @@ play_frame:
     beq @mv
     dec invuln
 @mv:
-    ; 8-directional bounded player movement
+    ; Normalize 8-way movement: cardinal = 2.00 px ($0200), diagonal = ~1.41 px ($016A)
+    lda #0
+    sta tmp
+    lda #2
+    sta tmp+1
+    lda pad
+    and #(PAD_L | PAD_R)
+    beq @spd_ok
+    lda pad
+    and #(PAD_U | PAD_D)
+    beq @spd_ok
+    lda #$6A
+    sta tmp
+    lda #1
+    sta tmp+1
+@spd_ok:
     lda pad
     and #PAD_R
     beq @l
-    lda px_lo
+    lda px_sub
     clc
-    adc #2
+    adc tmp
+    sta px_sub
+    lda px_lo
+    adc tmp+1
     cmp #221
     bcs @l
     sta px_lo
@@ -863,9 +1384,13 @@ play_frame:
     lda pad
     and #PAD_L
     beq @u
-    lda px_lo
+    lda px_sub
     sec
-    sbc #2
+    sbc tmp
+    sta px_sub
+    lda px_lo
+    sbc tmp+1
+    bcc @u
     cmp #16
     bcc @u
     sta px_lo
@@ -873,9 +1398,13 @@ play_frame:
     lda pad
     and #PAD_U
     beq @d
-    lda py
+    lda py_sub
     sec
-    sbc #2
+    sbc tmp
+    sta py_sub
+    lda py
+    sbc tmp+1
+    bcc @d
     cmp #24
     bcc @d
     sta py
@@ -883,9 +1412,12 @@ play_frame:
     lda pad
     and #PAD_D
     beq @fire
-    lda py
+    lda py_sub
     clc
-    adc #2
+    adc tmp
+    sta py_sub
+    lda py
+    adc tmp+1
     cmp #205
     bcs @fire
     sta py
@@ -896,7 +1428,7 @@ play_frame:
     jmp @scroll
 @can_fire:
     lda pad
-    and #PAD_A
+    and #(PAD_A | PAD_B)
     beq @scroll
     jsr spawn_player_bullet
 @scroll:
@@ -1143,8 +1675,8 @@ hurt_player:
     sta state
     lda #60
     sta timer
-    lda #SFX_DIE
-    jmp play_sfx
+    lda #2
+    jmp start_jingle
 
 dying_frame:
     dec timer
@@ -1177,8 +1709,8 @@ add_score:
     rts
 
 reach_exit:
-    lda #SFX_WIN
-    jsr play_sfx
+    lda #1
+    jsr start_jingle
     ldx #0
     jsr add_score
     inc level
@@ -1293,6 +1825,35 @@ draw_hud:
 draw_sprites:
     jsr hide_sprites
     jsr draw_hud
+    lda state
+    cmp #ST_PAUSE
+    bne @play_spr
+    ldy oam_i
+    ldx #0
+@pbn_s:
+    lda #112
+    sta oam,y
+    lda STR_PAUSE,x
+    sta oam+1,y
+    lda #2
+    sta oam+2,y
+    txa
+    asl
+    asl
+    asl
+    clc
+    adc #108
+    sta oam+3,y
+    iny
+    iny
+    iny
+    iny
+    inx
+    cpx #5
+    bne @pbn_s
+    sty oam_i
+    rts
+@play_spr:
     lda invuln
     and #4
     bne @pb
@@ -1317,6 +1878,8 @@ draw_sprites:
     beq @pbn
     ldy oam_i
     lda pb_y,x
+    sec
+    sbc #1
     sta oam,y
     lda #SPR_BP
     sta oam+1,y
@@ -1338,6 +1901,8 @@ draw_sprites:
     beq @ebn
     ldy oam_i
     lda eb_y,x
+    sec
+    sbc #1
     sta oam,y
     lda #SPR_BE
     sta oam+1,y
@@ -1398,12 +1963,40 @@ STR_CLEAR: .byte "STAGE CLEAR!", 0
 STR_WIN:   .byte "YOU WIN!", 0
 STR_OVER:  .byte "GAME OVER", 0
 STR_SCORE: .byte "SCORE "
+STR_PAUSE: .byte "PAUSE"
 
 SFX_TABLE:
     .byte $00, $98, $93, $30, $10
     .byte $0C, $1F, $00, $06, $18
     .byte $00, $9F, $B2, $40, $B0
     .byte $04, $98, $AB, $00, $42
+
+; NTSC APU note table (0=rest, 1..27: C3, D3, Eb3, E3..G5)
+NOTE_LO:
+    .byte $00, $56, $F9, $CE, $A6, $80, $3A, $1A, $FB, $DF, $C4, $AB, $7C, $67
+    .byte $52, $3F, $2D, $1C, $0C, $FD, $EF, $E1, $D5, $BD, $B3, $A9, $9F, $8E
+NOTE_HI:
+    .byte $00, $03, $02, $02, $02, $02, $02, $02, $01, $01, $01, $01, $01, $01
+    .byte $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00
+
+; 32-step high-energy E-minor arcade shmup loop (~160 BPM @ 7 frames/step)
+BGM_LEAD:
+    .byte 14,  0, 17, 21, 25,  0, 23, 21, 22,  0, 21, 19, 17,  0, 16,  0
+    .byte 14,  0, 17, 21, 23,  0, 22, 21, 19,  0, 17, 16, 14,  0,  0,  0
+BGM_HARM:
+    .byte 14, 21, 17, 21, 14, 21, 17, 21, 11, 17, 14, 17, 12, 19, 16, 19
+    .byte 14, 21, 17, 21, 14, 21, 17, 21,  8, 14, 11, 14, 10, 16, 12, 16
+BGM_BASS:
+    .byte  4,  0,  4,  0,  4,  0,  4,  0,  1,  0,  1,  0,  2,  0,  2,  0
+    .byte  4,  0,  4,  0,  4,  0,  4,  0,  8,  0,  8,  0, 10,  0, 10,  0
+BGM_DRUM:
+    .byte  1,  3,  2,  3,  1,  3,  2,  3,  1,  3,  2,  3,  1,  2,  3,  2
+    .byte  1,  3,  2,  3,  1,  3,  2,  3,  1,  3,  2,  3,  1,  2,  2,  3
+
+JINGLE_WIN:
+    .byte 14, 17, 21, 25, 27, $FF
+JINGLE_DIE:
+    .byte 21, 19, 17, 14, $FF
 
 .ifdef MAPPER_30
 BANK_TABLE:

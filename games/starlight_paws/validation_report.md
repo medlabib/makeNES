@@ -10,8 +10,8 @@ Result: **PASS**
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
 | crt_contrast | PASS | player and enemy palettes have strong outline contrast |
 | crt_overscan | PASS | HUD sprites within title-safe area (y=11, x=16..=218) |
-| tile_budget | PASS | 74/256 BG tiles used |
-| emu_boot | PASS | frames=180 hit_main_loop=true frame_cnt=Some(168) |
+| tile_budget | PASS | 90/256 BG tiles used |
+| emu_boot | PASS | frames=180 hit_main_loop=true frame_cnt=Some(166) |
 | emu_start | PASS | state after Start = Some(1) (expected 1 = ST_PLAY) |
 | emu_move_right | PASS | x: Some(32) -> Some(117), cam: Some(0) -> Some(5) |
 | emu_jump | PASS | y0=Some(176) min_y_jump=Some(115) |
@@ -19,6 +19,8 @@ Result: **PASS**
 | emu_lag_frames | PASS | 0 lag frames |
 | emu_sprite_limit | PASS | max sprites on any scanline = 6 |
 | emu_palette_ram | PASS | all palette RAM entries valid |
+| emu_screen_rendered | PASS | sampled 9 distinct colors on frame 10 |
+| emu_visual_response | PASS | title->start=true start->play=true play->end=true |
 | level_lint | PASS | all levels pass reachability and placement checks |
 
 Screenshot: `/home/antigravity/medlabib/makeNES/games/starlight_paws/screenshot.png`

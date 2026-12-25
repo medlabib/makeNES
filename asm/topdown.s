@@ -32,6 +32,7 @@ ST_TITLE = 0
 ST_PLAY  = 1
 ST_DYING = 2
 ST_MSG   = 3
+ST_PAUSE = 4
 
 MAX_ENT   = 6
 
@@ -76,6 +77,8 @@ py_sub:       .res 1
 py:           .res 1
 facing:       .res 1
 moving:       .res 1
+spd_sub:      .res 1
+invuln:       .res 1
 lives:        .res 1
 level:        .res 1
 keys:         .res 1
@@ -91,6 +94,13 @@ ent_i:        .res 1
 ent_rot:      .res 1
 ent_cnt:      .res 1
 sfx_t:        .res 1
+sfx_p1_t:     .res 1
+sfx_p2_t:     .res 1
+sfx_noise_t:  .res 1
+mus_idx:      .res 1
+mus_t:        .res 1
+jingle_mode:  .res 1
+jingle_idx:   .res 1
 score:        .res 4
 
 .segment "OAM"
@@ -158,6 +168,7 @@ reset:
 .ifdef MAPPER_30
     jsr upload_chr_ram
 .endif
+    jsr silence_apu
     jsr load_palette
     lda #$88
     sta ctrl_sh
@@ -167,19 +178,42 @@ main_loop:
     lda state
     cmp #ST_PLAY
     bne @not_play
+    lda pad_new
+    and #PAD_START
+    beq @run_play
+    lda #ST_PAUSE
+    sta state
+    jsr silence_apu
+    jsr draw_sprites
+    jmp @done
+@run_play:
     jsr play_frame
     jmp @done
 @not_play:
+    cmp #ST_PAUSE
+    bne @not_pause
+    lda pad_new
+    and #PAD_START
+    beq @done
+    lda #ST_PLAY
+    sta state
+    jmp @done
+@not_pause:
     cmp #ST_DYING
-    bne @wait_start
+    bne @not_die
     jsr dying_frame
     jmp @done
+@not_die:
+    cmp #ST_TITLE
+    bne @wait_start
+    jsr draw_title_sprite
 @wait_start:
     lda pad_new
     and #PAD_START
     beq @done
     jsr start_pressed
 @done:
+    jsr update_audio
     jsr wait_frame
     jmp main_loop
 
@@ -477,8 +511,42 @@ read_pad:
     sta pad_new
     rts
 
+silence_apu:
+    lda #$30
+    sta $4000
+    sta $4004
+    sta $400C
+    lda #0
+    sta $4008
+    rts
+
+; A = sfx id; triggers APU regs and ducks matching BGM channel briefly (clobbers A, X, Y)
 play_sfx:
     sta sfx_t
+    cmp #SFX_TALK
+    beq @p2
+    cmp #SFX_COLLECT
+    beq @p2
+    cmp #SFX_WIN
+    beq @p2
+    cmp #SFX_DIE
+    beq @p1
+    cmp #SFX_ATTACK
+    beq @ns
+    jmp @write
+@p1:
+    lda #12
+    sta sfx_p1_t
+    jmp @write
+@p2:
+    lda #10
+    sta sfx_p2_t
+    jmp @write
+@ns:
+    lda #8
+    sta sfx_noise_t
+@write:
+    lda sfx_t
     asl
     asl
     clc
@@ -495,10 +563,290 @@ play_sfx:
     sta $4003,y
     rts
 
+start_jingle:
+    sta jingle_mode
+    lda #0
+    sta jingle_idx
+    lda #1
+    sta mus_t
+    rts
+
+update_audio:
+    lda sfx_p1_t
+    beq @np1
+    dec sfx_p1_t
+@np1:
+    lda sfx_p2_t
+    beq @np2
+    dec sfx_p2_t
+@np2:
+    lda sfx_noise_t
+    beq @nn
+    dec sfx_noise_t
+@nn:
+    lda jingle_mode
+    beq @bgm
+    jmp step_jingle
+@bgm:
+    lda state
+    cmp #ST_PLAY
+    beq @play
+    rts
+@play:
+    dec mus_t
+    beq @tick
+    rts
+@tick:
+    lda #10
+    sta mus_t
+    ldx mus_idx
+    lda sfx_p1_t
+    bne @harm
+    lda BGM_LEAD,x
+    beq @m_rest
+    tay
+    lda #$94
+    sta $4000
+    lda #$08
+    sta $4001
+    lda NOTE_LO,y
+    sta $4002
+    lda NOTE_HI,y
+    sta $4003
+    jmp @harm
+@m_rest:
+    lda #$30
+    sta $4000
+@harm:
+    lda sfx_p2_t
+    bne @bass
+    lda BGM_HARM,x
+    beq @h_rest
+    tay
+    lda #$52
+    sta $4004
+    lda #$08
+    sta $4005
+    lda NOTE_LO,y
+    sta $4006
+    lda NOTE_HI,y
+    sta $4007
+    jmp @bass
+@h_rest:
+    lda #$30
+    sta $4004
+@bass:
+    lda BGM_BASS,x
+    beq @b_rest
+    tay
+    lda #$81
+    sta $4008
+    lda NOTE_LO,y
+    sta $400A
+    lda NOTE_HI,y
+    sta $400B
+    jmp @drum
+@b_rest:
+    lda #0
+    sta $4008
+@drum:
+    lda sfx_noise_t
+    bne @adv
+    lda BGM_DRUM,x
+    beq @adv
+    cmp #1
+    beq @kick
+    cmp #2
+    beq @snare
+    lda #$12
+    sta $400C
+    lda #$01
+    sta $400E
+    lda #$10
+    sta $400F
+    jmp @adv
+@kick:
+    lda #$17
+    sta $400C
+    lda #$0E
+    sta $400E
+    lda #$16
+    sta $400F
+    jmp @adv
+@snare:
+    lda #$19
+    sta $400C
+    lda #$07
+    sta $400E
+    lda #$18
+    sta $400F
+@adv:
+    inx
+    txa
+    and #$1F
+    sta mus_idx
+    rts
+
+step_jingle:
+    dec mus_t
+    beq @go
+    rts
+@go:
+    lda #0
+    sta $4008
+    lda #$30
+    sta $4000
+    sta $400C
+    lda jingle_mode
+    cmp #1
+    beq @win
+    lda #9
+    sta mus_t
+    ldx jingle_idx
+    lda JINGLE_DIE,x
+    cmp #$FF
+    beq @stop
+    tay
+    lda #$98
+    sta $4004
+    lda #$08
+    sta $4005
+    lda NOTE_LO,y
+    sta $4006
+    lda NOTE_HI,y
+    sta $4007
+    inc jingle_idx
+    rts
+@win:
+    lda #8
+    sta mus_t
+    ldx jingle_idx
+    lda JINGLE_WIN,x
+    cmp #$FF
+    beq @stop
+    tay
+    lda #$98
+    sta $4004
+    lda #$08
+    sta $4005
+    lda NOTE_LO,y
+    sta $4006
+    lda NOTE_HI,y
+    sta $4007
+    inc jingle_idx
+    rts
+@stop:
+    lda #0
+    sta jingle_mode
+    lda #$30
+    sta $4004
+    rts
+
+; Input: tmp = metatile col, tmp+1 = metatile row -> fills str_buf+0..3 (2x2 flagstone floor)
+compute_floor_tiles:
+    lda tmp
+    asl
+    adc tmp+1
+    and #7
+    cmp #2
+    beq @crack
+    cmp #5
+    beq @pebble
+    lda #$E0
+    jmp @fill
+@crack:
+    lda #$E4
+    jmp @fill
+@pebble:
+    lda #$E8
+@fill:
+    sta str_buf
+    clc
+    adc #1
+    sta str_buf+1
+    adc #1
+    sta str_buf+2
+    adc #1
+    sta str_buf+3
+    rts
+
 goto_title:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr silence_apu
+    lda #0
+    sta jingle_mode
+    ; Draw carved dungeon stone backdrop across full title screen
+    lda #0
+    sta tmp+1
+@bg_r:
+    lda #0
+    sta tmp
+@bg_c:
+    jsr compute_floor_tiles
+    lda tmp+1
+    asl
+    lsr
+    lsr
+    lsr
+    ora #$20
+    sta tmp+2
+    lda tmp+1
+    asl
+    asl
+    asl
+    asl
+    asl
+    asl
+    sta tmp+3
+    lda tmp
+    asl
+    ora tmp+3
+    sta tmp+3
+    lda PPUSTATUS
+    lda tmp+2
+    sta PPUADDR
+    lda tmp+3
+    sta PPUADDR
+    lda str_buf
+    sta PPUDATA
+    lda str_buf+1
+    sta PPUDATA
+    lda tmp+3
+    clc
+    adc #32
+    sta tmp+3
+    lda tmp+2
+    adc #0
+    sta PPUADDR
+    lda tmp+3
+    sta PPUADDR
+    lda str_buf+2
+    sta PPUDATA
+    lda str_buf+3
+    sta PPUDATA
+    inc tmp
+    lda tmp
+    cmp #16
+    bne @bg_c
+    inc tmp+1
+    lda tmp+1
+    cmp #15
+    bne @bg_r
+    ; Place decorative torch sconces + stone arch pillars around title
+    ldx #0
+@torches:
+    lda TITLE_DECOR_HI,x
+    beq @td_done
+    sta PPUADDR
+    lda TITLE_DECOR_LO,x
+    sta PPUADDR
+    lda TITLE_DECOR_T,x
+    sta PPUDATA
+    inx
+    bne @torches
+@td_done:
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -513,7 +861,29 @@ goto_title:
     jsr print_center
     lda #ST_TITLE
     sta state
-    jmp screen_common
+    jsr screen_common
+    jmp draw_title_sprite
+
+draw_title_sprite:
+    jsr hide_sprites
+    lda #0
+    sta oam_i
+    lda #120
+    sta tmp
+    lda #112
+    sta tmp+1
+    lda frame
+    and #16
+    beq @f0
+    lda #SPR_PLAYER_B
+    jmp @go
+@f0:
+    lda #SPR_PLAYER
+@go:
+    sta tmp+2
+    lda #0
+    sta tmp+3
+    jmp draw16
 
 show_message:
     jsr ppu_off
@@ -654,8 +1024,16 @@ start_level:
     sta cam_hi
     sta facing
     sta moving
+    sta invuln
     sta patch_n
     sta col_flag
+    sta mus_idx
+    sta jingle_mode
+    sta sfx_p1_t
+    sta sfx_p2_t
+    sta sfx_noise_t
+    lda #1
+    sta mus_t
     jsr load_entities
     jsr draw_room
     lda #ST_PLAY
@@ -865,6 +1243,7 @@ build_room_col:
     adc tmp+3
     tax
     lda mtA,x
+    beq @fl_mt
     tax
     sty tmp+1
     tya
@@ -878,6 +1257,24 @@ build_room_col:
     sta col_l+1,y
     lda MT_BR,x
     sta col_r+1,y
+    jmp @tnext
+@fl_mt:
+    lda next_col
+    sta tmp
+    sty tmp+1
+    jsr compute_floor_tiles
+    lda tmp+1
+    asl
+    tay
+    lda str_buf
+    sta col_l,y
+    lda str_buf+1
+    sta col_r,y
+    lda str_buf+2
+    sta col_l+1,y
+    lda str_buf+3
+    sta col_r+1,y
+@tnext:
     ldy tmp+1
     iny
     cpy #15
@@ -929,6 +1326,12 @@ queue_clear_tile:
     lda patch_n
     cmp #5
     bcs @done
+    lda q_col
+    and #$0F
+    sta tmp
+    lda q_row
+    sta tmp+1
+    jsr compute_floor_tiles
     lda q_row
     lsr
     lsr
@@ -965,10 +1368,13 @@ queue_clear_tile:
     sta patch_lo+2,x
     ora #1
     sta patch_lo+3,x
-    lda #0
+    lda str_buf
     sta patch_t,x
+    lda str_buf+1
     sta patch_t+1,x
+    lda str_buf+2
     sta patch_t+2,x
+    lda str_buf+3
     sta patch_t+3,x
     txa
     clc
@@ -1028,8 +1434,24 @@ blocked_at:
     rts
 
 play_frame:
+    lda invuln
+    beq @ninv
+    dec invuln
+@ninv:
     lda #0
     sta moving
+    ; Normalize 4/8-way movement: cardinal = 1.50 px ($0180), diagonal = 1.00 px/axis ($0100 -> 1.41 px)
+    lda #$80
+    sta spd_sub
+    lda pad
+    and #(PAD_L | PAD_R)
+    beq @spd_ok
+    lda pad
+    and #(PAD_U | PAD_D)
+    beq @spd_ok
+    lda #0
+    sta spd_sub
+@spd_ok:
     ; Save old coords for revert on solid hit.
     lda px_lo
     sta tmp+2
@@ -1045,7 +1467,7 @@ play_frame:
     sta moving
     lda px_sub
     clc
-    adc #$80
+    adc spd_sub
     sta px_sub
     lda px_lo
     adc #1
@@ -1084,7 +1506,7 @@ play_frame:
     sta moving
     lda px_sub
     sec
-    sbc #$80
+    sbc spd_sub
     sta px_sub
     lda px_lo
     sbc #1
@@ -1125,7 +1547,7 @@ play_frame:
     sta moving
     lda py_sub
     clc
-    adc #$80
+    adc spd_sub
     sta py_sub
     lda py
     adc #1
@@ -1143,7 +1565,7 @@ play_frame:
     sta moving
     lda py_sub
     sec
-    sbc #$80
+    sbc spd_sub
     sta py_sub
     lda py
     sbc #1
@@ -1308,7 +1730,9 @@ try_interact:
 update_entities:
     lda frame
     and #1
-    beq @r
+    bne @go
+    rts
+@go:
     ldx #0
 @l:
     stx ent_i
@@ -1322,6 +1746,7 @@ update_entities:
     lda e_xlo,x
     clc
     adc #16
+    bcs @turn
     sta qx_lo
     lda e_y,x
     clc
@@ -1337,6 +1762,7 @@ update_entities:
     lda e_xlo,x
     sec
     sbc #1
+    bcc @turn
     sta qx_lo
     lda e_y,x
     clc
@@ -1353,6 +1779,8 @@ update_entities:
     eor #1
     sta e_dir,x
 @hit:
+    lda invuln
+    bne @next
     lda e_xlo,x
     sec
     sbc px_lo
@@ -1367,29 +1795,33 @@ update_entities:
     adc #10
     cmp #21
     bcs @next
-    jmp kill_player
+    jmp hurt_player
 @next:
     inx
     cpx #MAX_ENT
-    bne @l
+    bcs @r
+    jmp @l
 @r:
     rts
 
-kill_player:
+hurt_player:
+    dec lives
+    beq @die
+    lda #60
+    sta invuln
+    lda #SFX_DIE
+    jmp play_sfx
+@die:
     lda #ST_DYING
     sta state
     lda #90
     sta timer
-    lda #SFX_DIE
-    jmp play_sfx
+    lda #2
+    jmp start_jingle
 
 dying_frame:
     dec timer
     bne @d
-    dec lives
-    beq @over
-    jmp start_level
-@over:
     lda #<STR_OVER
     sta msg_ptr
     lda #>STR_OVER
@@ -1418,8 +1850,8 @@ add_score:
     rts
 
 reach_exit:
-    lda #SFX_WIN
-    jsr play_sfx
+    lda #1
+    jsr start_jingle
     ldx #0
     jsr add_score
     inc level
@@ -1558,10 +1990,46 @@ draw_sprites:
     jsr hide_sprites
     jsr draw_hud
     lda state
+    cmp #ST_PAUSE
+    bne @play_spr
+    ldy oam_i
+    ldx #0
+@pbn_s:
+    lda #112
+    sta oam,y
+    lda STR_PAUSE,x
+    sta oam+1,y
+    lda #2
+    sta oam+2,y
+    txa
+    asl
+    asl
+    asl
+    clc
+    adc #108
+    sta oam+3,y
+    iny
+    iny
+    iny
+    iny
+    inx
+    cpx #5
+    bne @pbn_s
+    sty oam_i
+    rts
+@play_spr:
+    lda state
     cmp #ST_DYING
-    bne @player
+    bne @chk_inv
     lda frame
     and #4
+    bne @ents
+    jmp @player
+@chk_inv:
+    lda invuln
+    beq @player
+    lda frame
+    and #2
     bne @ents
 @player:
     lda px_lo
@@ -1639,6 +2107,12 @@ STR_CLEAR: .byte "LEVEL CLEAR!", 0
 STR_WIN:   .byte "YOU WIN!", 0
 STR_OVER:  .byte "GAME OVER", 0
 STR_SCORE: .byte "SCORE "
+STR_PAUSE: .byte "PAUSE"
+
+; Decorative title-screen torch sconces ($EC), arch pillars ($ED/$EF), and doorway ($EE)
+TITLE_DECOR_HI: .byte $21, $21, $21, $21, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $00
+TITLE_DECOR_LO: .byte $45, $5A, $65, $7A, $85, $9A, $A5, $BA, $0E, $11, $0E, $11, $0F, $10
+TITLE_DECOR_T:  .byte $EC, $EC, $ED, $ED, $EF, $EF, $EF, $EF, $ED, $ED, $EF, $EF, $EE, $EE
 
 SFX_TABLE:
     .byte $04, $98, $8A, $70, $20
@@ -1646,6 +2120,33 @@ SFX_TABLE:
     .byte $0C, $1F, $00, $04, $10
     .byte $00, $9F, $B2, $40, $B0
     .byte $04, $98, $AB, $00, $42
+
+; NTSC APU note table (0=rest, 1..27: C3, D3, Eb3, E3..G5)
+NOTE_LO:
+    .byte $00, $56, $F9, $CE, $A6, $80, $3A, $1A, $FB, $DF, $C4, $AB, $7C, $67
+    .byte $52, $3F, $2D, $1C, $0C, $FD, $EF, $E1, $D5, $BD, $B3, $A9, $9F, $8E
+NOTE_HI:
+    .byte $00, $03, $02, $02, $02, $02, $02, $02, $01, $01, $01, $01, $01, $01
+    .byte $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00
+
+; 32-step mysterious D-Dorian dungeon theme (~112 BPM @ 10 frames/step)
+BGM_LEAD:
+    .byte 12,  0, 15,  0, 19,  0, 17, 15, 14,  0, 12,  0,  0,  0, 14,  0
+    .byte 15,  0, 19,  0, 22,  0, 20, 19, 17,  0, 15, 14, 12,  0,  0,  0
+BGM_HARM:
+    .byte  2,  0,  5,  0,  8,  0,  5,  0,  2,  0,  5,  0,  8,  0,  5,  0
+    .byte  1,  0,  4,  0,  6,  0,  4,  0,  2,  0,  5,  0,  8,  0,  0,  0
+BGM_BASS:
+    .byte  2,  0,  0,  2,  0,  0,  2,  0,  1,  0,  0,  1,  0,  0,  1,  0
+    .byte  9,  0,  0,  9,  0,  0,  8,  0,  2,  0,  0,  2,  0,  0,  8,  0
+BGM_DRUM:
+    .byte  1,  0,  3,  0,  2,  0,  3,  0,  1,  0,  3,  0,  2,  0,  3,  3
+    .byte  1,  0,  3,  0,  2,  0,  3,  0,  1,  0,  3,  3,  2,  0,  3,  0
+
+JINGLE_WIN:
+    .byte 12, 15, 19, 22, 23, $FF
+JINGLE_DIE:
+    .byte 15, 14, 12,  8, $FF
 
 .ifdef MAPPER_30
 BANK_TABLE:

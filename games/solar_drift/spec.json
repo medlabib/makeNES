@@ -2,7 +2,7 @@
   "title": "SOLAR DRIFT",
   "genre": "shmup",
   "theme": "space",
-  "mt_palettes": [0, 3, 3, 2, 0, 0, 0, 0, 0, 0],
+  "mt_palettes": [3, 3, 3, 2, 0, 0, 0, 0, 0, 0],
   "player": {
     "sprite": "ship",
     "abilities": ["move8", "shoot"]

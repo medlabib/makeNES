@@ -3,7 +3,7 @@
   "genre": "platformer",
   "theme": "castle",
   "level_themes": ["castle", "twilight", "cave", "snow", "citadel"],
-  "mt_palettes": [0, 0, 0, 1, 1, 1, 2, 2, 3, 2],
+  "mt_palettes": [3, 0, 0, 1, 1, 1, 2, 2, 3, 2],
   "player": {
     "sprite": "cat",
     "abilities": ["run", "jump", "stomp", "collect"]
