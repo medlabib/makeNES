@@ -1,0 +1,19 @@
+{
+  "title": "SOLAR DRIFT",
+  "genre": "shmup",
+  "theme": "space",
+  "mt_palettes": [0, 3, 3, 2, 0, 0, 0, 0, 0, 0],
+  "player": {
+    "sprite": "ship",
+    "abilities": ["move8", "shoot"]
+  },
+  "enemies": ["ufo"],
+  "collectibles": ["gem"],
+  "levels": 3,
+  "screens": 6,
+  "mapper": "nrom",
+  "mirroring": "vertical",
+  "seed": 1987,
+  "tile_budget": 256,
+  "sprite_budget": 64
+}
