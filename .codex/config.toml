@@ -1,0 +1,3 @@
+[mcp_servers.makenes]
+command = "cargo"
+args = ["run", "--quiet", "--", "mcp", "--root", "."]

@@ -10,7 +10,22 @@
 [![Coverage](https://img.shields.io/badge/Coverage-100%25%20lines%20%26%20fns-brightgreen.svg)](.github/workflows/ci.yml)
 [![Mappers](https://img.shields.io/badge/Mappers-NROM%200%20%7C%20UNROM%20512-blue.svg)](docs/HARDWARE.md)
 
-[Wiki](docs/wiki/Home.md) · [Getting Started](docs/wiki/Getting-Started.md) · [CLI Reference](docs/wiki/CLI-Reference.md) · [Pixel-Art Pipeline](docs/wiki/Pixel-Art-Pipeline.md) · [Hardware Guide](docs/HARDWARE.md) · [Contributing](CONTRIBUTING.md)
+<p>
+  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+    <img src="https://img.shields.io/badge/Try%20it%20on-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Try it on Claude" />
+  </a>
+  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+    <img src="https://img.shields.io/badge/Try%20it%20on-Codex-10A37F?style=for-the-badge&logo=openai&logoColor=white" alt="Try it on Codex" />
+  </a>
+  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+    <img src="https://img.shields.io/badge/Try%20it%20on-Grok-000000?style=for-the-badge&logo=x&logoColor=white" alt="Try it on Grok" />
+  </a>
+  <a href="https://gemini.google.com/app">
+    <img src="https://img.shields.io/badge/Try%20it%20on-Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Try it on Gemini" />
+  </a>
+</p>
+
+[Wiki](docs/wiki/Home.md) · [Getting Started](docs/wiki/Getting-Started.md) · [AI Agents](docs/wiki/AI-Agents.md) · [CLI Reference](docs/wiki/CLI-Reference.md) · [Pixel-Art Pipeline](docs/wiki/Pixel-Art-Pipeline.md) · [Hardware Guide](docs/HARDWARE.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -19,6 +34,23 @@
 **makeNES** (Rust crate & CLI: `nes-forge`) is a deterministic Rust compiler, 6502 game-engine suite, OKLab pixel-art normalizer, headless **Mesen 2** validator, and sandboxed **MCP server** for Nintendo Entertainment System homebrew development.
 
 It supports three genres (**platformer**, **top-down**, **shmup**) across both **NROM-256 (Mapper 0, iNES 1.0)** and **UNROM 512 (Mapper 30, NES 2.0, CHR-RAM)** — ready for emulators and real flash cartridges.
+
+## Use with Your AI Agent
+
+**makeNES** ships native project context and MCP configuration for **Claude Code**, **OpenAI Codex**, **xAI Grok Build**, and **Google Gemini CLI** — clone the repo and your agent discovers the tools automatically:
+
+| Agent | Launch in Browser | Context File | MCP Config | Quick CLI Setup |
+|-------|-------------------|--------------|------------|-----------------|
+| **Claude** | [Try it on Claude](https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`CLAUDE.md`](CLAUDE.md) | [`.mcp.json`](.mcp.json) | `claude` (auto-detects `.mcp.json`) |
+| **Codex** | [Try it on Codex](https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`AGENTS.md`](AGENTS.md) | [`.codex/config.toml`](.codex/config.toml) | `codex` (auto-detects `AGENTS.md` & `.codex/config.toml`) |
+| **Grok** | [Try it on Grok](https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`AGENTS.md`](AGENTS.md) | [`.grok/config.toml`](.grok/config.toml) / [`.mcp.json`](.mcp.json) | `grok` (auto-detects `AGENTS.md` & MCP config) |
+| **Gemini** | [Try it on Gemini](https://gemini.google.com/app) | [`GEMINI.md`](GEMINI.md) | [`.gemini/settings.json`](.gemini/settings.json) / [`gemini-extension.json`](gemini-extension.json) | `gemini extensions install https://github.com/medlabib/makeNES` |
+
+<sub>Gemini's web app doesn't support URL prompt pre-fill, so copy the starter prompt below when opening Gemini in the browser. See the [AI Agents wiki page](docs/wiki/AI-Agents.md) for manual MCP commands and skill installation.</sub>
+
+```text
+Help me design and build a playable NES game using https://github.com/medlabib/makeNES (Rust CLI: nes-forge, MCP server + 6502 engines for platformer, top-down, and shmup). Ask me for a genre, theme, and hero idea, then generate the GameSpec JSON, ASCII levels, and custom NES pixel art.
+```
 
 ## Showcase Games
 
@@ -94,7 +126,15 @@ See the **[CLI Reference](docs/wiki/CLI-Reference.md)** and **[Level Format](doc
 
 ```text
 makeNES/
+├── .codex/config.toml        # OpenAI Codex CLI MCP config
+├── .gemini/settings.json     # Gemini CLI MCP config
 ├── .github/                  # CI workflow, issue forms, PR template
+├── .grok/config.toml         # xAI Grok Build CLI MCP config
+├── .mcp.json                 # Claude Code & Grok Build MCP config
+├── AGENTS.md                 # Canonical instructions (Codex, Grok Build, shared)
+├── CLAUDE.md                 # Claude Code context (imports @AGENTS.md)
+├── GEMINI.md                 # Gemini CLI context (imports @AGENTS.md)
+├── gemini-extension.json     # One-command Gemini CLI extension manifest
 ├── asm/                      # 6502 engine templates (platformer, top-down, shmup) + nrom.cfg
 ├── docs/
 │   ├── assets/logo.png       # Project logo

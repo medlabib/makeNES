@@ -1,0 +1,12 @@
+{
+  "name": "makenes",
+  "version": "0.1.0",
+  "description": "Generate, validate, and preview deterministic NES ROMs (platformer, top-down, shmup) via makeNES MCP tools.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "makenes": {
+      "command": "cargo",
+      "args": ["run", "--quiet", "--manifest-path", "${extensionPath}/Cargo.toml", "--", "mcp", "--root", "."]
+    }
+  }
+}

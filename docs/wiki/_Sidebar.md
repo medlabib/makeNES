@@ -10,3 +10,4 @@
   - [Engine Architecture](Engine-Architecture.md)
   - [Hardware & Flash Carts](Hardware-and-Flash-Carts.md)
   - [MCP Server](MCP-Server.md)
+  - [AI Agents](AI-Agents.md)
