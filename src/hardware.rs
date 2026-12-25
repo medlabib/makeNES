@@ -1,4 +1,4 @@
-//! Phase 4 hardware target: CRT safety checks (palette, outline contrast, overscan) and flash-cart guides.
+//! CRT safety checks (palette, outline contrast, overscan) and flash-cart guides.
 use crate::palette::{is_legal_color, luminance};
 use crate::validate::CheckResult;
 use serde::Serialize;

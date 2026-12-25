@@ -4,7 +4,7 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Thanks for reporting a bug in **makeNES**! Please include minimal reproduction details.
+      value: Thanks for reporting a bug in makeNES. Include minimal reproduction details below.
   - type: textarea
     id: description
     attributes:

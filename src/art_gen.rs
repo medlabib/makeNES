@@ -1,6 +1,6 @@
-//! Original AI-to-NES pixel-art normalizer, preview renderer, and craft auditor.
-//! Enforces native grid alignment, shared multi-frame scaling, perceptual OKLab matching,
-//! 3-color NES subpalettes, optional 2x2 Bayer dithering, and sprite/tile quality audits.
+//! AI-to-NES pixel-art normalizer, preview renderer, and sprite/tile checker.
+//! Handles grid alignment, shared multi-frame scaling, OKLab matching,
+//! 3-color NES subpalettes, optional 2x2 Bayer dithering, and quality checks.
 use crate::palette::{extract_subpalette, is_legal_color, oklab_dist_sq, quantize_rgb, rgb_to_oklab, MASTER_PALETTE};
 use crate::png_import::load_png_rgba;
 use serde::Serialize;

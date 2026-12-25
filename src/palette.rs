@@ -1,4 +1,4 @@
-//! Authentic 64-entry NTSC 2C02 NES master palette, RGB quantization, and CRT luma helpers.
+//! 64-entry NTSC 2C02 NES master palette, RGB quantization, and CRT luma helpers.
 use std::collections::BTreeMap;
 
 /// Approximate sRGB values for the NTSC 2C02 64-color master palette (`$00..=$3F`).

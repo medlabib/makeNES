@@ -19,7 +19,7 @@ body:
         - New mapper or hardware target
         - CLI / GameSpec / Level format
         - MCP server / AI agent workflow
-        - Documentation / Wiki / Showcase game
+        - Documentation / Wiki / Example game
   - type: textarea
     id: details
     attributes:

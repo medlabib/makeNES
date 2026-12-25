@@ -1,6 +1,6 @@
 # AI Agents Setup (Claude, Codex, Grok, Gemini)
 
-**makeNES** ships ready-to-use instruction files, project-scoped MCP server configs, and extension manifests for all four major AI coding agents.
+makeNES includes instruction files, project-scoped MCP server configs, a Claude Code plugin manifest, and a Gemini CLI extension manifest for Claude, Codex, Grok, and Gemini.
 
 ## Try it in Your Browser
 
@@ -22,15 +22,16 @@
 ## Claude Code
 
 - Context: `CLAUDE.md` (imports `@AGENTS.md`)
-- Project MCP config: `.mcp.json` (auto-detected when running `claude` inside the repo)
+- Plugin manifest: `.claude-plugin/plugin.json` (bundles all 7 skills under `skills/` and `.mcp.json`)
+- Project MCP config: `.mcp.json` (loaded automatically when running `claude` in the repo)
 - Manual CLI add:
   ```bash
   claude mcp add makenes -- cargo run --quiet -- mcp --root .
   ```
 
-## OpenAI Codex (CLI & Desktop)
+## OpenAI Codex (CLI and Desktop)
 
-- Context: `AGENTS.md` (read natively)
+- Context: `AGENTS.md`
 - Project MCP config: `.codex/config.toml` (loaded when the project is trusted)
 - Manual CLI add:
   ```bash
@@ -39,7 +40,7 @@
 
 ## xAI Grok Build
 
-- Context: `AGENTS.md` (read natively; Grok Build also reads `CLAUDE.md`)
+- Context: `AGENTS.md` (Grok Build also reads `CLAUDE.md`)
 - Project MCP config: `.grok/config.toml` and `.mcp.json`
 - Manual CLI add:
   ```bash
@@ -50,7 +51,7 @@
 
 - Context: `GEMINI.md` (imports `@AGENTS.md`)
 - Project MCP config: `.gemini/settings.json`
-- One-command extension install (uses `gemini-extension.json`):
+- Extension install (uses `gemini-extension.json`):
   ```bash
   gemini extensions install https://github.com/medlabib/makeNES
   ```
@@ -59,17 +60,18 @@
   gemini mcp add makenes cargo -- run --quiet -- mcp --root .
   ```
 
-## Reusable Agent Skills (`skills/`)
+## Agent Skills (`skills/`)
 
-Copy or symlink `skills/*` into your agent's skills directory (for example `~/.claude/skills/` or `~/.codex/skills/`) so any agent follows makeNES hardware constraints end-to-end:
+Copy or symlink `skills/*` into your agent's skills directory (for example `~/.claude/skills/` or `~/.codex/skills/`) or load the repository via `.claude-plugin/plugin.json`:
 
-- **`nes-pixel-art`** — OKLab normalization, 3-color NES palette rules, reserved `$E0..=$EF` backdrop slots, grounding, and 6× visual audit workflow.
-- **`nes-music`** — 4-channel NES 2A03 APU composition, 3-song 64-step `MusicSpec` JSON, SFX ducking, and `scripts/compose_nes.py --json` (`NOTE_LO`/`NOTE_HI` & `--music` exports).
-- **`nes-level-design`** — platformer jump envelopes, layered backgrounds, top-down dungeon softlock prevention, and shmup wave pacing.
-- **`nes-6502-physics`** — fixed-point movement, carry/borrow & wrap guards, ceiling corner nudging, diagonal normalization, and Mapper 30 bus-conflict safety.
-- **`nes-game-qa`** — end-to-end build, Mesen 2 validation (`emu_audio`, `emu_replay`), preview inspection, byte-for-byte determinism checks, and flash-cart readiness.
-- **`nes-storytelling`** — tight 28-char NES narrative craft (`story_line`, `npc_text`, `ending_text`) and 6502/PPU architecture blueprints for sports (football/basketball), racing, and 1v1 fighting games.
+- `nes-pixel-art`: OKLab normalization, 3-color NES palette rules, reserved `$E0..=$EF` backdrop slots, grounding, and 6x visual checks.
+- `nes-music`: 4-channel NES 2A03 APU composition, 3-song 64-step `MusicSpec` JSON, SFX ducking, and `scripts/compose_nes.py --json`.
+- `nes-level-design`: platformer jump envelopes, layered backgrounds, top-down dungeon softlock prevention, and shmup wave pacing.
+- `nes-6502-physics`: fixed-point movement, carry/borrow and wrap guards, ceiling corner nudging, diagonal normalization, and Mapper 30 bus-conflict safety.
+- `nes-game-qa`: build, Mesen 2 validation (`emu_audio`, `emu_replay`), preview inspection, determinism checks, and flash-cart readiness.
+- `nes-storytelling`: 28-char NES narrative craft (`story_line`, `npc_text`, `ending_text`), `scripts/story_check.py`, environmental/musical arcs, and multi-beat cutscene blueprints.
+- `nes-arcade-genres`: 6502/PPU/MMC3 design notes for NES football, basketball, racing (top-down and pseudo-3D), and 1v1 fighting.
 
-## MCP Tools Exposed
+## MCP Tools
 
-See [MCP Server](MCP-Server.md) for full tool schemas and sandboxing guarantees.
+See [MCP Server](MCP-Server.md) for tool schemas and sandboxing rules.

@@ -1,8 +1,8 @@
-; NES Forge - upgraded platformer engine (NROM or UNROM 512 / mapper 30, ca65)
-; Features: momentum/accel + B sprint/star-bolt, coyote time + jump buffer, Start pause,
-; 3-frame jump pose, bidirectional column-streaming camera, flying + walker enemies,
-; forgiving stomp + invuln + death hop, per-level palettes, HUD stage indicator,
-; 2-channel chiptune BGM (pulse1 + triangle bass) + victory/defeat jingles.
+; makeNES platformer engine (NROM or UNROM 512 / mapper 30, ca65)
+; Momentum, B-sprint, Star Bolt, coyote time, jump buffer, variable jump height,
+; 2 px ceiling nudge, ? blocks, checkpoints, moving platforms, walkers/flyers/jumpers/boss,
+; bidirectional column streaming, per-level palettes, alternating 2P, story/ending text,
+; and 3-song 64-step 4-channel APU music with SFX ducking.
 
 .include "config.inc"           ; MIRRORING, NUM_LEVELS, optionally PRG_BANKS
 
@@ -1040,7 +1040,7 @@ step_jingle:
 
 ; ---------------------------------------------------------------- backdrop helper
 ; Inputs: tmp = metatile col (0..127), tmp+1 = metatile row (0..14)
-; Outputs: tmp+2..3? No — returns 4 tile IDs in mt_tl/tr/bl/br scratch (`str_buf+0..3`)
+; Outputs: 4 tile IDs in mt_tl/tr/bl/br scratch (str_buf+0..3)
 ; Uses only A, X, Y and `str_buf` (leaves `ptr`/`tmp` untouched).
 compute_sky_tiles:
     lda #0

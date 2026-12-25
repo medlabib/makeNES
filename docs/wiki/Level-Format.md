@@ -1,15 +1,15 @@
 # Level Format
 
-Levels can be supplied as **ASCII `.txt`** files (multiple levels separated by a line containing `---`) or **JSON `.json`** files (single object or array).
+Supply levels as ASCII `.txt` files (separate multiple levels with a line containing `---`) or JSON `.json` files (single object or array).
 
-- **Height:** up to `15` rows of 16×16 metatiles (`15 × 16 = 240` px NTSC height).
-- **Width:** `16..=128` columns (`32..=128` for `shmup`).
-- **Entities:** max `64` spawns per level; comment lines starting with `;` are ignored in `.txt` files.
+- Height: up to `15` rows of 16x16 metatiles (`15 x 16 = 240` px NTSC height).
+- Width: `16..=128` columns (`32..=128` for `shmup`).
+- Entities: max `64` spawns per level; comment lines starting with `;` are ignored in `.txt` files.
 
 ## ASCII Legends
 
 | Char | `platformer` | `top-down` | `shmup` |
-|------|--------------|------------|---------|
+|---|---|---|---|
 | `.` / space | Empty | Floor | Deep space |
 | `P` | Player start (required) | Player start (required) | Player start (optional) |
 | `X` | Exit portal (required) | Exit stairs (required) | Optional |
@@ -34,7 +34,7 @@ Levels can be supplied as **ASCII `.txt`** files (multiple levels separated by a
 | `K` | — | Key | — |
 | `*` / `+` | — | — | Star layer 1 / 2 |
 | `n` | — | — | Nebula metatile |
-| `A` | — | — | Asteroid (collidable & destructible) |
+| `A` | — | — | Asteroid (collidable and destructible) |
 
 ## JSON Format
 
@@ -52,20 +52,20 @@ Levels can be supplied as **ASCII `.txt`** files (multiple levels separated by a
 ```
 
 - Metatile IDs `0..=12` are valid (slots `10..=12` map to `?`/`U`/`C` in `platformer` and chest/alt floor/switch in `top-down`).
-- `kind: 0` = basic (`E`, `0x00`), `kind: 1` = flyer/wisp/dive-bomber (`F`, `0x80`), `kind: 2` = jumper/armored/cruiser (`J`, `0x40`), `kind: 3` = boss (`G`, `0x20`), `kind: 4` = moving platform (`M`, `0x60`). Values outside `0..=4`, `start.kind != 0`, `entity.col >= width`, and `entity.row >= 15` are rejected with an error.
+- `kind: 0` = basic (`E`, `0x00`), `kind: 1` = flyer/wisp/dive-bomber (`F`, `0x80`), `kind: 2` = jumper/armored/cruiser (`J`, `0x40`), `kind: 3` = boss (`G`, `0x20`), `kind: 4` = moving platform (`M`, `0x60`). Values outside `0..=4`, `start.kind != 0`, `entity.col >= width`, and `entity.row >= 15` return an error.
 
 ## Static Level Linter (`level_lint`)
 
-When building a `platformer` with `--validate`, **makeNES** checks every level using jump-envelope BFS physics:
+When building a `platformer` with `--validate`, makeNES runs jump-envelope BFS physics on every level:
 
-- `spawn_pit` — player starts over a pit or with an open pit immediately left of col `0..=2`
-- `edge_exit` — exit sits on the final column without a courtyard margin
-- `enemy_over_pit` — ground walker spawns with no solid/platform support below (flyers, jumpers, bosses, and moving platforms exempt)
-- `floating_decor` — `b` decor tile floats with no support below
-- `unreachable_exit` — no valid jump path from `P` to `X`
-- `unreachable_platform` — one-way platform run cannot be reached from `P`
+- `spawn_pit`: player starts over a pit or with an open pit immediately left of col `0..=2`
+- `edge_exit`: exit sits on the final column without a courtyard margin
+- `enemy_over_pit`: ground walker spawns with no solid/platform support below (flyers, jumpers, bosses, and moving platforms exempt)
+- `floating_decor`: `b` decor tile floats with no support below
+- `unreachable_exit`: no valid jump path from `P` to `X`
+- `unreachable_platform`: one-way platform run cannot be reached from `P`
 
-When building a `top-down` level with `--validate`, **makeNES** checks key/door reachability and softlocks across linear or 2D `room_cols` grids (blocking horizontal wraps across grid rows and linking open north/south doorway columns):
+When building a `top-down` level with `--validate`, makeNES checks key/door reachability and softlocks across linear or 2D `room_cols` grids (blocking horizontal wraps across grid rows and linking open north/south doorway columns):
 
-- `spawn_blocked` — player starts on a solid wall, water, tree, NPC, chest, or locked door
-- `unreachable_exit` — no walkable path from `P` to `X` (doors unlock only if a `K` key is reachable first)
+- `spawn_blocked`: player starts on a solid wall, water, tree, NPC, chest, or locked door
+- `unreachable_exit`: no walkable path from `P` to `X` (doors unlock only if a `K` key is reachable first)

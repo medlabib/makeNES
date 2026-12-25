@@ -1,6 +1,7 @@
-; NES Forge - horizontal shoot-'em-up engine (NROM or UNROM 512 / mapper 30, ca65)
-; Continuous scrolling space backdrop, 8-way bounded ship movement, player & enemy
-; projectiles, enemy waves, score/lives sprite HUD, APU SFX.
+; makeNES horizontal shoot-'em-up engine (NROM or UNROM 512 / mapper 30, ca65)
+; Scrolling space backdrop, 8-way flight with diagonal normalization, A/B fire,
+; destructible asteroids, weapon/shield pickups, drones/dive-bombers/cruisers/boss,
+; alternating 2P, story/ending text, and 3-song 4-channel APU music with SFX ducking.
 
 .include "config.inc"           ; MIRRORING, NUM_LEVELS, optionally PRG_BANKS
 

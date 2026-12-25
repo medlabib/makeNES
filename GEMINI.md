@@ -3,6 +3,6 @@
 ## Gemini CLI Notes
 
 - Project MCP server is pre-configured in `.gemini/settings.json` as `makenes` (`cargo run --quiet -- mcp --root .`).
-- Users can also install this repository directly as a Gemini CLI extension via `gemini-extension.json`:
+- Install this repository as a Gemini CLI extension via `gemini-extension.json`:
   `gemini extensions install https://github.com/medlabib/makeNES`
-- When authoring or normalizing NES sprites/tiles, follow `skills/nes-pixel-art/SKILL.md`.
+- Follow the matching skill for specialized work: `skills/nes-pixel-art/SKILL.md`, `skills/nes-storytelling/SKILL.md` (with `scripts/story_check.py`), and `skills/nes-arcade-genres/SKILL.md`.

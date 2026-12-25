@@ -1,0 +1,16 @@
+{
+  "name": "makenes",
+  "displayName": "makeNES",
+  "version": "0.1.0",
+  "description": "Deterministic NES ROM compiler, validator, pixel-art pipeline, and 7 NES craft skills (platformer, top-down, shmup, pixel art, music, storytelling, arcade genres).",
+  "author": {
+    "name": "medlabib",
+    "url": "https://github.com/medlabib"
+  },
+  "homepage": "https://github.com/medlabib/makeNES",
+  "repository": "https://github.com/medlabib/makeNES",
+  "license": "MIT",
+  "keywords": ["nes", "6502", "retro", "gamedev", "mcp", "cc65", "mesen"],
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}

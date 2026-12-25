@@ -1,7 +1,7 @@
 {
   "name": "makenes",
   "version": "0.1.0",
-  "description": "Generate, validate, and preview deterministic NES ROMs (platformer, top-down, shmup) via makeNES MCP tools.",
+  "description": "Deterministic NES ROM compiler, validator, pixel-art pipeline, and 7 NES craft skills via makeNES MCP tools.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
     "makenes": {

@@ -148,7 +148,7 @@ fn import_sheet_png(path: &Path, backdrop: u8) -> Result<SheetImport, String> {
 }
 
 /// Load PNG asset overrides from either a single PNG file or a directory containing
-/// optional `player.png`, `enemy.png`, `flyer.png`, `item.png`, and `tiles.png`.
+/// optional `player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, and `tiles.png`.
 pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> {
     if !path.exists() {
         return Err(format!("asset path does not exist: {}", path.display()));

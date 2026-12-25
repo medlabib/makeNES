@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic NES pixel-art asset generator for Crypt of Embers (top-down UNROM 512 showcase)."""
+"""Deterministic NES pixel-art asset generator for Crypt of Embers (top-down UNROM 512 example game)."""
 import os
 import struct
 import zlib
@@ -131,7 +131,7 @@ SKEL_1 = [
 WISP_PAL = {
     ".": T,
     "K": K,
-    "M": (255, 87, 255, 255),   # $24 vivid magenta
+    "M": (255, 87, 255, 255),   # $24 magenta
     "Y": (232, 233, 144, 255),  # $38 bright gold eyes
 }
 WISP_0 = [
@@ -171,7 +171,7 @@ WISP_1 = [
     "................",
 ]
 
-# Ember Lord Boss (boss.png, 32x16 -> crowned obsidian demon w/ glowing eyes)
+# Ember Lord Boss (boss.png, 32x16 -> crowned obsidian demon with bright eyes)
 BOSS_PAL = {
     ".": T,
     "K": K,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic NES pixel-art asset generator for Starlight Paws (pure Python stdlib).
 
-Craft inspired by skills/nes-pixel-art/SKILL.md and the AI-generated Wizard Cat concept:
+Follows skills/nes-pixel-art/SKILL.md:
 - 3-color + transparent NES subpalettes with crisp $0F outer outlines
 - Top-left light direction across all tiles and sprites
 - Grounded actors and standing lantern post anchored flush to row 15
@@ -122,8 +122,8 @@ WIZARD_CAT_JUMP = [
 ENEMY_PAL = {
     ".": T,
     "K": K,
-    "R": (199, 46, 0, 255),   # $16 vivid crimson cloak/body (distinct from magenta bat & gold cat)
-    "W": W,                   # $30 horns, glowing eyes, fangs
+    "R": (199, 46, 0, 255),   # $16 crimson cloak/body (distinct from magenta bat and gold cat)
+    "W": W,                   # $30 horns, eyes, fangs
 }
 SHADOW_IMP_0 = [
     "................",
@@ -166,8 +166,8 @@ SHADOW_IMP_1 = [
 FLYER_PAL = {
     ".": T,
     "K": K,
-    "M": (255, 87, 255, 255),   # $24 vivid magenta
-    "Y": (232, 233, 144, 255),  # $38 glowing pale gold eyes
+    "M": (255, 87, 255, 255),   # $24 magenta
+    "Y": (232, 233, 144, 255),  # $38 pale gold eyes
 }
 MOON_BAT_0 = [
     "................",
@@ -275,7 +275,7 @@ MT_MASONRY = [
     "3333333333333333",
 ]
 
-# Slot 2 (MT_BRICK, BG1): Ornate arcane rune block
+# Slot 2 (MT_BRICK, BG1): rune stone block
 MT_RUNE_BRICK = [
     "3333333333333333",
     "3111111111111123",
@@ -338,7 +338,7 @@ MT_CRYSTALS = [
 # Slot 5 (MT_ITEM, BG2): transparent so item.png (Star Shard) stays active
 MT_KEEP_ITEM = ["." * 16 for _ in range(16)]
 
-# Slot 6 (MT_EXIT, BG2): Luminous starlight archway portal
+# Slot 6 (MT_EXIT, BG2): starlight archway portal
 MT_PORTAL = [
     "...3333333333...",
     "..311111111113..",
@@ -404,7 +404,7 @@ BOSS_PAL = {
     ".": T,
     "K": K,
     "M": (255, 87, 255, 255),   # $24 royal magenta armor
-    "Y": (232, 233, 144, 255),  # $38 golden crown & glowing eyes
+    "Y": (232, 233, 144, 255),  # $38 golden crown and eyes
 }
 BOSS_0 = [
     "................",

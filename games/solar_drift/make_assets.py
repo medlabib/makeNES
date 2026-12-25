@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Deterministic NES pixel-art asset generator for Solar Drift (pure Python stdlib).
 
-Craft inspired by skills/nes-pixel-art/SKILL.md and the AI-generated starfighter/saucer concepts:
-- High-contrast silhouettes designed specifically for deep-space $0F black backdrop
+Follows skills/nes-pixel-art/SKILL.md:
+- High-contrast silhouettes for the $0F black space backdrop
 - 3-color + transparent NES subpalettes with top-left light direction
-- Animated flickering thruster on Solar Interceptor (player.png, 32x16)
+- Animated thruster on Solar Interceptor (player.png, 32x16)
 - Alternating beacon lights on Void Saucer (enemy.png, 32x16)
-- Fiery solar BG2 palette set via item.png ($30/$27/$16) driving luminous nebulae
+- Solar BG2 palette set via item.png ($30/$27/$16) for nebulae
 """
 import os
 import struct
@@ -52,9 +52,9 @@ K = (0, 0, 0, 255)          # $0F black (shadow / crater inside asteroids)
 # Solar Interceptor (player.png, 32x16 -> SPR0 [$0F, $30, $2C, $16])
 SHIP_PAL = {
     ".": T,
-    "W": W,                   # $30 sleek white fuselage
-    "C": (44, 213, 246, 255), # $2C electric cyan canopy & trim
-    "R": (199, 46, 0, 255),   # $16 vivid crimson wingtips & thruster core
+    "W": W,                   # $30 white fuselage
+    "C": (44, 213, 246, 255), # $2C cyan canopy and trim
+    "R": (199, 46, 0, 255),   # $16 crimson wingtips and thruster core
 }
 SHIP_0 = [
     "................",
@@ -96,9 +96,9 @@ SHIP_1 = [
 # Void Saucer (enemy.png, 32x16 -> SPR1 [$0F, $2A, $10, $16])
 UFO_PAL = {
     ".": T,
-    "G": (67, 246, 17, 255),  # $2A glowing alien green dome & core
-    "S": M,                   # $10 metallic silver hull (pops off $0F space)
-    "R": (199, 46, 0, 255),   # $16 vivid crimson beacons & underside
+    "G": (67, 246, 17, 255),  # $2A green dome and core
+    "S": M,                   # $10 silver hull (contrasts with $0F space)
+    "R": (199, 46, 0, 255),   # $16 crimson beacons and underside
 }
 UFO_0 = [
     "................",
@@ -137,7 +137,7 @@ UFO_1 = [
     "................",
 ]
 
-# Solar Core (item.png, 16x16 -> sets BG2 palette to [$0F, $30, $27, $16] for fiery nebulae!)
+# Solar Core (item.png, 16x16 -> sets BG2 palette to [$0F, $30, $27, $16] for nebulae)
 ITEM_PAL = {
     ".": T,
     "W": W,                   # $30 white solar core
@@ -206,7 +206,7 @@ SH_STAR2 = [
     "................",
 ]
 
-# Slot 2 (SH_NEBULA, BG2 -> fiery solar [$30, $27, $16]): glowing cosmic gas ribbon
+# Slot 2 (SH_NEBULA, BG2 -> [$30, $27, $16]): nebula gas ribbon
 SH_NEBULA = [
     "................",
     ".......3333.....",

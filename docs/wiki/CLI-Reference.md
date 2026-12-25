@@ -1,17 +1,17 @@
 # CLI Reference
 
-The **makeNES** CLI binary is built as `nes-forge` (`cargo run -- <subcommand>`).
+The makeNES CLI binary is built as `nes-forge` (`cargo run -- <subcommand>`).
 
 ## `plan`
 
-Deterministic keyword/rule **starter planner** that drafts a `GameSpec` JSON from a short idea. It does not perform general natural-language understanding; for richer games, let an AI agent or human author the `GameSpec` JSON directly.
+Keyword/rule starter planner that drafts a `GameSpec` JSON from a short idea. It does not perform general natural-language parsing; for custom games, author `GameSpec` JSON directly or let an AI agent write it.
 
 ```bash
 cargo run -- plan --idea "top-down dungeon adventure with a knight" --seed 42 -o game.json
 ```
 
 | Flag | Description |
-|------|-------------|
+|---|---|
 | `--idea <TEXT>` | Required short game idea string (keyword/rule matching) |
 | `--seed <U64>` | Optional deterministic seed (defaults to FNV-1a hash of `--idea`) |
 | `-o, --output <PATH>` | Write JSON to file instead of stdout |
@@ -24,23 +24,25 @@ Build a deterministic iNES 1.0 (NROM-256) or NES 2.0 (UNROM 512) `.nes` ROM and 
 cargo run -- build --spec games/starlight_paws/spec.json \
   --assets games/starlight_paws/assets \
   --levels games/starlight_paws/levels.txt \
+  --music games/starlight_paws/music.json \
   --output starlight_paws.nes \
-  --validate --screenshot shot.png --report report.md
+  --validate --replay games/starlight_paws/replay.json \
+  --screenshot shot.png --report report.md
 ```
 
 | Flag | Description |
-|------|-------------|
+|---|---|
 | `--idea <TEXT>` / `--spec <PATH>` | Mutually exclusive game source |
 | `--assets <PATH>` | Single PNG or directory (`player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`) |
 | `--levels <PATH>` | ASCII `.txt` or `.json` levels file |
-| `--music <PATH>` | Optional `MusicSpec` JSON soundtrack (3 songs × 64 steps + jingles) |
+| `--music <PATH>` | Optional `MusicSpec` JSON soundtrack (3 songs x 64 steps + jingles) |
 | `--replay <PATH>` | Optional deterministic Mesen 2 input replay JSON (`emu_replay`) |
 | `-o, --output <PATH>` | Output ROM path (default: `out.nes`) |
 | `--dbg <PATH>` | Custom `.dbg` output path |
 | `--genre <NAME>` | Override genre (`platformer`, `top-down`, `shmup`) |
 | `--mapper <NAME>` | Override mapper (`nrom`, `unrom512`) |
 | `--seed <U64>` | Override deterministic seed |
-| `--source <DIR>` | Keep generated `engine.s`, `data.inc`, `chr.bin`, linker config |
+| `--source <DIR>` | Keep generated `engine.s`, `data.inc`, `chr.bin`, and linker config |
 | `--validate` | Run static, CRT, `level_lint`, `emu_audio`, and headless Mesen 2 checks |
 | `--screenshot <PATH>` | Capture gameplay screenshot via Mesen 2 |
 | `--report <PATH>` | Write validation report (`.md` or `.json`) |
@@ -63,7 +65,7 @@ cargo run -- preview out.nes -o preview.gif --genre shmup --frames 24
 
 ## `flash`
 
-Generate flash-cart instructions and CRT safety checks (`everdrive`, `inlretro`, `nesmaker`, `powerpak`).
+Print flash-cart instructions and CRT checks (`everdrive`, `inlretro`, `nesmaker`, `powerpak`).
 
 ```bash
 cargo run -- flash out.nes --target everdrive [--json]
@@ -71,7 +73,7 @@ cargo run -- flash out.nes --target everdrive [--json]
 
 ## `art`
 
-Normalize raw/AI images into NES-ready pixel art, render zoomed checkerboard previews, and audit craft constraints.
+Normalize raw or AI-generated images into NES pixel art, render zoomed checkerboard previews, and run sprite checks.
 
 ```bash
 cargo run -- art raw_strip.png -o assets/player.png \
@@ -82,12 +84,12 @@ cargo run -- art assets/player.png --audit-only --frames 3 --anchor bottom
 ```
 
 | Flag | Description |
-|------|-------------|
-| `--width`, `--height` | Target per-frame logical dimensions (default `16`) |
+|---|---|
+| `--width`, `--height` | Target per-frame dimensions (default `16`) |
 | `--frames <N>` | Horizontal animation frame count (default `1`) |
 | `--strip-bg` | Alpha hardening + corner-color OKLab flood-fill background removal |
 | `--anchor <MODE>` | `bottom`, `center`, or `full` |
-| `--dither` | Apply subtle 2×2 Bayer dithering during palette mapping |
+| `--dither` | Apply 2x2 Bayer dithering during palette mapping |
 | `--palette <HEX3>` | Lock 3 comma-separated hex NES bytes (e.g. `20,27,0F`) |
 | `--backdrop <HEX>` | Optional transparent backdrop NES index |
 | `--preview <PATH>` | Write integer-scaled preview over dark checkerboard |

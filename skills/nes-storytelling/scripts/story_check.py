@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Validate makeNES narrative text against the built-in 5x7 font and wrap dialog pages."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+# Matches src/art.rs FONT plus space (42 valid input characters total).
+ALLOWED = set(" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!-.:'")
+REPLACEMENTS = {
+    ",": ".",
+    "?": "!",
+    ";": ".",
+    '"': "'",
+    "\u2018": "'",
+    "\u2019": "'",
+    "\u201c": "'",
+    "\u201d": "'",
+    "\u2013": "-",
+    "\u2014": "-",
+    "_": "-",
+    "/": "-",
+}
+MAX_LINE_LEN = 28
+SCREEN_COLS = 32
+
+
+def check_chars(text):
+    """Return list of (index, char, suggestion) for unsupported glyphs."""
+    issues = []
+    for idx, ch in enumerate(text):
+        if ch not in ALLOWED:
+            suggestion = REPLACEMENTS.get(ch)
+            if suggestion is None and ch.upper() in ALLOWED:
+                suggestion = ch.upper()
+            issues.append((idx, ch, suggestion))
+    return issues
+
+
+def format_issue(idx, ch, suggestion):
+    label = repr(ch)
+    if suggestion:
+        return f"pos {idx}: {label} (try {repr(suggestion)})"
+    return f"pos {idx}: {label} (not in FONT)"
+
+
+def check_single_field(name, value, required=False):
+    errors = []
+    if value is None:
+        if required:
+            errors.append(f"{name}: missing required field")
+        return errors, None
+    if not isinstance(value, str):
+        errors.append(f"{name}: expected string")
+        return errors, None
+    length = len(value)
+    if length == 0 or length > MAX_LINE_LEN:
+        errors.append(f"{name}: length {length} outside 1..={MAX_LINE_LEN}")
+    bad = check_chars(value)
+    if bad:
+        detail = ", ".join(format_issue(i, c, s) for i, c, s in bad)
+        errors.append(f"{name}: unsupported chars: {detail}")
+    pad_left = max(0, (SCREEN_COLS - length) // 2)
+    preview = ("." * pad_left) + value + ("." * max(0, SCREEN_COLS - pad_left - length))
+    return errors, (name, length, MAX_LINE_LEN - length, preview)
+
+
+def run_spec(spec_path):
+    data = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+    fields = [
+        ("title", True),
+        ("story_line", False),
+        ("npc_text", False),
+        ("ending_text", False),
+    ]
+    all_errors = []
+    for name, req in fields:
+        errors, info = check_single_field(name, data.get(name), required=req)
+        all_errors.extend(errors)
+        if info:
+            fname, length, margin, preview = info
+            status = "ERR" if errors else "OK "
+            print(f"[{status}] {fname:<12} {length:>2}/{MAX_LINE_LEN} (margin {margin:>2}) |{preview}|")
+        elif errors:
+            for err in errors:
+                print(f"[ERR] {err}")
+    if all_errors:
+        print("\nErrors:")
+        for err in all_errors:
+            print(f"  - {err}")
+        return 1
+    return 0
+
+
+def wrap_text(text, width, lines_per_page):
+    words = text.split()
+    if not words:
+        return [], []
+    lines = []
+    oversized = []
+    cur = ""
+    for word in words:
+        if len(word) > width:
+            oversized.append(word)
+        if not cur:
+            cur = word
+        elif len(cur) + 1 + len(word) <= width:
+            cur = f"{cur} {word}"
+        else:
+            lines.append(cur)
+            cur = word
+    if cur:
+        lines.append(cur)
+    pages = [lines[i : i + lines_per_page] for i in range(0, len(lines), lines_per_page)]
+    return pages, oversized
+
+
+def run_wrap(text, width, lines_per_page):
+    if width < 1 or lines_per_page < 1:
+        print("Error: --width and --lines must be >= 1", file=sys.stderr)
+        return 1
+    bad = check_chars(text)
+    pages, oversized = wrap_text(text, width, lines_per_page)
+    total_bytes = len(text.encode("utf-8")) + 1  # null terminator
+    print(f"Pages: {len(pages)} ({width}x{lines_per_page}), raw bytes incl. NUL: {total_bytes}")
+    for p_idx, page in enumerate(pages, start=1):
+        print(f"--- Page {p_idx} ---")
+        for line in page:
+            print(f"|{line.ljust(width)}|")
+    errors = []
+    if bad:
+        errors.append("unsupported chars: " + ", ".join(format_issue(i, c, s) for i, c, s in bad))
+    if oversized:
+        errors.append("words wider than box width: " + ", ".join(oversized))
+    if errors:
+        print("\nErrors:")
+        for err in errors:
+            print(f"  - {err}")
+        return 1
+    return 0
+
+
+def run_script(script_path, width, lines_per_page):
+    data = json.loads(Path(script_path).read_text(encoding="utf-8"))
+    beats = data.get("beats")
+    if not isinstance(beats, list) or not beats:
+        print("Error: script JSON must contain a non-empty 'beats' list", file=sys.stderr)
+        return 1
+    errors = []
+    total_bytes = 0
+    for idx, beat in enumerate(beats):
+        bid = beat.get("id", f"beat_{idx}")
+        speaker = beat.get("speaker")
+        text = beat.get("text")
+        if speaker is not None:
+            if not isinstance(speaker, str) or not speaker or len(speaker) > width:
+                errors.append(f"{bid}: speaker must be 1..={width} chars")
+            else:
+                bad_sp = check_chars(speaker)
+                if bad_sp:
+                    detail = ", ".join(format_issue(i, c, s) for i, c, s in bad_sp)
+                    errors.append(f"{bid} speaker: unsupported chars: {detail}")
+        if not isinstance(text, str) or not text:
+            errors.append(f"{bid}: text must be a non-empty string")
+            continue
+        bad_tx = check_chars(text)
+        pages, oversized = wrap_text(text, width, lines_per_page)
+        total_bytes += len(text.encode("utf-8")) + 1
+        print(f"[{'ERR' if (bad_tx or oversized) else 'OK '}] {bid} ({len(pages)}p, {len(text)}B)")
+        if bad_tx:
+            detail = ", ".join(format_issue(i, c, s) for i, c, s in bad_tx)
+            errors.append(f"{bid} text: unsupported chars: {detail}")
+        if oversized:
+            errors.append(f"{bid} text: words wider than {width}: {', '.join(oversized)}")
+    print(f"Total script bytes (incl. NUL terminators): {total_bytes}")
+    if errors:
+        print("\nErrors:")
+        for err in errors:
+            print(f"  - {err}")
+        return 1
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Validate makeNES story text against src/art.rs FONT.")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--spec", help="Validate title, story_line, npc_text, and ending_text in a GameSpec JSON.")
+    group.add_argument("--wrap", help="Check and word-wrap a dialogue string for an NES text box.")
+    group.add_argument("--script", help="Validate a multi-beat story JSON with a 'beats' array.")
+    parser.add_argument("--width", type=int, default=26, help="Inner text box width for --wrap/--script (default: 26).")
+    parser.add_argument("--lines", type=int, default=3, help="Lines per page for --wrap/--script (default: 3).")
+    args = parser.parse_args()
+
+    try:
+        if args.spec:
+            sys.exit(run_spec(args.spec))
+        if args.wrap is not None:
+            sys.exit(run_wrap(args.wrap, args.width, args.lines))
+        sys.exit(run_script(args.script, args.width, args.lines))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

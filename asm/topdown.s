@@ -1,6 +1,7 @@
-; NES Forge - top-down adventure engine (NROM or UNROM 512 / mapper 30, ca65)
-; Discrete multi-room dungeon/overworld: 4-way movement, walls, keys, locked doors,
-; NPC interaction, collectibles, patrolling enemies, exit, sprite HUD, APU SFX.
+; makeNES top-down adventure engine (NROM or UNROM 512 / mapper 30, ca65)
+; 2D multi-room grids (ROOM_COLS), 4/8-way movement with diagonal normalization,
+; directional sword slash, bordered NPC dialog, chests, keys, locked doors,
+; patrollers/wisps/guards/boss, alternating 2P, story/ending text, and 3-song 4-channel APU music.
 
 .include "config.inc"           ; MIRRORING, NUM_LEVELS, optionally PRG_BANKS
 
