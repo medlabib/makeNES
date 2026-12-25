@@ -37,6 +37,8 @@ enum Commands {
         #[arg(long, short, default_value = "out.nes")]
         output: PathBuf,
         #[arg(long)]
+        dbg: Option<PathBuf>,
+        #[arg(long)]
         genre: Option<String>,
         #[arg(long)]
         mapper: Option<String>,
@@ -86,11 +88,14 @@ enum Commands {
         json: bool,
     },
     /// Run the JSON-RPC 2.0 MCP server over stdio
-    Mcp,
+    Mcp {
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(crate::io_err)
+    crate::read_text_bounded(path, crate::MAX_TEXT_FILE_BYTES)
 }
 
 fn write_bytes(path: &Path, data: &[u8]) -> Result<(), String> {
@@ -132,7 +137,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(true)
         }
-        Commands::Build { idea, spec: spec_path, assets, levels, output, genre, mapper, seed, source, validate: do_val, screenshot, report } => {
+        Commands::Build { idea, spec: spec_path, assets, levels, output, dbg, genre, mapper, seed, source, validate: do_val, screenshot, report } => {
             let mut sp = match (idea, spec_path) {
                 (Some(ref i), None) => spec::plan(i, seed),
                 (None, Some(ref p)) => {
@@ -168,6 +173,8 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
 
             let out = build::build_rom_with_assets(&sp, custom_levels, ov.as_ref(), source.as_deref())?;
             write_bytes(&output, &out.rom)?;
+            let dbg_path = dbg.or_else(|| crate::dbg_path_for(&output)).expect("ROM output path has a filename");
+            write_bytes(&dbg_path, out.dbg.as_bytes())?;
 
             let enemy_str = sp.enemies.first().map(|s| s.as_str()).unwrap_or("none");
             println!(
@@ -200,7 +207,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
         Commands::Validate { rom, dbg, genre, screenshot, report } => {
             let dbg_text = match dbg {
                 Some(ref p) => Some(read_text(p)?),
-                None => fs::read_to_string(rom.with_extension("dbg")).ok(),
+                None => crate::dbg_path_for(&rom).and_then(|p| read_text(&p).ok()),
             };
             let rep = validate::validate_rom_with_mesen(
                 &rom,
@@ -226,8 +233,8 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
         Commands::Flash { rom, target, dbg, json } => {
             let tgt = hardware::FlashTarget::parse(&target)?;
             let dbg_text = match dbg {
-                Some(ref p) => fs::read_to_string(p).ok(),
-                None => fs::read_to_string(rom.with_extension("dbg")).ok(),
+                Some(ref p) => read_text(p).ok(),
+                None => crate::dbg_path_for(&rom).and_then(|p| read_text(&p).ok()),
             };
             let raw_rom = fs::read(&rom).ok();
             let pals = match (raw_rom.as_deref(), dbg_text.as_deref()) {
@@ -242,10 +249,14 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(guide.compatible && guide.crt.passed)
         }
-        Commands::Mcp => {
+        Commands::Mcp { root } => {
+            let root_dir = match root {
+                Some(r) => r,
+                None => std::env::current_dir().map_err(crate::io_err)?,
+            };
             let stdin = io::stdin();
             let stdout = io::stdout();
-            mcp::serve(&mut stdin.lock(), &mut stdout.lock())?;
+            mcp::serve_in_root(&mut stdin.lock(), &mut stdout.lock(), &root_dir)?;
             Ok(true)
         }
     }

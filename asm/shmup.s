@@ -604,6 +604,11 @@ start_level:
     sta maxcam_lo
     lda LVL_MAXCAM_HI,x
     sta maxcam_hi
+    ora maxcam_lo
+    bne @has_cam
+    lda #1
+    sta maxcam_hi
+@has_cam:
     lda LVL_ENT_LO,x
     sta ent_ptr
     lda LVL_ENT_HI,x
@@ -980,12 +985,16 @@ update_bullets:
     lda eb_x,x
     sec
     sbc px_lo
-    cmp #14
+    clc
+    adc #6
+    cmp #21
     bcs @en
     lda eb_y,x
     sec
     sbc py
-    cmp #14
+    clc
+    adc #6
+    cmp #21
     bcs @en
     lda #0
     sta eb_alive,x
@@ -1044,12 +1053,16 @@ update_enemies:
     lda pb_x,y
     sec
     sbc e_x,x
-    cmp #16
+    clc
+    adc #7
+    cmp #23
     bcs @bn
     lda pb_y,y
     sec
     sbc e_y,x
-    cmp #16
+    clc
+    adc #7
+    cmp #23
     bcs @bn
     lda #0
     sta pb_alive,y

@@ -3,7 +3,49 @@ use crate::{build, level, png_import, preview, spec, validate};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{BufRead, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+pub const MAX_MCP_LINE_BYTES: usize = 1024 * 1024;
+
+/// Resolve a tool path inside `root`, rejecting escapes, NULs, and symlinks on write targets.
+pub fn resolve_in_root(root: &Path, raw: &str, must_exist: bool) -> Result<PathBuf, String> {
+    if raw.is_empty() || raw.contains('\0') {
+        return Err("path must be non-empty and contain no NUL bytes".into());
+    }
+    let canon_root = fs::canonicalize(root).map_err(crate::io_err)?;
+    let p = Path::new(raw);
+    let candidate = if p.is_absolute() { p.to_path_buf() } else { canon_root.join(p) };
+
+    let resolved = if must_exist {
+        fs::canonicalize(&candidate).map_err(|e| format!("{raw}: {e}"))?
+    } else {
+        let mut cur = candidate.as_path();
+        let mut tail = Vec::new();
+        loop {
+            if fs::symlink_metadata(cur).is_ok_and(|m| m.file_type().is_symlink()) {
+                return Err(format!("refusing to write through symlink '{raw}'"));
+            }
+            if cur.exists() {
+                break;
+            }
+            let name = cur
+                .file_name()
+                .ok_or_else(|| format!("invalid output path '{raw}'"))?;
+            tail.push(name.to_os_string());
+            cur = cur.parent().unwrap();
+        }
+        let mut base = fs::canonicalize(cur).map_err(crate::io_err)?;
+        for part in tail.into_iter().rev() {
+            base.push(part);
+        }
+        base
+    };
+
+    if !resolved.starts_with(&canon_root) {
+        return Err(format!("path '{raw}' escapes sandbox root {}", canon_root.display()));
+    }
+    Ok(resolved)
+}
 
 /// Pure-Rust standard Base64 encoder (for returning preview images in MCP tool responses).
 pub fn base64_encode(data: &[u8]) -> String {
@@ -99,7 +141,7 @@ fn err_text(msg: String) -> Value {
     })
 }
 
-fn call_tool(name: &str, args: &Value) -> Value {
+fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
     match name {
         "nes_forge_plan" => {
             let Some(idea) = args.get("idea").and_then(|v| v.as_str()) else {
@@ -111,6 +153,10 @@ fn call_tool(name: &str, args: &Value) -> Value {
         "nes_forge_build" => {
             let Some(output) = args.get("output").and_then(|v| v.as_str()) else {
                 return err_text("missing required string field 'output'".into());
+            };
+            let out_path = match resolve_in_root(root, output, false) {
+                Ok(p) => p,
+                Err(e) => return err_text(e),
             };
             let sp = if let Some(sv) = args.get("spec") {
                 match serde_json::from_value::<spec::GameSpec>(sv.clone()) {
@@ -126,14 +172,17 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 .map(|t| t.backdrop)
                 .unwrap_or(0x0F);
             let ov = match args.get("assets").and_then(|v| v.as_str()) {
-                Some(p) => match png_import::load_assets(Path::new(p), theme_bg) {
+                Some(p) => match resolve_in_root(root, p, true).and_then(|rp| png_import::load_assets(&rp, theme_bg)) {
                     Ok(a) => Some(a),
                     Err(e) => return err_text(e),
                 },
                 None => None,
             };
             let custom_levels = match args.get("levels").and_then(|v| v.as_str()) {
-                Some(p) => match fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| level::Level::parse_many(&t, &sp.genre)) {
+                Some(p) => match resolve_in_root(root, p, true)
+                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
+                    .and_then(|t| level::Level::parse_many(&t, &sp.genre))
+                {
                     Ok(ls) => Some(ls),
                     Err(e) => return err_text(e),
                 },
@@ -141,11 +190,12 @@ fn call_tool(name: &str, args: &Value) -> Value {
             };
             match build::build_rom_with_assets(&sp, custom_levels, ov.as_ref(), None) {
                 Ok(out) => {
-                    let out_path = Path::new(output);
-                    if let Err(e) = fs::write(out_path, &out.rom) {
+                    if let Err(e) = crate::ensure_parent(&out_path).and_then(|()| fs::write(&out_path, &out.rom).map_err(crate::io_err)) {
                         return err_text(format!("write {output}: {e}"));
                     }
-                    let _ = fs::write(out_path.with_extension("dbg"), &out.dbg);
+                    if let Some(dbg_p) = crate::dbg_path_for(&out_path).and_then(|p| resolve_in_root(root, &p.to_string_lossy(), false).ok()) {
+                        let _ = fs::write(dbg_p, &out.dbg);
+                    }
                     ok_text(json!({
                         "output": output,
                         "bytes": out.rom.len(),
@@ -164,21 +214,34 @@ fn call_tool(name: &str, args: &Value) -> Value {
             let Some(rom_str) = args.get("rom").and_then(|v| v.as_str()) else {
                 return err_text("missing required string field 'rom'".into());
             };
-            let rom_path = Path::new(rom_str);
-            let dbg_text = args
-                .get("dbg")
-                .and_then(|v| v.as_str())
-                .map(|p| fs::read_to_string(p).ok())
-                .unwrap_or_else(|| fs::read_to_string(rom_path.with_extension("dbg")).ok());
+            let rom_path = match resolve_in_root(root, rom_str, true) {
+                Ok(p) => p,
+                Err(e) => return err_text(e),
+            };
+            let dbg_text = match args.get("dbg").and_then(|v| v.as_str()) {
+                Some(p) => match resolve_in_root(root, p, true).and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES)) {
+                    Ok(t) => Some(t),
+                    Err(e) => return err_text(e),
+                },
+                None => crate::dbg_path_for(&rom_path)
+                    .and_then(|p| resolve_in_root(root, &p.to_string_lossy(), true).ok())
+                    .and_then(|p| crate::read_text_bounded(&p, crate::MAX_TEXT_FILE_BYTES).ok()),
+            };
             let genre = args.get("genre").and_then(|v| v.as_str()).unwrap_or("platformer");
-            let shot = args.get("screenshot").and_then(|v| v.as_str()).map(Path::new);
+            let shot = match args.get("screenshot").and_then(|v| v.as_str()) {
+                Some(p) => match resolve_in_root(root, p, false) {
+                    Ok(rp) => Some(rp),
+                    Err(e) => return err_text(e),
+                },
+                None => None,
+            };
             match validate::validate_rom_with_mesen(
-                rom_path,
+                &rom_path,
                 dbg_text.as_deref(),
                 None,
                 None,
                 genre,
-                shot,
+                shot.as_deref(),
                 validate::find_mesen().as_deref(),
             ) {
                 Ok(rep) => ok_text(serde_json::to_value(rep).unwrap()),
@@ -192,14 +255,21 @@ fn call_tool(name: &str, args: &Value) -> Value {
             ) else {
                 return err_text("missing required string fields 'rom' and 'output'".into());
             };
-            let out_path = Path::new(out_str);
-            let fmt = match preview::PreviewFormat::from_arg(args.get("format").and_then(|v| v.as_str()), out_path) {
+            let rom_path = match resolve_in_root(root, rom_str, true) {
+                Ok(p) => p,
+                Err(e) => return err_text(e),
+            };
+            let out_path = match resolve_in_root(root, out_str, false) {
+                Ok(p) => p,
+                Err(e) => return err_text(e),
+            };
+            let fmt = match preview::PreviewFormat::from_arg(args.get("format").and_then(|v| v.as_str()), &out_path) {
                 Ok(f) => f,
                 Err(e) => return err_text(e),
             };
             let genre = args.get("genre").and_then(|v| v.as_str()).unwrap_or("platformer");
             let frames = args.get("frames").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
-            match preview::capture_preview(Path::new(rom_str), out_path, fmt, genre, frames, None) {
+            match preview::capture_preview(&rom_path, &out_path, fmt, genre, frames, None) {
                 Ok(prev) => {
                     let mime = if fmt == preview::PreviewFormat::Gif { "image/gif" } else { "image/png" };
                     let b64 = fs::read(&prev.path).map(|b| base64_encode(&b)).unwrap_or_default();
@@ -226,8 +296,8 @@ fn rpc_err(id: Value, code: i32, msg: &str) -> String {
     serde_json::to_string(&json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": msg } })).unwrap()
 }
 
-/// Process a single JSON-RPC 2.0 line and return an optional JSON response line.
-pub fn handle_line(line: &str) -> Option<String> {
+/// Process a single JSON-RPC 2.0 line using `root` as the file sandbox directory.
+pub fn handle_line_in_root(line: &str, root: &Path) -> Option<String> {
     let trimmed = line.trim();
     if trimmed.is_empty() {
         return None;
@@ -257,20 +327,77 @@ pub fn handle_line(line: &str) -> Option<String> {
         "tools/call" => {
             let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            id.map(|i| rpc_ok(i, call_tool(name, &args)))
+            id.map(|i| rpc_ok(i, call_tool(name, &args, root)))
         }
         other => id.map(|i| rpc_err(i, -32601, &format!("method not found: {other}"))),
     }
 }
 
-/// Run the stdio JSON-RPC loop over arbitrary `BufRead` / `Write` streams.
-pub fn serve(reader: &mut dyn BufRead, writer: &mut dyn Write) -> Result<(), String> {
-    for line in reader.lines() {
-        let line = line.map_err(crate::io_err)?;
-        if let Some(resp) = handle_line(&line) {
+/// Process a single JSON-RPC 2.0 line sandboxed to the current working directory.
+pub fn handle_line(line: &str) -> Option<String> {
+    let cwd = std::env::current_dir().ok();
+    handle_line_in_root(line, cwd.as_deref().unwrap_or(Path::new(".")))
+}
+
+fn read_line_bounded(reader: &mut dyn BufRead, max_bytes: usize) -> Result<Option<String>, String> {
+    let mut buf = Vec::new();
+    let mut total = 0usize;
+    loop {
+        let avail = reader.fill_buf().map_err(crate::io_err)?;
+        if avail.is_empty() {
+            break;
+        }
+        if let Some(pos) = avail.iter().position(|&b| b == b'\n') {
+            let chunk_len = pos + 1;
+            total += chunk_len;
+            if total <= max_bytes {
+                buf.extend_from_slice(&avail[..chunk_len]);
+            }
+            reader.consume(chunk_len);
+            if total > max_bytes {
+                return Err(format!("MCP request exceeds max line size of {max_bytes} bytes"));
+            }
+            return String::from_utf8(buf).map(Some).map_err(|e| format!("invalid UTF-8: {e}"));
+        }
+        let len = avail.len();
+        total += len;
+        if total <= max_bytes {
+            buf.extend_from_slice(avail);
+        }
+        reader.consume(len);
+    }
+    if total == 0 {
+        Ok(None)
+    } else if total > max_bytes {
+        Err(format!("MCP request exceeds max line size of {max_bytes} bytes"))
+    } else {
+        String::from_utf8(buf).map(Some).map_err(|e| format!("invalid UTF-8: {e}"))
+    }
+}
+
+/// Run the stdio JSON-RPC loop sandboxed to `root` with a custom maximum line size.
+pub fn serve_in_root_with_limit(
+    reader: &mut dyn BufRead,
+    writer: &mut dyn Write,
+    root: &Path,
+    max_line_bytes: usize,
+) -> Result<(), String> {
+    while let Some(line) = read_line_bounded(reader, max_line_bytes)? {
+        if let Some(resp) = handle_line_in_root(&line, root) {
             writeln!(writer, "{resp}").map_err(crate::io_err)?;
             writer.flush().map_err(crate::io_err)?;
         }
     }
     Ok(())
+}
+
+/// Run the stdio JSON-RPC loop sandboxed to `root`.
+pub fn serve_in_root(reader: &mut dyn BufRead, writer: &mut dyn Write, root: &Path) -> Result<(), String> {
+    serve_in_root_with_limit(reader, writer, root, MAX_MCP_LINE_BYTES)
+}
+
+/// Run the stdio JSON-RPC loop sandboxed to the current working directory.
+pub fn serve(reader: &mut dyn BufRead, writer: &mut dyn Write) -> Result<(), String> {
+    let root = std::env::current_dir().map_err(crate::io_err)?;
+    serve_in_root(reader, writer, &root)
 }

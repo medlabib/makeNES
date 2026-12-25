@@ -147,7 +147,8 @@ impl Level {
         if lines.len() > ROWS {
             return Err(format!("level has {} rows, max {ROWS}", lines.len()));
         }
-        let cols = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0).max(16);
+        let min_cols = if genre == "shmup" { 32 } else { 16 };
+        let cols = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0).max(min_cols);
         if cols > MAX_COLS {
             return Err(format!("level is {cols} columns wide, max {MAX_COLS} (8 screens)"));
         }
@@ -229,18 +230,19 @@ impl Level {
 
     pub fn generate_for_genre(genre: &str, seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
         match genre {
-            "top-down" => Self::generate_topdown(seed, idx, enemies),
+            "top-down" => Self::generate_topdown(seed, idx, screens, enemies),
             "shmup" => Self::generate_shmup(seed, idx, screens, enemies),
             _ => Self::generate(seed, idx, screens, enemies),
         }
     }
 
-    pub fn generate_topdown(seed: u64, idx: usize, enemies: bool) -> Level {
-        // 2 discrete rooms (32 columns = 2 * 16).
-        let cols = 32usize;
+    pub fn generate_topdown(seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
+        // Generate `screens` discrete rooms (16 columns each, clamped to 2..=8).
+        let rooms = screens.clamp(2, 8);
+        let cols = rooms * 16;
         let mut g = vec![[TD_FLOOR; ROWS]; cols];
         let mut rng = Rng::new(seed ^ ((idx as u64 + 1) << 24));
-        // Outer walls for both rooms, leaving a doorway at rows 6..=8 between col 15 and 16.
+        // Outer walls for all rooms.
         for col in g.iter_mut().take(cols) {
             col[0] = TD_WALL;
             col[1] = TD_WALL;
@@ -249,26 +251,27 @@ impl Level {
         for r in 0..ROWS {
             g[0][r] = TD_WALL;
             g[cols - 1][r] = TD_WALL;
-            if !(6..=8).contains(&r) {
-                g[15][r] = TD_WALL;
-                g[16][r] = TD_WALL;
+        }
+        // Room boundary walls with doorway at row 7; room 0->1 has the locked door.
+        for b in 0..rooms - 1 {
+            let w0 = b * 16 + 15;
+            let w1 = b * 16 + 16;
+            for r in 0..ROWS {
+                if r != 7 {
+                    g[w0][r] = TD_WALL;
+                    g[w1][r] = TD_WALL;
+                }
+            }
+            if b == 0 {
+                g[w0][7] = TD_DOOR;
             }
         }
-        // Locked door in center of doorway passage, key and NPC in room 0.
-        g[15][7] = TD_DOOR;
-        g[15][6] = TD_WALL;
-        g[15][8] = TD_WALL;
-        g[16][6] = TD_WALL;
-        g[16][8] = TD_WALL;
-        g[4][5] = TD_NPC;
+        // Room 0: NPC directly above start (3, 7) leaving (3..=6, 7..=10) clear for movement tests.
+        g[3][6] = TD_NPC;
         g[6][4] = TD_KEY;
         g[9][10] = TD_ITEM;
         g[11][4] = TD_TREE;
-        g[22][5] = TD_ITEM;
-        g[25][9] = TD_WATER;
-        g[26][9] = TD_WATER;
-        g[29][7] = TD_EXIT;
-        // Scatter harmless decor on open tiles.
+        // Scatter harmless decor in room 0.
         for _ in 0..4 {
             let dc = 2 + rng.below(12) as usize;
             let dr = 3 + rng.below(10) as usize;
@@ -276,7 +279,25 @@ impl Level {
                 g[dc][dr] = TD_DECOR;
             }
         }
-        let ents = if enemies { vec![(12, 10), (23, 7)] } else { vec![] };
+        // Populate subsequent rooms.
+        for r in 1..rooms {
+            let base = r * 16;
+            g[base + 6][5] = TD_ITEM;
+            g[base + 9][9] = TD_WATER;
+            g[base + 10][9] = TD_WATER;
+            g[base + 4][11] = TD_TREE;
+        }
+        g[cols - 3][7] = TD_EXIT;
+
+        let mut ents = Vec::new();
+        if enemies {
+            ents.push((12, 10));
+            for r in 1..rooms {
+                if ents.len() < 6 {
+                    ents.push(((r * 16 + 7) as u8, 7));
+                }
+            }
+        }
         Level { grid: g, ents, start: (3, 7) }
     }
 

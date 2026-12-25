@@ -111,12 +111,22 @@ fn validate_helpers_and_edge_cases() {
     assert_eq!(validate::find_mesen_with(None, Some("/no/such/home"), Some(Path::new("/no/such/dir").as_os_str())), None);
     assert_eq!(validate::find_mesen_with(None, None, None), None);
 
-    // Creates missing ~/.config/Mesen2/settings.json cleanly, and handles home=None + ld_preload_set=true.
-    let home = dir.join("home");
-    fs::create_dir_all(&home).unwrap();
-    let _cmd = validate::mesen_command_with_home(&fake_mesen, Path::new("a.nes"), Path::new("a.lua"), Some(&home), false);
-    assert!(home.join(".config/Mesen2/settings.json").is_file());
-    let _cmd2 = validate::mesen_command_with_home(&fake_mesen, Path::new("a.nes"), Path::new("a.lua"), None, true);
+    // Creates isolated XDG_CONFIG_HOME/Mesen2/settings.json cleanly, and handles ld_preload_set=true.
+    let xdg_dir = dir.join("xdg");
+    let _cmd = validate::mesen_command_with_config(&fake_mesen, Path::new("a.nes"), Path::new("a.lua"), &xdg_dir, false);
+    assert!(xdg_dir.join("Mesen2/settings.json").is_file());
+    let _cmd2 = validate::mesen_command_with_config(&fake_mesen, Path::new("a.nes"), Path::new("a.lua"), &xdg_dir, true);
+
+    // Shared helpers in lib.rs: lua_escape, dbg_path_for, read_text_bounded.
+    assert_eq!(nes_forge::lua_escape("a\\b\"c\nd\re\0f"), "a\\\\b\\\"c\\nd\\re\\000f");
+    assert_eq!(nes_forge::dbg_path_for(Path::new("foo/game.nes")), Some(PathBuf::from("foo/game.dbg")));
+    assert_eq!(nes_forge::dbg_path_for(Path::new("foo/.nes")), Some(PathBuf::from("foo/.nes.dbg")));
+    assert_eq!(nes_forge::dbg_path_for(Path::new("/")), None);
+    let small_txt = dir.join("small.txt");
+    fs::write(&small_txt, "hello").unwrap();
+    assert_eq!(nes_forge::read_text_bounded(&small_txt, 5).unwrap(), "hello");
+    assert!(nes_forge::read_text_bounded(&small_txt, 4).is_err());
+    assert!(nes_forge::read_text_bounded(&dir.join("missing.txt"), 10).is_err());
 
     // parse_dbg_symbols missing val=0x, validate_static without PALETTES, unknown metric key, failed markdown without screenshot.
     assert!(validate::parse_dbg_symbols("sym\tname=\"ONLY_NAME\"\n").is_empty());
@@ -176,33 +186,38 @@ fn mcp_extra_branches_and_binary_stdio() {
     let shot_path = dir.join("m.png");
     let gif_path = dir.join("m.gif");
 
-    let r = mcp::handle_line(
+    let r = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
             "params": {
                 "name": "nes_forge_build",
-                "arguments": { "spec": sp, "output": rom_path }
+                "arguments": { "spec": sp, "output": "m.nes" }
             }
         })
         .to_string(),
+        &dir,
     )
     .unwrap();
     assert!(r.contains("\"isError\":false"));
+    assert!(rom_path.is_file() && dbg_path.is_file());
 
-    // Write failure (nonexistent parent directory).
-    let r_wr = mcp::handle_line(
+    // Write failure (output points to an existing directory inside root).
+    let is_dir = dir.join("is_dir");
+    fs::create_dir_all(&is_dir).unwrap();
+    let r_wr = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
             "id": 2,
             "method": "tools/call",
             "params": {
                 "name": "nes_forge_build",
-                "arguments": { "idea": "cat", "output": dir.join("no_dir/out.nes") }
+                "arguments": { "idea": "cat", "output": "is_dir" }
             }
         })
         .to_string(),
+        &dir,
     )
     .unwrap();
     assert!(r_wr.contains("\"isError\":true"));
@@ -210,114 +225,171 @@ fn mcp_extra_branches_and_binary_stdio() {
     // Build validation failure (invalid genre in spec).
     let mut bad_sp = sp.clone();
     bad_sp.genre = "chess".into();
-    let r_b = mcp::handle_line(
+    let r_b = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
             "id": 3,
             "method": "tools/call",
             "params": {
                 "name": "nes_forge_build",
-                "arguments": { "spec": bad_sp, "output": rom_path }
+                "arguments": { "spec": bad_sp, "output": "m.nes" }
             }
         })
         .to_string(),
+        &dir,
     )
     .unwrap();
     assert!(r_b.contains("\"isError\":true"));
 
     // Validate with explicit dbg, genre, screenshot + missing ROM error.
-    let r_v = mcp::handle_line(
+    let r_v = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
             "id": 4,
             "method": "tools/call",
             "params": {
                 "name": "nes_forge_validate",
-                "arguments": { "rom": rom_path, "dbg": dbg_path, "genre": "platformer", "screenshot": shot_path }
+                "arguments": { "rom": "m.nes", "dbg": "m.dbg", "genre": "platformer", "screenshot": "m.png" }
             }
         })
         .to_string(),
+        &dir,
     )
     .unwrap();
-    assert!(r_v.contains("\"isError\":false"));
-    let r_ve = mcp::handle_line(
+    assert!(r_v.contains("\"isError\":false") && shot_path.is_file());
+    let r_ve = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
             "id": 5,
             "method": "tools/call",
             "params": {
                 "name": "nes_forge_validate",
-                "arguments": { "rom": dir.join("missing.nes") }
+                "arguments": { "rom": "missing.nes" }
             }
         })
         .to_string(),
+        &dir,
     )
     .unwrap();
     assert!(r_ve.contains("\"isError\":true"));
 
     // Preview GIF with explicit genre and frames + missing ROM error.
-    let r_pg = mcp::handle_line(
+    let r_pg = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
             "id": 6,
             "method": "tools/call",
             "params": {
                 "name": "nes_forge_preview",
-                "arguments": { "rom": rom_path, "output": gif_path, "format": "gif", "genre": "platformer", "frames": 3 }
+                "arguments": { "rom": "m.nes", "output": "m.gif", "format": "gif", "genre": "platformer", "frames": 3 }
             }
         })
         .to_string(),
+        &dir,
     )
     .unwrap();
-    assert!(r_pg.contains("image/gif"));
-    let r_pe = mcp::handle_line(
+    assert!(r_pg.contains("image/gif") && gif_path.is_file());
+    let r_pe = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
             "id": 7,
             "method": "tools/call",
             "params": {
                 "name": "nes_forge_preview",
-                "arguments": { "rom": dir.join("missing.nes"), "output": dir.join("x.png") }
+                "arguments": { "rom": "missing.nes", "output": "x.png" }
             }
         })
         .to_string(),
+        &dir,
     )
     .unwrap();
     assert!(r_pe.contains("\"isError\":true"));
 
-    // tools/call without arguments field.
+    // Sandbox traversal & symlink rejection across all path arguments.
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("/tmp/does_not_exist_target", dir.join("dangling")).unwrap();
+        std::os::unix::fs::symlink("/etc/hosts", dir.join("link_hosts")).unwrap();
+        assert!(mcp::resolve_in_root(&dir, "dangling/out.nes", false).is_err());
+        assert!(mcp::resolve_in_root(&dir, "link_hosts", false).is_err());
+    }
+    assert!(mcp::resolve_in_root(&dir, "", false).is_err());
+    assert!(mcp::resolve_in_root(&dir, "a\0b", false).is_err());
+    assert!(mcp::resolve_in_root(&dir, "/etc/passwd", true).is_err());
+    assert!(mcp::resolve_in_root(&dir, "/nonexistent_escape/out.nes", false).is_err());
+    assert!(mcp::resolve_in_root(&dir, "nonexistent/..", false).is_err());
+    assert!(mcp::resolve_in_root(&dir, "../escape.nes", false).is_err());
+    assert!(mcp::resolve_in_root(&dir, &rom_path.to_string_lossy(), true).is_ok());
+
+    for (tool, args) in [
+        ("nes_forge_build", json!({"idea": "cat", "output": "../out.nes"})),
+        ("nes_forge_validate", json!({"rom": "m.nes", "dbg": "../bad.dbg"})),
+        ("nes_forge_validate", json!({"rom": "m.nes", "screenshot": "../bad.png"})),
+        ("nes_forge_validate", json!({"rom": "is_dir"})),
+        ("nes_forge_preview", json!({"rom": "m.nes", "output": "../bad.png"})),
+        ("nes_forge_preview", json!({"rom": "is_dir", "output": "dir_prev.png"})),
+    ] {
+        let resp = mcp::handle_line_in_root(
+            &json!({"jsonrpc":"2.0","id":99,"method":"tools/call","params":{"name":tool,"arguments":args}}).to_string(),
+            &dir,
+        )
+        .unwrap();
+        assert!(resp.contains("\"isError\":true"), "{tool} {args}");
+    }
+
+    // Build with a symlinked sibling .dbg skips writing through the symlink.
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("/tmp/no_dbg_write", dir.join("sym.dbg")).unwrap();
+        let resp = mcp::handle_line_in_root(
+            &json!({"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","output":"sym.nes"}}}).to_string(),
+            &dir,
+        )
+        .unwrap();
+        assert!(resp.contains("\"isError\":false"));
+    }
+
+    // tools/call without arguments field + CWD wrappers.
     let r_noargs = mcp::handle_line(
         &json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"nes_forge_plan"}}).to_string(),
     )
     .unwrap();
     assert!(r_noargs.contains("\"isError\":true"));
 
-    // serve with empty line + notification (None branch) + failing reader/writer.
+    // serve with empty line + notification + CRLF + EOF without newline + failing reader/writer.
     let mut ok_out = Vec::new();
-    let mut ok_in = Cursor::new("\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n");
+    let mut ok_in = Cursor::new("\r\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
     mcp::serve(&mut ok_in, &mut ok_out).unwrap();
-    assert!(ok_out.is_empty());
+    assert!(String::from_utf8_lossy(&ok_out).contains("\"result\":{}"));
     assert!(mcp::serve(&mut FailingBufRead, &mut ok_out).is_err());
     let mut ping_in = Cursor::new("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n");
     assert!(mcp::serve(&mut ping_in, &mut FailingWrite).is_err());
 
-    // Spawn real `nes-forge mcp` binary and verify ping.
+    // Bounded line-length & UTF-8 checks.
+    assert!(mcp::serve_in_root_with_limit(&mut Cursor::new("1234567890\n"), &mut ok_out, &dir, 5).is_err());
+    assert!(mcp::serve_in_root_with_limit(&mut Cursor::new("1234567890"), &mut ok_out, &dir, 5).is_err());
+    assert!(mcp::serve_in_root_with_limit(&mut Cursor::new(b"\xFF\xFE\n".as_slice()), &mut ok_out, &dir, 64).is_err());
+    assert!(mcp::serve_in_root_with_limit(&mut Cursor::new(b"\xFF\xFE".as_slice()), &mut ok_out, &dir, 64).is_err());
+
+    // Spawn real `nes-forge mcp --root <dir>` and `nes-forge mcp` binaries and verify ping.
     let bin = env!("CARGO_BIN_EXE_nes-forge");
-    let mut child = Command::new(bin)
-        .arg("mcp")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n")
-        .unwrap();
-    let out = child.wait_with_output().unwrap();
-    assert!(out.status.success());
-    assert!(String::from_utf8_lossy(&out.stdout).contains("\"result\":{}"));
+    for args in [vec!["mcp", "--root", dir.to_str().unwrap()], vec!["mcp"]] {
+        let mut child = Command::new(bin)
+            .args(&args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n")
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success());
+        assert!(String::from_utf8_lossy(&out.stdout).contains("\"result\":{}"));
+    }
 
     let _ = fs::remove_dir_all(&dir);
 }
@@ -352,15 +424,14 @@ fn cli_remaining_branches_and_exit_failure() {
         "-o", sp_rom.to_str().unwrap(), "--validate",
     ]))
     .unwrap());
+    assert!(dir.join("sp.dbg").is_file());
 
-    // Build via --idea with notes (6 levels -> unrom512), plus top-down genre override.
+    // Build via --idea with notes (6 levels -> unrom512), auto-emitting m30.dbg, plus top-down genre override.
     assert!(cli::run_args(&os(&[
         "nes-forge", "build", "--idea", "platformer with a cat 6 levels", "-o", m30_rom.to_str().unwrap(),
     ]))
     .unwrap());
-    let sp_m30 = spec::plan("platformer with a cat 6 levels", Some(1));
-    let b_m30 = build::build_rom(&sp_m30, None, None).unwrap();
-    fs::write(&m30_dbg, &b_m30.dbg).unwrap();
+    assert!(m30_dbg.is_file());
 
     assert!(cli::run_args(&os(&[
         "nes-forge", "build", "--idea", "cat", "--genre", "top-down", "-o", td_rom.to_str().unwrap(),
@@ -370,6 +441,13 @@ fn cli_remaining_branches_and_exit_failure() {
     // Flash with --dbg and PowerPak + Mapper 30 returns Ok(false) -> ExitCode::FAILURE in main.rs.
     assert!(!cli::run_args(&os(&[
         "nes-forge", "flash", m30_rom.to_str().unwrap(), "--dbg", m30_dbg.to_str().unwrap(), "--target", "powerpak",
+    ]))
+    .unwrap());
+    // Flash without .dbg warns honestly.
+    let nodbg_rom = dir.join("nodbg.nes");
+    fs::copy(&m30_rom, &nodbg_rom).unwrap();
+    assert!(!cli::run_args(&os(&[
+        "nes-forge", "flash", nodbg_rom.to_str().unwrap(), "--target", "powerpak",
     ]))
     .unwrap());
 

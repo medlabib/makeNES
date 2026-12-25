@@ -22,3 +22,28 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test suite
         run: cargo test
+      - name: Coverage (100% line & function gate)
+        run: |
+          set -euo pipefail
+          LLVM_BIN="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin"
+          rm -rf target/cov && mkdir -p target/cov
+          RUSTFLAGS="-C instrument-coverage" LLVM_PROFILE_FILE="${PWD}/target/cov/nf-%p-%m.profraw" \
+            cargo test --no-fail-fast --quiet
+          "${LLVM_BIN}/llvm-profdata" merge -sparse target/cov/*.profraw -o target/cov/merged.profdata
+          OBJS=()
+          while IFS= read -r bin; do
+            OBJS+=("$bin")
+          done < <(find target/debug -type f -executable 2>/dev/null | grep -E '/(nes-forge|integration-[a-f0-9]+|coverage_extra-[a-f0-9]+)$' | sort -u)
+          OBJ_ARGS=("${OBJS[0]}")
+          for obj in "${OBJS[@]:1}"; do
+            OBJ_ARGS+=(-object "$obj")
+          done
+          "${LLVM_BIN}/llvm-cov" report \
+            -instr-profile=target/cov/merged.profdata \
+            "${OBJ_ARGS[@]}" \
+            --ignore-filename-regex='(/rustc/|/opt/cargo/|/\.cargo/|tests/)'
+          "${LLVM_BIN}/llvm-cov" export --summary-only \
+            -instr-profile=target/cov/merged.profdata \
+            "${OBJ_ARGS[@]}" \
+            --ignore-filename-regex='(/rustc/|/opt/cargo/|/\.cargo/|tests/)' \
+            | jq -e '.data[0].totals.lines.percent == 100 and .data[0].totals.functions.percent == 100'

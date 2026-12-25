@@ -61,6 +61,12 @@ impl Default for GameSpec {
 
 impl GameSpec {
     pub fn validate(&self) -> Result<(), String> {
+        if self.title.is_empty() || self.title.chars().count() > 28 {
+            return Err("title must be 1..=28 characters".into());
+        }
+        if !self.title.chars().all(|c| c == ' ' || art::FONT.iter().any(|(f, _)| *f == c)) {
+            return Err("title contains unsupported characters".into());
+        }
         if !["platformer", "top-down", "shmup"].contains(&self.genre.as_str()) {
             return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup)", self.genre));
         }

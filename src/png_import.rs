@@ -4,6 +4,8 @@ use crate::palette::extract_subpalette;
 use std::fs::File;
 use std::path::Path;
 
+pub const MAX_PNG_DIM: u32 = 1024;
+
 #[derive(Default, Clone, Debug)]
 pub struct AssetOverrides {
     pub player_frames: Option<[[[u8; 16]; 4]; 2]>,
@@ -12,6 +14,7 @@ pub struct AssetOverrides {
     pub enemy_colors: Option<[u8; 3]>,
     pub item_tiles: Option<[[u8; 16]; 4]>,
     pub item_colors: Option<[u8; 3]>,
+    pub metatile_overrides: [Option<[[u8; 16]; 4]>; 9],
     pub extra_bg_tiles: Vec<[u8; 16]>,
 }
 
@@ -21,6 +24,15 @@ pub fn load_png_rgba(path: &Path) -> Result<(u32, u32, Vec<[u8; 4]>), String> {
     let mut decoder = png::Decoder::new(file);
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16 | png::Transformations::ALPHA);
     let mut reader = decoder.read_info().map_err(|e| format!("decode {}: {e}", path.display()))?;
+    let hdr = reader.info();
+    if hdr.width == 0 || hdr.height == 0 || hdr.width > MAX_PNG_DIM || hdr.height > MAX_PNG_DIM {
+        return Err(format!(
+            "{} dimensions {}x{} exceed allowed range 1..={MAX_PNG_DIM}",
+            path.display(),
+            hdr.width,
+            hdr.height
+        ));
+    }
     let mut buf = vec![0u8; reader.output_buffer_size()];
     let info = reader.next_frame(&mut buf).map_err(|e| format!("read frame {}: {e}", path.display()))?;
     let raw = &buf[..info.buffer_size()];
@@ -33,6 +45,7 @@ pub fn load_png_rgba(path: &Path) -> Result<(u32, u32, Vec<[u8; 4]>), String> {
 }
 
 type ActorImport = ([[[u8; 16]; 4]; 2], [u8; 3]);
+type SheetImport = (Vec<[u8; 16]>, [Option<[[u8; 16]; 4]>; 9]);
 
 fn slice_tile(indices: &[u8], sheet_w: usize, ox: usize, oy: usize) -> [u8; 16] {
     let mut grid = [[0u8; 8]; 8];
@@ -49,7 +62,7 @@ fn import_16x16(path: &Path, backdrop: u8) -> Result<([[u8; 16]; 4], [u8; 3]), S
     if w != 16 || h != 16 {
         return Err(format!("{} must be 16x16, got {w}x{h}", path.display()));
     }
-    let (colors, idx) = extract_subpalette(&rgba, backdrop);
+    let (colors, idx) = extract_subpalette(&rgba, Some(backdrop));
     let tiles = [
         slice_tile(&idx, 16, 0, 0),
         slice_tile(&idx, 16, 8, 0),
@@ -59,12 +72,12 @@ fn import_16x16(path: &Path, backdrop: u8) -> Result<([[u8; 16]; 4], [u8; 3]), S
     Ok((tiles, colors))
 }
 
-fn import_actor_png(path: &Path, backdrop: u8) -> Result<ActorImport, String> {
+fn import_actor_png(path: &Path) -> Result<ActorImport, String> {
     let (w, h, rgba) = load_png_rgba(path)?;
     if (w != 16 && w != 32) || h != 16 {
         return Err(format!("{} must be 16x16 or 32x16, got {w}x{h}", path.display()));
     }
-    let (colors, idx) = extract_subpalette(&rgba, backdrop);
+    let (colors, idx) = extract_subpalette(&rgba, None);
     let sw = w as usize;
     let frame0 = [
         slice_tile(&idx, sw, 0, 0),
@@ -85,20 +98,50 @@ fn import_actor_png(path: &Path, backdrop: u8) -> Result<ActorImport, String> {
     Ok(([frame0, frame1], colors))
 }
 
-fn import_sheet_png(path: &Path, backdrop: u8) -> Result<Vec<[u8; 16]>, String> {
+fn import_sheet_png(path: &Path, backdrop: u8) -> Result<SheetImport, String> {
     let (w, h, rgba) = load_png_rgba(path)?;
     if w == 0 || h == 0 || w % 8 != 0 || h % 8 != 0 {
         return Err(format!("{} dimensions {w}x{h} must be non-zero multiples of 8", path.display()));
     }
-    let (_colors, idx) = extract_subpalette(&rgba, backdrop);
     let sw = w as usize;
-    let mut tiles = Vec::new();
-    for ty in (0..h as usize).step_by(8) {
-        for tx in (0..w as usize).step_by(8) {
-            tiles.push(slice_tile(&idx, sw, tx, ty));
+    let mut extra_tiles = Vec::new();
+    let mut metatile_overrides = [None; 9];
+    if w % 16 == 0 && h % 16 == 0 {
+        let mut k = 0usize;
+        for by in (0..h as usize).step_by(16) {
+            for bx in (0..sw).step_by(16) {
+                let mut block = Vec::with_capacity(256);
+                for r in 0..16 {
+                    for c in 0..16 {
+                        block.push(rgba[(by + r) * sw + (bx + c)]);
+                    }
+                }
+                if block.iter().any(|p| p[3] >= 128) {
+                    let (_colors, idx) = extract_subpalette(&block, Some(backdrop));
+                    let quads = [
+                        slice_tile(&idx, 16, 0, 0),
+                        slice_tile(&idx, 16, 8, 0),
+                        slice_tile(&idx, 16, 0, 8),
+                        slice_tile(&idx, 16, 8, 8),
+                    ];
+                    if k < 9 {
+                        metatile_overrides[k] = Some(quads);
+                    } else {
+                        extra_tiles.extend_from_slice(&quads);
+                    }
+                }
+                k += 1;
+            }
+        }
+    } else {
+        let (_colors, idx) = extract_subpalette(&rgba, Some(backdrop));
+        for ty in (0..h as usize).step_by(8) {
+            for tx in (0..sw).step_by(8) {
+                extra_tiles.push(slice_tile(&idx, sw, tx, ty));
+            }
         }
     }
-    Ok(tiles)
+    Ok((extra_tiles, metatile_overrides))
 }
 
 /// Load PNG asset overrides from either a single PNG file or a directory containing
@@ -112,14 +155,14 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
         let mut loaded = false;
         let player_p = path.join("player.png");
         if player_p.is_file() {
-            let (frames, colors) = import_actor_png(&player_p, backdrop)?;
+            let (frames, colors) = import_actor_png(&player_p)?;
             ov.player_frames = Some(frames);
             ov.player_colors = Some(colors);
             loaded = true;
         }
         let enemy_p = path.join("enemy.png");
         if enemy_p.is_file() {
-            let (frames, colors) = import_actor_png(&enemy_p, backdrop)?;
+            let (frames, colors) = import_actor_png(&enemy_p)?;
             ov.enemy_frames = Some(frames);
             ov.enemy_colors = Some(colors);
             loaded = true;
@@ -133,7 +176,9 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
         }
         let tiles_p = path.join("tiles.png");
         if tiles_p.is_file() {
-            ov.extra_bg_tiles = import_sheet_png(&tiles_p, backdrop)?;
+            let (extra, mts) = import_sheet_png(&tiles_p, backdrop)?;
+            ov.extra_bg_tiles = extra;
+            ov.metatile_overrides = mts;
             loaded = true;
         }
         if !loaded {
@@ -146,12 +191,14 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
     } else {
         let (w, h, _) = load_png_rgba(path)?;
         if (w == 16 || w == 32) && h == 16 {
-            let (frames, colors) = import_actor_png(path, backdrop)?;
+            let (frames, colors) = import_actor_png(path)?;
             ov.player_frames = Some(frames);
             ov.player_colors = Some(colors);
             Ok(ov)
         } else {
-            ov.extra_bg_tiles = import_sheet_png(path, backdrop)?;
+            let (extra, mts) = import_sheet_png(path, backdrop)?;
+            ov.extra_bg_tiles = extra;
+            ov.metatile_overrides = mts;
             Ok(ov)
         }
     }

@@ -152,13 +152,20 @@ pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u
         }
     };
 
-    let pal = dbg_palettes.copied().unwrap_or([
-        0x21, 0x29, 0x17, 0x07, 0x21, 0x27, 0x17, 0x0F,
-        0x21, 0x30, 0x12, 0x0F, 0x21, 0x30, 0x10, 0x0F,
-        0x21, 0x0F, 0x27, 0x30, 0x21, 0x0F, 0x1A, 0x30,
-        0x21, 0x30, 0x16, 0x0F, 0x21, 0x30, 0x28, 0x0F,
-    ]);
-    let crt = check_crt_safety(&pal, 11, 16, 218);
+    let crt = match dbg_palettes {
+        Some(pal) => check_crt_safety(pal, 11, 16, 218),
+        None => {
+            warnings.push("no .dbg symbol file provided; skipped static palette and contrast CRT checks".into());
+            CrtReport {
+                passed: true,
+                checks: vec![
+                    check("crt_palette", "warn", "skipped (provide --dbg <file.dbg> to inspect ROM palettes)"),
+                    check("crt_contrast", "warn", "skipped (provide --dbg <file.dbg> to inspect sprite/backdrop contrast)"),
+                    check("crt_overscan", "pass", "HUD sprites within title-safe area (y=11, x=16..=218)"),
+                ],
+            }
+        }
+    };
 
     Ok(FlashGuide {
         rom: rom_path.to_string_lossy().into_owned(),

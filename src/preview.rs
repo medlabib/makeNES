@@ -5,9 +5,6 @@ use gif::{Encoder, Frame, Repeat};
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static PREV_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PreviewFormat {
@@ -37,10 +34,6 @@ pub struct PreviewOutput {
     pub bytes: usize,
 }
 
-fn lua_escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
 fn build_preview_lua(out_dir: &Path, genre: &str, count: usize) -> String {
     let start_cap = 36usize;
     let step = 4usize;
@@ -53,7 +46,7 @@ fn build_preview_lua(out_dir: &Path, genre: &str, count: usize) -> String {
     let mut lua = String::new();
     let _ = writeln!(lua, "local f = 0");
     let _ = writeln!(lua, "local n = 0");
-    let _ = writeln!(lua, "local dir = \"{}\"", lua_escape(&out_dir.to_string_lossy()));
+    let _ = writeln!(lua, "local dir = \"{}\"", crate::lua_escape(&out_dir.to_string_lossy()));
     let _ = write!(
         lua,
         r#"emu.addEventCallback(function()
@@ -126,15 +119,12 @@ pub fn capture_preview_with(
     let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
     crate::ensure_parent(output_path)?;
 
-    let id = PREV_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tmpdir = std::env::temp_dir().join(format!("nes_forge_prev_{}_{id}", std::process::id()));
-    let _ = fs::remove_dir_all(&tmpdir);
-    fs::create_dir_all(&tmpdir).map_err(crate::io_err)?;
-
+    let tmpdir = crate::make_private_temp_dir("nes_forge_prev")?;
     let lua_path = tmpdir.join("preview.lua");
+    let xdg_dir = tmpdir.join("xdg");
     fs::write(&lua_path, build_preview_lua(&tmpdir, genre, count)).map_err(crate::io_err)?;
 
-    let run = mesen_command(mesen, &abs_rom, &lua_path)
+    let run = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
         .output()
         .map_err(crate::io_err);
 

@@ -66,8 +66,9 @@ pub fn luminance(idx: u8) -> f32 {
 }
 
 /// Extract up to 3 foreground NES palette colors from RGBA pixels and map every pixel to 0..=3.
-/// Transparent pixels (`a < 128`) or pixels matching `backdrop` map to index 0.
-pub fn extract_subpalette(pixels_rgba: &[[u8; 4]], backdrop: u8) -> ([u8; 3], Vec<u8>) {
+/// Transparent pixels (`a < 128`) or pixels matching `backdrop` (when `Some`) map to index 0.
+/// Pass `backdrop = None` for sprites so opaque black outlines are preserved on dark themes.
+pub fn extract_subpalette(pixels_rgba: &[[u8; 4]], backdrop: Option<u8>) -> ([u8; 3], Vec<u8>) {
     let mut counts: BTreeMap<u8, usize> = BTreeMap::new();
     let quantized: Vec<Option<u8>> = pixels_rgba
         .iter()
@@ -76,7 +77,7 @@ pub fn extract_subpalette(pixels_rgba: &[[u8; 4]], backdrop: u8) -> ([u8; 3], Ve
                 None
             } else {
                 let q = quantize_rgb(r, g, b);
-                if q == backdrop {
+                if backdrop == Some(q) {
                     None
                 } else {
                     *counts.entry(q).or_insert(0) += 1;
@@ -95,6 +96,8 @@ pub fn extract_subpalette(pixels_rgba: &[[u8; 4]], backdrop: u8) -> ([u8; 3], Ve
     for (i, &(idx, _)) in ranked.iter().take(chosen_len).enumerate() {
         colors[i] = idx;
     }
+    // Sort chosen colors by luminance descending so 1=brightest, 2=mid, 3=darkest matches theme BG palettes.
+    colors[..chosen_len].sort_by(|&a, &b| luminance(b).total_cmp(&luminance(a)));
 
     let mapped = quantized
         .into_iter()

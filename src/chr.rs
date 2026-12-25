@@ -201,6 +201,8 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
         let mt_id = i + 1;
         let quads = if mt_id == 6 && overrides.and_then(|o| o.item_tiles).is_some() {
             overrides.unwrap().item_tiles.unwrap()
+        } else if let Some(ov_mt) = overrides.and_then(|o| o.metatile_overrides[i]) {
+            ov_mt
         } else {
             split_16x16(art_str)?
         };

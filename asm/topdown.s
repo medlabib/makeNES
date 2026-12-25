@@ -331,7 +331,7 @@ set_scroll:
     lda ctrl_sh
     ldx mask_sh
     bne @s1
-    ora #0
+    and #$7F
 @s1:
     sta PPUCTRL
     rts
@@ -362,11 +362,10 @@ ppu_on:
 @v:
     bit PPUSTATUS
     bpl @v
-    jsr set_scroll
     lda #$1E
     sta mask_sh
     sta PPUMASK
-    rts
+    jmp set_scroll
 
 hide_sprites:
     lda #$FF
@@ -1061,6 +1060,13 @@ play_frame:
     sta room
     lda #16
     sta px_lo
+    jsr blocked_at
+    bcc @ok_r
+    dec room
+    lda tmp+2
+    sta px_lo
+    jmp @done_x
+@ok_r:
     jsr ppu_off
     jsr draw_room
     jsr ppu_on
@@ -1089,6 +1095,13 @@ play_frame:
     dec room
     lda #224
     sta px_lo
+    jsr blocked_at
+    bcc @ok_l
+    inc room
+    lda tmp+2
+    sta px_lo
+    jmp @done_x
+@ok_l:
     jsr ppu_off
     jsr draw_room
     jsr ppu_on
@@ -1185,35 +1198,51 @@ play_frame:
     jmp draw_sprites
 
 check_interact:
-    ; Check 4 cardinal probes around the player for NPC (8) or Door (6).
+    ; Check 4 cardinal probes around the player for NPC (8) or Door (6), guarding 8-bit wraparound.
     lda px_lo
     clc
     adc #20
+    bcs @p_left
     sta qx_lo
     lda py
     clc
     adc #8
     sta qy
     jsr try_interact
+@p_left:
     lda px_lo
     sec
     sbc #4
+    bcc @p_down
     sta qx_lo
+    lda py
+    clc
+    adc #8
+    sta qy
     jsr try_interact
+@p_down:
+    lda py
+    clc
+    adc #20
+    bcs @p_up
+    sta qy
     lda px_lo
     clc
     adc #8
     sta qx_lo
-    lda py
-    clc
-    adc #20
-    sta qy
     jsr try_interact
+@p_up:
     lda py
     sec
     sbc #4
+    bcc @melee
     sta qy
+    lda px_lo
+    clc
+    adc #8
+    sta qx_lo
     jsr try_interact
+@melee:
     ; Also defeat any enemy within melee range in current room.
     ldx #0
 @e:

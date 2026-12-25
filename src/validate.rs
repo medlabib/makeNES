@@ -8,9 +8,6 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static VAL_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Serialize, Clone, Debug)]
 pub struct CheckResult {
@@ -29,10 +26,12 @@ pub struct EmuMetrics {
     pub x_right: Option<u16>,
     pub x_left: Option<u16>,
     pub y_down: Option<u8>,
+    pub y_up: Option<u8>,
     pub min_y_jump: Option<u8>,
     pub cam0: Option<u16>,
     pub cam_right: Option<u16>,
     pub shots_fired: Option<u8>,
+    pub interact_cnt: Option<u8>,
     pub frame_cnt: Option<u8>,
     pub lag_cnt: Option<u8>,
     pub max_scanline_sprites: u8,
@@ -83,6 +82,9 @@ pub fn extract_rom_palettes(rom: &[u8], dbg: &str) -> Option<[u8; 32]> {
     let mapper = (rom.get(6)? >> 4) | (rom.get(7)? & 0xF0);
     let off = if mapper == 30 && addr >= 0xC000 {
         let prg_banks = rom[4] as usize;
+        if prg_banks < 2 {
+            return None;
+        }
         16 + (prg_banks - 1) * 16384 + (addr as usize - 0xC000)
     } else if mapper == 0 && addr >= 0x8000 {
         16 + (addr as usize - 0x8000)
@@ -116,26 +118,36 @@ pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, b
         checks.push(check("ines_header", "pass", format!("iNES NROM-256, 32K PRG, 8K CHR, mapper 0, mirroring={mirroring}")));
         16usize
     } else if mapper == 30 {
-        let expected = 16 + (prg as usize) * 16384;
+        let prg_n = prg as usize;
+        let expected = 16 + prg_n * 16384;
         let chrram = rom[11];
-        if !nes2 || chr != 0 || chrram == 0 || rom.len() != expected {
+        if !nes2 || chr != 0 || chrram == 0 || prg_n < 2 || !prg_n.is_power_of_two() || rom.len() != expected {
             checks.push(check(
                 "ines_header",
                 "fail",
-                format!("UNROM 512 mismatch: nes2={nes2} chr={chr} chrram={chrram} len={} expected={expected}", rom.len()),
+                format!("UNROM 512 mismatch: nes2={nes2} prg={prg_n} chr={chr} chrram={chrram} len={} expected={expected}", rom.len()),
             ));
             return checks;
         }
         checks.push(check(
             "ines_header",
             "pass",
-            format!("NES 2.0 UNROM 512, {}K PRG, CHR-RAM ({}), mapper 30, mirroring={mirroring}", prg as usize * 16, chrram),
+            format!("NES 2.0 UNROM 512, {}K PRG, CHR-RAM ({}), mapper 30, mirroring={mirroring}", prg_n * 16, chrram),
         ));
-        16 + (prg as usize - 2) * 16384
+        16 + (prg_n - 2) * 16384
     } else {
         checks.push(check("ines_header", "fail", format!("unsupported mapper {mapper}")));
         return checks;
     };
+
+    if let Some(sp) = spec {
+        let expected_m = sp.mirroring_bit();
+        if mirroring == expected_m {
+            checks.push(check("mirroring", "pass", format!("ROM mirroring={mirroring} matches spec ({})", sp.mirroring)));
+        } else {
+            checks.push(check("mirroring", "fail", format!("ROM mirroring={mirroring} != spec ({})", sp.mirroring)));
+        }
+    }
 
     let u16_le = |off: usize| u16::from_le_bytes([rom[off], rom[off + 1]]);
     let nmi = u16_le(vec_base + 0x7FFA);
@@ -209,27 +221,24 @@ pub fn find_mesen_with(mesen_bin: Option<&str>, home: Option<&str>, path_env: Op
     None
 }
 
-/// Ensure Mesen 2 has a config file (so `--testrunner` skips the GUI wizard) and return a configured `Command`.
-pub fn mesen_command(mesen: &Path, rom: &Path, lua: &Path) -> Command {
-    let home = std::env::var("HOME").ok().map(PathBuf::from);
+/// Configure Mesen 2 `--testrunner` with an isolated `XDG_CONFIG_HOME` so user config is never modified.
+pub fn mesen_command(mesen: &Path, rom: &Path, lua: &Path, xdg_config_home: &Path) -> Command {
     let ld_preload_set = std::env::var_os("LD_PRELOAD").is_some();
-    mesen_command_with_home(mesen, rom, lua, home.as_deref(), ld_preload_set)
+    mesen_command_with_config(mesen, rom, lua, xdg_config_home, ld_preload_set)
 }
 
-pub fn mesen_command_with_home(
+pub fn mesen_command_with_config(
     mesen: &Path,
     rom: &Path,
     lua: &Path,
-    home: Option<&Path>,
+    xdg_config_home: &Path,
     ld_preload_set: bool,
 ) -> Command {
-    if let Some(h) = home {
-        let cfg_dir = h.join(".config/Mesen2");
-        let cfg_file = cfg_dir.join("settings.json");
-        if !cfg_file.exists() {
-            let _ = fs::create_dir_all(&cfg_dir);
-            let _ = fs::write(&cfg_file, "{}\n");
-        }
+    let cfg_dir = xdg_config_home.join("Mesen2");
+    let cfg_file = cfg_dir.join("settings.json");
+    if !cfg_file.exists() {
+        let _ = fs::create_dir_all(&cfg_dir);
+        let _ = fs::write(&cfg_file, "{}\n");
     }
     let mut cmd = Command::new(mesen);
     cmd.args([
@@ -239,7 +248,8 @@ pub fn mesen_command_with_home(
         "--nes.port1.type=NesController",
     ])
     .arg(rom)
-    .arg(lua);
+    .arg(lua)
+    .env("XDG_CONFIG_HOME", xdg_config_home);
     let libstdcxx = Path::new("/lib/x86_64-linux-gnu/libstdc++.so.6");
     if !ld_preload_set && libstdcxx.is_file() {
         cmd.env("LD_PRELOAD", libstdcxx);
@@ -247,15 +257,11 @@ pub fn mesen_command_with_home(
     cmd
 }
 
-fn lua_escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
 fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, screenshot_path: Option<&Path>) -> String {
     let has_game_syms = ["state", "px_lo", "px_hi", "py", "cam_lo", "cam_hi", "frame", "lag_count"]
         .iter()
         .all(|k| syms.contains_key(*k));
-    let total_frames = if has_game_syms { 175 } else { 120 };
+    let total_frames = if has_game_syms { 180 } else { 120 };
     let shot_frame = if has_game_syms { 95 } else { 60 };
     let mut lua = String::new();
 
@@ -263,10 +269,10 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
     let _ = writeln!(lua, "local hit_main = false");
     let _ = writeln!(lua, "local max_spr = 0");
     let _ = writeln!(lua, "local bad_pal = false");
-    let _ = writeln!(lua, "local metrics_file = \"{}\"", lua_escape(&metrics_path.to_string_lossy()));
+    let _ = writeln!(lua, "local metrics_file = \"{}\"", crate::lua_escape(&metrics_path.to_string_lossy()));
     match screenshot_path {
         Some(p) => {
-            let _ = writeln!(lua, "local shot_file = \"{}\"", lua_escape(&p.to_string_lossy()));
+            let _ = writeln!(lua, "local shot_file = \"{}\"", crate::lua_escape(&p.to_string_lossy()));
         }
         None => {
             let _ = writeln!(lua, "local shot_file = nil");
@@ -294,14 +300,19 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
         } else {
             let _ = writeln!(lua, "local SHOTS=nil");
         }
+        if let Some(&ic) = syms.get("interact_cnt") {
+            let _ = writeln!(lua, "local INTERACT={ic}");
+        } else {
+            let _ = writeln!(lua, "local INTERACT=nil");
+        }
 
         let input_body = match genre {
             "top-down" => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 60 then inp.right = true end
   if f >= 65 and f <= 95 then inp.down = true end
   if f >= 105 and f <= 130 then inp.left = true end
-  if f >= 135 and f <= 155 then inp.up = true end
-  if f >= 160 and f <= 165 then inp.a = true end"#,
+  if f >= 135 and f <= 170 then inp.up = true end
+  if f >= 172 and f <= 176 then inp.a = true end"#,
             "shmup" => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 95 then inp.right = true; inp.down = true; inp.a = true end
   if f >= 110 and f <= 150 then inp.left = true; inp.up = true; inp.a = true end"#,
@@ -314,7 +325,7 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
         let _ = write!(
             lua,
             r#"
-local state_play, x0, y0, cam0, x_right, cam_right, x_left, y_down, min_y, shots, frame_cnt, lag_cnt
+local state_play, x0, y0, cam0, x_right, cam_right, x_left, y_down, y_up, min_y, shots, interact, frame_cnt, lag_cnt
 local function rb(a) return emu.read(a, emu.memType.nesInternalRam) end
 local function rpx() return rb(PX_LO) + rb(PX_HI) * 256 end
 local function rcam() return rb(CAM_LO) + rb(CAM_HI) * 256 end
@@ -372,8 +383,10 @@ local function write_metrics()
   if cam_right ~= nil then out:write("cam_right=" .. tostring(cam_right) .. "\n") end
   if x_left ~= nil then out:write("x_left=" .. tostring(x_left) .. "\n") end
   if y_down ~= nil then out:write("y_down=" .. tostring(y_down) .. "\n") end
+  if y_up ~= nil then out:write("y_up=" .. tostring(y_up) .. "\n") end
   if min_y ~= nil then out:write("min_y=" .. tostring(min_y) .. "\n") end
   if shots ~= nil then out:write("shots=" .. tostring(shots) .. "\n") end
+  if interact ~= nil then out:write("interact=" .. tostring(interact) .. "\n") end
   if frame_cnt ~= nil then out:write("frame_cnt=" .. tostring(frame_cnt) .. "\n") end
   if lag_cnt ~= nil then out:write("lag_cnt=" .. tostring(lag_cnt) .. "\n") end
 "#,
@@ -409,9 +422,11 @@ emu.addEventCallback(function()
     local y = rb(PY)
     if min_y == nil or y < min_y then min_y = y end
   end
-  if f == 175 then
+  if f == 180 then
     x_left = rpx()
+    y_up = rb(PY)
     if SHOTS ~= nil then shots = rb(SHOTS) end
+    if INTERACT ~= nil then interact = rb(INTERACT) end
     frame_cnt = rb(FRAME)
     lag_cnt = rb(LAG)
   end
@@ -453,8 +468,10 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
             "cam_right" => m.cam_right = v.parse().ok(),
             "x_left" => m.x_left = v.parse().ok(),
             "y_down" => m.y_down = v.parse().ok(),
+            "y_up" => m.y_up = v.parse().ok(),
             "min_y" => m.min_y_jump = v.parse().ok(),
             "shots" => m.shots_fired = v.parse().ok(),
+            "interact" => m.interact_cnt = v.parse().ok(),
             "frame_cnt" => m.frame_cnt = v.parse().ok(),
             "lag_cnt" => m.lag_cnt = v.parse().ok(),
             _ => {}
@@ -516,17 +533,14 @@ pub fn validate_rom_with_mesen(
         None => None,
     };
 
-    let id = VAL_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tmpdir = std::env::temp_dir().join(format!("nes_forge_val_{}_{id}", std::process::id()));
-    let _ = fs::remove_dir_all(&tmpdir);
-    fs::create_dir_all(&tmpdir).map_err(crate::io_err)?;
-
+    let tmpdir = crate::make_private_temp_dir("nes_forge_val")?;
+    let xdg_dir = tmpdir.join("xdg");
     let metrics_path = tmpdir.join("metrics.txt");
     let lua_path = tmpdir.join("validate.lua");
     let lua_src = generate_lua(&syms, genre, &metrics_path, abs_shot.as_deref());
     fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
-    let out = mesen_command(mesen, &abs_rom, &lua_path)
+    let out = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
         .output()
         .map_err(crate::io_err)?;
 
@@ -587,6 +601,24 @@ pub fn validate_rom_with_mesen(
                 "emu_move_down",
                 if moved_d { "pass" } else { "fail" },
                 format!("y: {:?} -> {:?}", m.y0, m.y_down),
+            ));
+            let moved_l = matches!((m.x_right, m.x_left), (Some(a), Some(b)) if b < a);
+            checks.push(check(
+                "emu_move_left",
+                if moved_l { "pass" } else { "fail" },
+                format!("x: {:?} -> {:?}", m.x_right, m.x_left),
+            ));
+            let moved_u = matches!((m.y_down, m.y_up), (Some(a), Some(b)) if b < a);
+            checks.push(check(
+                "emu_move_up",
+                if moved_u { "pass" } else { "fail" },
+                format!("y: {:?} -> {:?}", m.y_down, m.y_up),
+            ));
+            let interacted = m.interact_cnt.unwrap_or(0) > 0;
+            checks.push(check(
+                "emu_interact",
+                if interacted { "pass" } else { "fail" },
+                format!("interact_cnt={:?}", m.interact_cnt),
             ));
         } else {
             let scrolled = matches!((m.cam0, m.cam_right), (Some(a), Some(b)) if b > a);

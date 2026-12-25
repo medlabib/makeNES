@@ -5,16 +5,13 @@ use crate::png_import::AssetOverrides;
 use crate::spec::GameSpec;
 use std::fmt::Write as _;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 const PLATFORMER_ASM: &str = include_str!("../asm/platformer.s");
 const TOPDOWN_ASM: &str = include_str!("../asm/topdown.s");
 const SHMUP_ASM: &str = include_str!("../asm/shmup.s");
 const NROM_CFG: &str = include_str!("../asm/nrom.cfg");
-
-static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 pub struct BuildOutput {
     pub rom: Vec<u8>,
@@ -63,14 +60,6 @@ fn format_u8_table(out: &mut String, label: &str, vals: &[u8]) {
         let _ = write!(out, "${v:02X}");
     }
     out.push('\n');
-}
-
-fn make_temp_dir(prefix: &str) -> Result<PathBuf, String> {
-    let id = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("{prefix}_{}_{id}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).map_err(crate::io_err)?;
-    Ok(dir)
 }
 
 /// Choose a valid power-of-2 16 KB PRG bank count for UNROM 512 (4, 8, 16, or 32).
@@ -132,8 +121,10 @@ fn make_unrom512_cfg(prg_banks: usize) -> String {
 
 fn emit_data_inc(spec: &GameSpec, chr: &chr::ChrData, levels: &[Level], bank_map: Option<&[u8]>) -> String {
     let mut s = String::with_capacity(16384);
-    let title = spec.title.replace(['"', '\\'], "");
-    let _ = writeln!(s, "TITLE_STR: .byte \"{title}\", 0\n");
+    let mut title_bytes = spec.title.as_bytes().to_vec();
+    title_bytes.push(0);
+    format_bytes(&mut s, "TITLE_STR", &title_bytes);
+    s.push('\n');
 
     format_bytes(&mut s, "PALETTES", &chr.palettes);
     s.push('\n');
@@ -234,6 +225,9 @@ pub fn build_rom_with_tools(
             if spec.mapper == "nrom" && ls.len() > 4 {
                 return Err("NROM holds at most 4 levels; use mapper 'unrom512'".into());
             }
+            if spec.genre == "shmup" && ls.iter().any(|l| l.cols() < 32) {
+                return Err("shmup levels must be at least 32 columns wide (2 screens)".into());
+            }
             ls
         }
         None => (0..spec.levels as usize)
@@ -247,7 +241,7 @@ pub fn build_rom_with_tools(
             fs::create_dir_all(p).map_err(crate::io_err)?;
             (p.to_path_buf(), false)
         }
-        None => (make_temp_dir("nes_forge_build")?, true),
+        None => (crate::make_private_temp_dir("nes_forge_build")?, true),
     };
 
     let asm_src = match spec.genre.as_str() {
