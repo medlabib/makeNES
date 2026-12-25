@@ -1071,10 +1071,10 @@ update_enemies:
     pha
     ldx #2
     jsr add_score
-    pla
-    tax
     lda #SFX_HIT
     jsr play_sfx
+    pla
+    tax
     jmp @next
 @bn:
     iny
@@ -1101,7 +1101,7 @@ update_enemies:
 @next:
     inx
     cpx #MAX_ENT
-    beq @done
+    bcs @done
     jmp @l
 @done:
     rts

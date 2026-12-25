@@ -1271,14 +1271,14 @@ check_interact:
     pha
     ldx #2
     jsr add_score
-    pla
-    tax
     lda #SFX_ATTACK
     jsr play_sfx
+    pla
+    tax
 @en:
     inx
     cpx #MAX_ENT
-    bne @e
+    bcc @e
     rts
 
 try_interact:
