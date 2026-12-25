@@ -1,5 +1,6 @@
-//! Levels: ASCII parser, seeded procedural generator, and ROM encoding.
+//! Levels: ASCII & JSON parsers, multi-level splitter, genre generators, and ROM encoding.
 use crate::art::*;
+use serde::{Deserialize, Serialize};
 
 pub const ROWS: usize = 15;
 pub const MAX_COLS: usize = 128;
@@ -7,8 +8,24 @@ pub const MAX_COLS: usize = 128;
 #[derive(Clone, Debug)]
 pub struct Level {
     pub grid: Vec<[u8; ROWS]>, // grid[col][row] = metatile id
-    pub ents: Vec<(u8, u8)>,   // enemy spawn (col,row), sorted by col
+    pub ents: Vec<(u8, u8)>,   // enemy spawn (col, row), sorted by col
     pub start: (u8, u8),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct EntityJson {
+    pub col: u8,
+    pub row: u8,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct LevelJson {
+    pub width: usize,
+    pub height: usize,
+    pub grid: Vec<Vec<u8>>, // row-major: height rows of width metatile ids
+    #[serde(default)]
+    pub entities: Vec<EntityJson>,
+    pub start: EntityJson,
 }
 
 pub struct Rng(u64);
@@ -16,14 +33,14 @@ impl Rng {
     pub fn new(seed: u64) -> Self {
         Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1)
     }
-    pub fn next(&mut self) -> u64 {
+    pub fn next_u64(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         self.0
     }
     pub fn below(&mut self, n: u64) -> u64 {
-        self.next() % n
+        self.next_u64() % n
     }
 }
 
@@ -45,10 +62,88 @@ impl Level {
         out
     }
 
-    /// Legend: # ground (auto grass/dirt), B brick, = platform, ^ spikes, o collectible,
-    /// E enemy, P player start, X exit, c cloud, b bush, . or space empty.
+    /// Parse one or more levels from ASCII text (separated by `---`) or JSON (`LevelJson` or array).
+    pub fn parse_many(text: &str, genre: &str) -> Result<Vec<Level>, String> {
+        let trimmed = text.trim_start();
+        if trimmed.starts_with('{') {
+            let lj: LevelJson = serde_json::from_str(trimmed).map_err(|e| format!("invalid level JSON: {e}"))?;
+            return Ok(vec![Self::from_json(&lj)?]);
+        }
+        if trimmed.starts_with('[') {
+            let list: Vec<LevelJson> = serde_json::from_str(trimmed).map_err(|e| format!("invalid level JSON array: {e}"))?;
+            if list.is_empty() {
+                return Err("level JSON array is empty".into());
+            }
+            return list.iter().map(Self::from_json).collect();
+        }
+        let mut levels = Vec::new();
+        let mut chunk = String::new();
+        for line in text.lines() {
+            if line.trim() == "---" {
+                if !chunk.trim().is_empty() {
+                    levels.push(Self::parse_for_genre(&chunk, genre)?);
+                    chunk.clear();
+                }
+            } else {
+                chunk.push_str(line);
+                chunk.push('\n');
+            }
+        }
+        if !chunk.trim().is_empty() {
+            levels.push(Self::parse_for_genre(&chunk, genre)?);
+        }
+        if levels.is_empty() {
+            return Err("no levels found in input".into());
+        }
+        Ok(levels)
+    }
+
+    pub fn from_json(lj: &LevelJson) -> Result<Level, String> {
+        if lj.height == 0 || lj.height > ROWS || lj.grid.len() != lj.height {
+            return Err(format!("JSON level height must be 1..={ROWS} matching grid rows"));
+        }
+        if lj.width < 16 || lj.width > MAX_COLS {
+            return Err(format!("JSON level width must be 16..={MAX_COLS}, got {}", lj.width));
+        }
+        let off = ROWS - lj.height;
+        let mut grid = vec![[0u8; ROWS]; lj.width];
+        for (r, row) in lj.grid.iter().enumerate() {
+            if row.len() != lj.width {
+                return Err(format!("JSON row {r} has length {}, expected {}", row.len(), lj.width));
+            }
+            for (c, &mt) in row.iter().enumerate() {
+                if mt > 9 {
+                    return Err(format!("invalid metatile id {mt} at row {r}, col {c} (max 9)"));
+                }
+                grid[c][r + off] = mt;
+            }
+        }
+        if lj.start.col as usize >= lj.width || lj.start.row as usize >= ROWS {
+            return Err("JSON start position out of bounds".into());
+        }
+        let mut ents: Vec<(u8, u8)> = lj.entities.iter().map(|e| (e.col, e.row)).collect();
+        if ents.len() > 64 {
+            return Err(format!("level has {} enemies, max 64", ents.len()));
+        }
+        ents.sort();
+        Ok(Level { grid, ents, start: (lj.start.col, lj.start.row) })
+    }
+
+    /// Platformer ASCII legend parser (backward compatible).
     pub fn parse(text: &str) -> Result<Level, String> {
-        let lines: Vec<&str> = text.lines().map(|l| l.trim_end()).filter(|l| !l.is_empty() && !l.starts_with(';')).collect();
+        Self::parse_for_genre(text, "platformer")
+    }
+
+    /// Legend:
+    /// - platformer: `#` ground, `B` brick, `=` platform, `^` spikes, `o` item, `E` enemy, `P` start, `X` exit, `c` cloud, `b` bush.
+    /// - top-down: `#` wall, `~` water, `D` locked door, `T` tree, `N` NPC, `o` item, `K` key, `E` enemy, `P` start, `X` exit, `b` decor.
+    /// - shmup: `*` star1, `+` star2, `n` nebula, `A` asteroid, `E` enemy spawn, `P` start (optional), `X` exit (optional).
+    pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
+        let lines: Vec<&str> = text
+            .lines()
+            .map(|l| l.trim_end())
+            .filter(|l| !l.is_empty() && !l.starts_with(';'))
+            .collect();
         if lines.len() > ROWS {
             return Err(format!("level has {} rows, max {ROWS}", lines.len()));
         }
@@ -63,53 +158,153 @@ impl Level {
         for (r, line) in lines.iter().enumerate() {
             let row = r + off;
             for (c, ch) in line.chars().enumerate() {
-                let mt = match ch {
-                    '#' => {
-                        ground[c][row] = true;
-                        MT_DIRT
-                    }
-                    'B' => MT_BRICK,
-                    '=' => MT_PLATFORM,
-                    '^' => MT_SPIKES,
-                    'o' => MT_ITEM,
-                    'X' => {
-                        exit = true;
-                        MT_EXIT
-                    }
-                    'c' => MT_CLOUD,
-                    'b' => MT_BUSH,
-                    'E' => {
-                        lv.ents.push((c as u8, row as u8));
-                        MT_EMPTY
-                    }
-                    'P' => {
+                let mt = match (genre, ch) {
+                    (_, '.' | ' ') => MT_EMPTY,
+                    (_, 'P') => {
                         lv.start = (c as u8, row as u8);
                         MT_EMPTY
                     }
-                    '.' | ' ' => MT_EMPTY,
+                    (_, 'E') => {
+                        lv.ents.push((c as u8, row as u8));
+                        MT_EMPTY
+                    }
+                    (_, 'X') => {
+                        exit = true;
+                        MT_EXIT
+                    }
+                    ("top-down", '#') => TD_WALL,
+                    ("top-down", '~') => TD_WATER,
+                    ("top-down", 'D') => TD_DOOR,
+                    ("top-down", 'T') => TD_TREE,
+                    ("top-down", 'N') => TD_NPC,
+                    ("top-down", 'o') => TD_ITEM,
+                    ("top-down", 'K') => TD_KEY,
+                    ("top-down", 'b') => TD_DECOR,
+                    ("shmup", '*') => SH_STAR1,
+                    ("shmup", '+') => SH_STAR2,
+                    ("shmup", 'n') => SH_NEBULA,
+                    ("shmup", 'A') => SH_ASTEROID,
+                    ("platformer", '#') => {
+                        ground[c][row] = true;
+                        MT_DIRT
+                    }
+                    ("platformer", 'B') => MT_BRICK,
+                    ("platformer", '=') => MT_PLATFORM,
+                    ("platformer", '^') => MT_SPIKES,
+                    ("platformer", 'o') => MT_ITEM,
+                    ("platformer", 'c') => MT_CLOUD,
+                    ("platformer", 'b') => MT_BUSH,
                     _ => return Err(format!("unknown level char '{ch}' at row {r}, col {c}")),
                 };
                 lv.grid[c][row] = mt;
             }
         }
-        for c in 0..cols {
-            for r in 0..ROWS {
-                if ground[c][r] && (r == 0 || !ground[c][r - 1]) {
-                    lv.grid[c][r] = MT_GRASS;
+        if genre == "platformer" {
+            for (c, col_g) in ground.iter().enumerate() {
+                for (r, &is_g) in col_g.iter().enumerate() {
+                    if is_g && (r == 0 || !col_g[r - 1]) {
+                        lv.grid[c][r] = MT_GRASS;
+                    }
                 }
             }
         }
-        if lv.start.0 == 255 {
-            return Err("level needs a player start 'P'".into());
-        }
-        if !exit {
-            return Err("level needs an exit 'X'".into());
+        if genre == "shmup" {
+            if lv.start.0 == 255 {
+                lv.start = (2, 7);
+            }
+        } else {
+            if lv.start.0 == 255 {
+                return Err("level needs a player start 'P'".into());
+            }
+            if !exit {
+                return Err("level needs an exit 'X'".into());
+            }
         }
         if lv.ents.len() > 64 {
             return Err(format!("level has {} enemies, max 64", lv.ents.len()));
         }
         lv.ents.sort();
         Ok(lv)
+    }
+
+    pub fn generate_for_genre(genre: &str, seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
+        match genre {
+            "top-down" => Self::generate_topdown(seed, idx, enemies),
+            "shmup" => Self::generate_shmup(seed, idx, screens, enemies),
+            _ => Self::generate(seed, idx, screens, enemies),
+        }
+    }
+
+    pub fn generate_topdown(seed: u64, idx: usize, enemies: bool) -> Level {
+        // 2 discrete rooms (32 columns = 2 * 16).
+        let cols = 32usize;
+        let mut g = vec![[TD_FLOOR; ROWS]; cols];
+        let mut rng = Rng::new(seed ^ ((idx as u64 + 1) << 24));
+        // Outer walls for both rooms, leaving a doorway at rows 6..=8 between col 15 and 16.
+        for col in g.iter_mut().take(cols) {
+            col[0] = TD_WALL;
+            col[1] = TD_WALL;
+            col[ROWS - 1] = TD_WALL;
+        }
+        for r in 0..ROWS {
+            g[0][r] = TD_WALL;
+            g[cols - 1][r] = TD_WALL;
+            if !(6..=8).contains(&r) {
+                g[15][r] = TD_WALL;
+                g[16][r] = TD_WALL;
+            }
+        }
+        // Locked door in center of doorway passage, key and NPC in room 0.
+        g[15][7] = TD_DOOR;
+        g[15][6] = TD_WALL;
+        g[15][8] = TD_WALL;
+        g[16][6] = TD_WALL;
+        g[16][8] = TD_WALL;
+        g[4][5] = TD_NPC;
+        g[6][4] = TD_KEY;
+        g[9][10] = TD_ITEM;
+        g[11][4] = TD_TREE;
+        g[22][5] = TD_ITEM;
+        g[25][9] = TD_WATER;
+        g[26][9] = TD_WATER;
+        g[29][7] = TD_EXIT;
+        // Scatter harmless decor on open tiles.
+        for _ in 0..4 {
+            let dc = 2 + rng.below(12) as usize;
+            let dr = 3 + rng.below(10) as usize;
+            if g[dc][dr] == TD_FLOOR && (dc != 3 || dr != 7) {
+                g[dc][dr] = TD_DECOR;
+            }
+        }
+        let ents = if enemies { vec![(12, 10), (23, 7)] } else { vec![] };
+        Level { grid: g, ents, start: (3, 7) }
+    }
+
+    pub fn generate_shmup(seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
+        let cols = (screens * 16).clamp(32, MAX_COLS);
+        let mut g = vec![[SH_EMPTY; ROWS]; cols];
+        let mut rng = Rng::new(seed ^ ((idx as u64 + 1) << 40));
+        for col in &mut g {
+            for cell in col.iter_mut() {
+                match rng.below(100) {
+                    0..=7 => *cell = SH_STAR1,
+                    8..=10 => *cell = SH_STAR2,
+                    11 => *cell = SH_NEBULA,
+                    12 => *cell = SH_ASTEROID,
+                    _ => {}
+                }
+            }
+        }
+        let mut ents = Vec::new();
+        if enemies {
+            let mut c = 14usize;
+            while c + 2 < cols {
+                let row = 3 + rng.below(9) as u8;
+                ents.push((c as u8, row));
+                c += 5 + rng.below(4) as usize;
+            }
+        }
+        Level { grid: g, ents, start: (2, 7) }
     }
 
     pub fn generate(seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
@@ -130,7 +325,11 @@ impl Level {
             }
             last_pit = false;
             if r < 50 {
-                cur = if rng.below(2) == 0 { cur.saturating_sub(1).max(9) } else { (cur + 1).min(12) };
+                cur = if rng.below(2) == 0 {
+                    cur.saturating_sub(1).max(9)
+                } else {
+                    (cur + 1).min(12)
+                };
             }
             let len = (3 + rng.below(4) as usize).min(end_flat - c);
             h[c..c + len].iter_mut().for_each(|x| *x = cur);
@@ -143,8 +342,8 @@ impl Level {
         for (col, &top) in h.iter().enumerate() {
             if top < 15 {
                 g[col][top as usize] = MT_GRASS;
-                for r in top as usize + 1..ROWS {
-                    g[col][r] = MT_DIRT;
+                for cell in g[col].iter_mut().skip(top as usize + 1) {
+                    *cell = MT_DIRT;
                 }
             }
         }
@@ -156,15 +355,15 @@ impl Level {
             match rng.below(100) {
                 0..=29 if len >= 3 && t >= 6 => {
                     let kind = if rng.below(2) == 0 { MT_PLATFORM } else { MT_BRICK };
-                    for x in s..(s + 3).min(s + len) {
-                        g[x][t - 3] = kind;
-                        g[x][t - 4] = MT_ITEM;
+                    for cell in g.iter_mut().take((s + 3).min(s + len)).skip(s) {
+                        cell[t - 3] = kind;
+                        cell[t - 4] = MT_ITEM;
                     }
                 }
                 30..=49 if len >= 4 => g[mid][t - 1] = MT_SPIKES,
                 50..=74 => {
-                    for x in s..(s + 3).min(s + len) {
-                        g[x][t - 2] = MT_ITEM;
+                    for cell in g.iter_mut().take((s + 3).min(s + len)).skip(s) {
+                        cell[t - 2] = MT_ITEM;
                     }
                 }
                 _ => {}
@@ -177,7 +376,6 @@ impl Level {
                 ents.push((ec as u8, (t - 1) as u8));
             }
         }
-        // collectibles arcing over pits
         for col in 1..cols {
             if h[col] == 15 && h[col - 1] < 15 && rng.below(100) < 50 {
                 let row = h[col - 1] as usize - 3;
@@ -191,9 +389,7 @@ impl Level {
         let mut col = 3 + rng.below(4) as usize;
         while col < cols {
             let row = 1 + rng.below(4) as usize;
-            if g[col][row] == MT_EMPTY {
-                g[col][row] = MT_CLOUD;
-            }
+            g[col][row] = MT_CLOUD;
             col += 5 + rng.below(5) as usize;
         }
         let ex = cols - 4;

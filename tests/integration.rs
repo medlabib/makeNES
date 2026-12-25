@@ -1,102 +1,532 @@
-use nes_forge::{art, build, level, spec, validate};
+use nes_forge::{art, build, chr, cli, hardware, level, mcp, palette, png_import, preview, spec, validate};
+use serde_json::{json, Value};
 use std::fs;
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TEST_ID: AtomicU64 = AtomicU64::new(0);
+
+fn tmp_dir(tag: &str) -> PathBuf {
+    let id = TEST_ID.fetch_add(1, Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("nes_forge_it_{tag}_{}_{id}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn write_test_png(path: &Path, w: u32, h: u32, color_type: png::ColorType, data: &[u8]) {
+    let f = fs::File::create(path).unwrap();
+    let mut enc = png::Encoder::new(f, w, h);
+    enc.set_color(color_type);
+    enc.set_depth(png::BitDepth::Eight);
+    let mut wtr = enc.write_header().unwrap();
+    wtr.write_image_data(data).unwrap();
+}
 
 #[test]
-fn builtin_art_parses_cleanly() {
-    for src in [art::GRASS, art::DIRT, art::BRICK, art::PLATFORM, art::SPIKES, art::EXIT, art::CLOUD, art::BUSH] {
+fn art_and_palette_coverage() {
+    for src in [
+        art::GRASS, art::DIRT, art::BRICK, art::PLATFORM, art::SPIKES, art::EXIT, art::CLOUD, art::BUSH,
+        art::TD_WATER_ART, art::TD_DOOR_ART, art::TD_TREE_ART, art::TD_NPC_ART, art::TD_KEY_ART,
+        art::SH_STAR1_ART, art::SH_STAR2_ART, art::SH_NEBULA_ART, art::SH_ASTEROID_ART,
+    ] {
         assert!(art::parse_art(src, 16).is_ok());
     }
     for item in art::ITEMS {
-        assert!(art::parse_art(item.art, 16).is_ok(), "item {}", item.name);
+        assert!(art::parse_art(item.art, 16).is_ok());
     }
     for p in art::PLAYERS {
         for f in p.frames {
-            assert!(art::parse_art(f, 16).is_ok(), "player {}", p.name);
+            assert!(art::parse_art(f, 16).is_ok());
         }
     }
     for e in art::ENEMIES {
         for f in e.frames {
-            assert!(art::parse_art(f, 16).is_ok(), "enemy {}", e.name);
+            assert!(art::parse_art(f, 16).is_ok());
         }
     }
-    assert!(art::parse_art(art::HEART, 8).is_ok());
+    for s in [art::HEART, art::BULLET_P, art::BULLET_E, art::KEY_ICON] {
+        assert!(art::parse_art(s, 8).is_ok());
+    }
+    // Art parse errors.
+    assert!(art::parse_art("....", 8).is_err());
+    assert!(art::parse_art(".. .. .. .. .. .. .. ..", 8).is_err());
+    assert!(art::parse_art(".......X ........ ........ ........ ........ ........ ........ ........", 8).is_err());
+
+    // Palette helpers.
+    assert!(palette::is_legal_color(0x0F));
+    assert!(!palette::is_legal_color(0x0D));
+    assert!(!palette::is_legal_color(0x40));
+    assert_eq!(palette::quantize_rgb(0, 0, 0), 0x0F);
+    assert_eq!(palette::quantize_rgb(255, 255, 255), 0x20);
+    assert!(palette::luminance(0x20) > palette::luminance(0x0F));
+
+    let px = vec![
+        [0, 0, 0, 0],         // transparent -> 0
+        [83, 174, 255, 255],  // matches backdrop $21 -> 0
+        [250, 158, 0, 255],   // fg 1
+        [250, 158, 0, 255],
+        [255, 255, 255, 255], // fg 2
+        [199, 46, 0, 255],    // fg 3
+        [0, 163, 0, 255],     // 4th color quantized to nearest of top 3
+    ];
+    let (colors, mapped) = palette::extract_subpalette(&px, 0x21);
+    assert_eq!(mapped[0], 0);
+    assert_eq!(mapped[1], 0);
+    assert_eq!(mapped.len(), px.len());
+    assert!(colors.iter().all(|&c| palette::is_legal_color(c)));
 }
 
 #[test]
-fn planner_is_deterministic_and_extracts_cast() {
-    let idea = "side-scrolling platformer with a cat collecting fish";
-    let a = spec::plan(idea, None);
-    let b = spec::plan(idea, None);
-    assert_eq!(a.seed, b.seed);
-    assert_eq!(a.title, b.title);
-    assert_eq!(a.player.sprite, "cat");
-    assert_eq!(a.collectibles, vec!["fish"]);
-    assert_eq!(a.mirroring, "vertical");
-    assert!(a.validate().is_ok());
+fn png_import_and_chr_coverage() {
+    let dir = tmp_dir("png");
+    let cat_png = Path::new("examples/cat_sprite.png");
+    let ov_single = png_import::load_assets(cat_png, 0x21).unwrap();
+    assert!(ov_single.player_frames.is_some());
+
+    // 32x16 actor sheet, 16x16 item, 16x8 BG tile sheet (grayscale-alpha to hit GA branch too).
+    let asset_dir = dir.join("assets");
+    fs::create_dir_all(&asset_dir).unwrap();
+    let rgba32 = vec![255u8; 32 * 16 * 4];
+    write_test_png(&asset_dir.join("player.png"), 32, 16, png::ColorType::Rgba, &rgba32);
+    write_test_png(&asset_dir.join("enemy.png"), 32, 16, png::ColorType::Rgba, &rgba32);
+    let rgba16 = vec![200u8; 16 * 16 * 4];
+    write_test_png(&asset_dir.join("item.png"), 16, 16, png::ColorType::Rgba, &rgba16);
+    let ga_tiles = vec![220u8; 16 * 8 * 2];
+    write_test_png(&asset_dir.join("tiles.png"), 16, 8, png::ColorType::GrayscaleAlpha, &ga_tiles);
+    let ov_dir = png_import::load_assets(&asset_dir, 0x21).unwrap();
+    assert!(ov_dir.player_frames.is_some() && ov_dir.enemy_frames.is_some() && ov_dir.item_tiles.is_some());
+    assert_eq!(ov_dir.extra_bg_tiles.len(), 2);
+
+    // Single tile sheet file.
+    let ov_sheet = png_import::load_assets(&asset_dir.join("tiles.png"), 0x21).unwrap();
+    assert_eq!(ov_sheet.extra_bg_tiles.len(), 2);
+
+    // Error paths.
+    assert!(png_import::load_assets(&dir.join("missing.png"), 0x21).is_err());
+    let empty_dir = dir.join("empty");
+    fs::create_dir_all(&empty_dir).unwrap();
+    assert!(png_import::load_assets(&empty_dir, 0x21).is_err());
+    let bad_png = dir.join("bad.png");
+    write_test_png(&bad_png, 10, 10, png::ColorType::Rgba, &vec![0u8; 10 * 10 * 4]);
+    assert!(png_import::load_assets(&bad_png, 0x21).is_err());
+    let bad_dir = dir.join("bad_dir");
+    fs::create_dir_all(&bad_dir).unwrap();
+    write_test_png(&bad_dir.join("player.png"), 8, 8, png::ColorType::Rgba, &vec![0u8; 8 * 8 * 4]);
+    assert!(png_import::load_assets(&bad_dir, 0x21).is_err());
+    let bad_item_dir = dir.join("bad_item_dir");
+    fs::create_dir_all(&bad_item_dir).unwrap();
+    write_test_png(&bad_item_dir.join("item.png"), 8, 8, png::ColorType::Rgba, &vec![0u8; 8 * 8 * 4]);
+    assert!(png_import::load_assets(&bad_item_dir, 0x21).is_err());
+    let bad_file = dir.join("not_png.png");
+    fs::write(&bad_file, b"not a png").unwrap();
+    assert!(png_import::load_png_rgba(&bad_file).is_err());
+    assert!(png_import::load_png_rgba(&dir.join("nope.png")).is_err());
+
+    // CHR build across all genres + overrides + error branches.
+    let sp = spec::plan("simple platformer with a cat collecting fish", Some(1));
+    let c = chr::build_chr(&sp, Some(&ov_dir)).unwrap();
+    assert!(c.bg_tiles_used <= 256);
+
+    let mut sp_bad = sp.clone();
+    sp_bad.tile_budget = 10;
+    assert!(chr::build_chr(&sp_bad, None).is_err());
+
+    let sp_ov_bad = sp.clone();
+    let mut bad_ov = ov_dir.clone();
+    bad_ov.player_colors = Some([0x0D, 0x20, 0x30]);
+    assert!(chr::build_chr(&sp_ov_bad, Some(&bad_ov)).is_err());
+
+    // Exhaust 256 BG tile slots.
+    let mut huge_ov = png_import::AssetOverrides::default();
+    for i in 0..220u16 {
+        let mut t = [0u8; 16];
+        t[0] = (i & 0xFF) as u8;
+        t[1] = (i >> 8) as u8;
+        t[2] = 0xAA;
+        huge_ov.extra_bg_tiles.push(t);
+    }
+    assert!(chr::build_chr(&sp, Some(&huge_ov)).is_err());
+
+    let mut sp_bad_t = sp.clone();
+    sp_bad_t.theme = "mars".into();
+    assert!(chr::build_chr(&sp_bad_t, None).is_err());
+    let mut sp_bad_p = sp.clone();
+    sp_bad_p.player.sprite = "dragon".into();
+    assert!(chr::build_chr(&sp_bad_p, None).is_err());
+    let mut sp_bad_e = sp.clone();
+    sp_bad_e.enemies = vec!["boss".into()];
+    assert!(chr::build_chr(&sp_bad_e, None).is_err());
+    let mut sp_bad_i = sp.clone();
+    sp_bad_i.collectibles = vec!["apple".into()];
+    assert!(chr::build_chr(&sp_bad_i, None).is_err());
+
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn ascii_level_parser_accepts_example_and_rejects_missing_markers() {
-    let text = fs::read_to_string("examples/level1.txt").expect("read example level");
-    let lv = level::Level::parse(&text).expect("parse example level");
+fn planner_and_spec_validation_coverage() {
+    let p = spec::plan("side-scrolling platformer with a cat collecting fish", None);
+    assert_eq!(p.genre, "platformer");
+    assert_eq!(p.player.sprite, "cat");
+    assert_eq!(p.collectibles, vec!["fish"]);
+    assert_eq!(p.mirroring_bit(), 1);
+    assert!(p.validate().is_ok());
+
+    let td = spec::plan("top-down dungeon adventure with a knight and ghost 6 levels", Some(9));
+    assert_eq!(td.genre, "top-down");
+    assert_eq!(td.player.sprite, "knight");
+    assert_eq!(td.enemies, vec!["ghost"]);
+    assert_eq!(td.levels, 6);
+    assert_eq!(td.mapper, "unrom512");
+    assert_eq!(td.mirroring_bit(), 0);
+    assert!(td.validate().is_ok());
+
+    let sh = spec::plan("long peaceful space shmup \"STAR BLAST\" with a ship", Some(5));
+    assert_eq!(sh.genre, "shmup");
+    assert_eq!(sh.title, "STAR BLAST");
+    assert_eq!(sh.screens, 8);
+    assert!(sh.enemies.is_empty());
+    assert!(sh.validate().is_ok());
+
+    // Number words + clamp + empty title fallback + quick keyword.
+    let q = spec::plan("20 stages quick \"@@@\" top-down", Some(1));
+    assert_eq!(q.levels, 16);
+    assert_eq!(q.title, "NES FORGE");
+    assert_eq!(q.screens, 2);
+
+    // Validation error branches.
+    let base = spec::GameSpec::default();
+    let mut bad = base.clone();
+    bad.genre = "racing".into();
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.mapper = "mmc3".into();
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.mirroring = "horizontal".into();
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.genre = "top-down".into();
+    bad.mirroring = "4screen".into();
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.levels = 0;
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.levels = 6;
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.screens = 1;
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.player.sprite = "nope".into();
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.enemies = vec!["slime".into(), "beetle".into()];
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.enemies = vec!["nope".into()];
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.collectibles = vec!["nope".into()];
+    assert!(bad.validate().is_err());
+    bad = base.clone();
+    bad.theme = "nope".into();
+    assert!(bad.validate().is_err());
+}
+
+#[test]
+fn level_parsers_and_generators_coverage() {
+    let p_text = fs::read_to_string("examples/level1.txt").unwrap();
+    let lv = level::Level::parse(&p_text).unwrap();
     assert_eq!(lv.cols(), 48);
-    assert!(!lv.ents.is_empty());
+    assert_eq!(lv.encode().len(), 1024);
 
+    // Multi-level ASCII separated by ---
+    let multi = format!("{p_text}\n---\n{p_text}\n");
+    assert_eq!(level::Level::parse_many(&multi, "platformer").unwrap().len(), 2);
+
+    // Top-down & shmup ASCII examples.
+    let td = level::Level::parse_many(&fs::read_to_string("examples/dungeon.txt").unwrap(), "top-down").unwrap();
+    assert_eq!(td[0].cols(), 32);
+    let sh = level::Level::parse_many(&fs::read_to_string("examples/shmup.txt").unwrap(), "shmup").unwrap();
+    assert_eq!(sh[0].cols(), 48);
+
+    // JSON object and JSON array.
+    let j_text = fs::read_to_string("examples/level1.json").unwrap();
+    let j1 = level::Level::parse_many(&j_text, "platformer").unwrap();
+    assert_eq!(j1.len(), 1);
+    let j_arr = format!("[{j_text}]");
+    assert_eq!(level::Level::parse_many(&j_arr, "platformer").unwrap().len(), 1);
+
+    // Error paths.
+    assert!(level::Level::parse_many("", "platformer").is_err());
+    assert!(level::Level::parse_many("[]", "platformer").is_err());
+    assert!(level::Level::parse_many("{bad", "platformer").is_err());
+    assert!(level::Level::parse_many("[{bad", "platformer").is_err());
     assert!(level::Level::parse("..X..\n#####\n").is_err()); // missing P
     assert!(level::Level::parse("..P..\n#####\n").is_err()); // missing X
+    assert!(level::Level::parse("..Z..\nP...X\n").is_err()); // unknown char
+    assert!(level::Level::parse(&"P..X\n".repeat(16)).is_err()); // >15 rows
+    assert!(level::Level::parse(&format!("P{}X\n", ".".repeat(130))).is_err()); // >128 cols
+    let many_e = format!("P{}X\n", "E".repeat(65));
+    assert!(level::Level::parse(&many_e).is_err());
+
+    let bad_j = level::LevelJson { width: 16, height: 0, grid: vec![], entities: vec![], start: level::EntityJson { col: 0, row: 0 } };
+    assert!(level::Level::from_json(&bad_j).is_err());
+    let bad_jw = level::LevelJson { width: 10, height: 1, grid: vec![vec![0; 10]], entities: vec![], start: level::EntityJson { col: 0, row: 0 } };
+    assert!(level::Level::from_json(&bad_jw).is_err());
+    let bad_jr = level::LevelJson { width: 16, height: 1, grid: vec![vec![0; 15]], entities: vec![], start: level::EntityJson { col: 0, row: 0 } };
+    assert!(level::Level::from_json(&bad_jr).is_err());
+    let bad_jm = level::LevelJson { width: 16, height: 1, grid: vec![vec![99; 16]], entities: vec![], start: level::EntityJson { col: 0, row: 0 } };
+    assert!(level::Level::from_json(&bad_jm).is_err());
+    let bad_js = level::LevelJson { width: 16, height: 1, grid: vec![vec![0; 16]], entities: vec![], start: level::EntityJson { col: 20, row: 0 } };
+    assert!(level::Level::from_json(&bad_js).is_err());
+    let bad_je = level::LevelJson {
+        width: 16,
+        height: 1,
+        grid: vec![vec![0; 16]],
+        entities: vec![level::EntityJson { col: 1, row: 1 }; 65],
+        start: level::EntityJson { col: 0, row: 0 },
+    };
+    assert!(level::Level::from_json(&bad_je).is_err());
+
+    // Generators for all 3 genres (including shmup without P marker).
+    assert_eq!(level::Level::parse_for_genre("..*..+..n..A..E..\n", "shmup").unwrap().start, (2, 7));
+    assert_eq!(level::Level::generate_for_genre("top-down", 1, 0, 2, true).cols(), 32);
+    assert_eq!(level::Level::generate_for_genre("shmup", 1, 0, 4, true).cols(), 64);
+    assert_eq!(level::Level::generate_for_genre("platformer", 1, 0, 3, true).cols(), 48);
 }
 
 #[test]
-fn build_is_byte_identical_and_static_valid() {
-    let sp = spec::plan("simple platformer with a cat", Some(123));
-    let b1 = build::build_rom(&sp, None, None).expect("build 1");
-    let b2 = build::build_rom(&sp, None, None).expect("build 2");
+fn build_determinism_all_genres_and_mappers_in_mesen2() {
+    assert!(validate::find_mesen().is_some(), "Mesen 2 required");
+    let dir = tmp_dir("matrix");
 
-    assert_eq!(b1.rom.len(), 40976);
-    assert_eq!(b1.sha256, b2.sha256);
-    assert_eq!(b1.rom, b2.rom);
+    let cases = [
+        ("plat_nrom", "simple platformer with a cat collecting fish", "platformer", "nrom"),
+        ("plat_m30", "platformer with a cat collecting fish 6 levels", "platformer", "unrom512"),
+        ("td_nrom", "top-down dungeon adventure with a knight", "top-down", "nrom"),
+        ("td_m30", "top-down dungeon adventure with a knight 6 levels", "top-down", "unrom512"),
+        ("sh_nrom", "space shmup shooter with a ship", "shmup", "nrom"),
+        ("sh_m30", "space shmup shooter with a ship 6 levels", "shmup", "unrom512"),
+    ];
 
-    let checks = validate::validate_static(&b1.rom, Some(&b1.dbg), Some(&sp), Some(b1.bg_tiles));
-    assert!(checks.iter().all(|c| c.status == "pass"), "checks: {checks:?}");
+    for (tag, idea, genre, mapper) in cases {
+        let sp = spec::plan(idea, Some(7));
+        assert_eq!(sp.genre, genre);
+        assert_eq!(sp.mapper, mapper);
+        let b1 = build::build_rom(&sp, None, None).unwrap_or_else(|e| panic!("{tag}: {e}"));
+        let b2 = build::build_rom(&sp, None, None).unwrap();
+        assert_eq!(b1.sha256, b2.sha256, "{tag} not deterministic");
+        let rom_path = dir.join(format!("{tag}.nes"));
+        let shot_path = dir.join(format!("{tag}.png"));
+        fs::write(&rom_path, &b1.rom).unwrap();
+        let rep = validate::validate_rom(&rom_path, Some(&b1.dbg), Some(&sp), Some(b1.bg_tiles), Some(&shot_path)).unwrap();
+        assert!(rep.passed, "{tag} failed validation: {rep:#?}");
+        let m = rep.metrics.as_ref().unwrap();
+        assert!(m.hit_main_loop, "{tag} missed main_loop");
+        assert_eq!(m.state_play, Some(1), "{tag} missed ST_PLAY");
+        assert!(!m.bad_palette, "{tag} bad palette");
+        assert!(m.max_scanline_sprites <= 8, "{tag} >8 sprites/scanline: {m:?}");
+        assert!(fs::metadata(&shot_path).unwrap().len() > 100);
+        if tag == "plat_nrom" {
+            let md = validate::format_markdown(&rep);
+            assert!(md.contains("PASS") && md.contains("Screenshot:"));
+        }
+    }
+
+    // Build custom level error cases (0 levels, >4 on NROM).
+    let sp = spec::plan("simple platformer with a cat", Some(1));
+    assert!(build::build_rom(&sp, Some(vec![]), None).is_err());
+    let lv = level::Level::generate(1, 0, 2, false);
+    assert!(build::build_rom(&sp, Some(vec![lv.clone(); 5]), None).is_err());
+
+    // Static validator error branches + missing Mesen warning path.
+    assert!(validate::validate_static(&[0u8; 4], None, None, None)[0].status == "fail");
+    let mut bad_nrom = vec![0u8; 16];
+    bad_nrom[0..4].copy_from_slice(b"NES\x1a");
+    bad_nrom[4] = 1;
+    assert!(validate::validate_static(&bad_nrom, None, None, None)[0].status == "fail");
+    let mut bad_m30 = vec![0u8; 16];
+    bad_m30[0..4].copy_from_slice(b"NES\x1a");
+    bad_m30[6] = 0xE0;
+    bad_m30[7] = 0x10;
+    assert!(validate::validate_static(&bad_m30, None, None, None)[0].status == "fail");
+    let mut bad_map = vec![0u8; 16];
+    bad_map[0..4].copy_from_slice(b"NES\x1a");
+    bad_map[6] = 0x40;
+    assert!(validate::validate_static(&bad_map, None, None, None)[0].status == "fail");
+
+    let nrom_rom = dir.join("plat_nrom.nes");
+    let warn_rep = validate::validate_rom_with_mesen(&nrom_rom, None, None, None, "platformer", None, None).unwrap();
+    assert!(warn_rep.passed);
+    assert!(warn_rep.checks.iter().any(|c| c.name == "emulator" && c.status == "warn"));
+
+    // Arbitrary ROM validation without .dbg symbols.
+    let nosym = validate::validate_rom(&nrom_rom, None, None, None, None).unwrap();
+    assert!(nosym.passed);
+
+    // Bad Mesen executable fails gracefully.
+    let bad_mesen = validate::validate_rom_with_mesen(&nrom_rom, None, None, None, "platformer", None, Some(Path::new("/bin/true"))).unwrap();
+    assert!(!bad_mesen.passed);
+
+    // Bad palette + tight tile budget static checks.
+    let mut raw = fs::read(&nrom_rom).unwrap();
+    let sp_dbg = build::build_rom(&sp, None, None).unwrap();
+    assert!(validate::validate_static(&raw, Some(&sp_dbg.dbg), Some(&sp), Some(300)).iter().any(|c| c.status == "fail"));
+    raw[16 + 0x7FFC] = 0x00;
+    raw[16 + 0x7FFD] = 0x00;
+    assert!(validate::validate_static(&raw, None, None, None).iter().any(|c| c.name == "vectors" && c.status == "fail"));
+
+    // Corrupt palette byte inside ROM.
+    let mut raw2 = fs::read(&nrom_rom).unwrap();
+    let syms = validate::parse_dbg_symbols(&sp_dbg.dbg);
+    let pal_off = 16 + (syms["PALETTES"] as usize - 0x8000);
+    raw2[pal_off + 1] = 0x0D;
+    assert!(validate::validate_static(&raw2, Some(&sp_dbg.dbg), None, None).iter().any(|c| c.name == "palette_rom" && c.status == "fail"));
+
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn build_with_custom_level_succeeds() {
-    let sp: spec::GameSpec = serde_json::from_str(&fs::read_to_string("examples/cat.json").unwrap()).unwrap();
-    let lv = level::Level::parse(&fs::read_to_string("examples/level1.txt").unwrap()).unwrap();
-    let out = build::build_rom(&sp, Some(vec![lv]), None).expect("custom level build");
-    let checks = validate::validate_static(&out.rom, Some(&out.dbg), Some(&sp), Some(out.bg_tiles));
-    assert!(checks.iter().all(|c| c.status == "pass"), "checks: {checks:?}");
-}
-
-#[test]
-fn mesen2_end_to_end_validation() {
-    assert!(validate::find_mesen().is_some(), "Mesen 2 expected for end-to-end validation test");
+fn preview_hardware_mcp_and_cli_coverage() {
+    let dir = tmp_dir("extras");
     let sp = spec::plan("simple platformer with a cat collecting fish", Some(7));
-    let out = build::build_rom(&sp, None, None).expect("build rom");
-
-    let tmp = std::env::temp_dir().join(format!("nes_forge_test_{}", std::process::id()));
-    let _ = fs::remove_dir_all(&tmp);
-    fs::create_dir_all(&tmp).unwrap();
-    let rom_path = tmp.join("cat.nes");
-    let shot_path = tmp.join("cat.png");
+    let out = build::build_rom(&sp, None, None).unwrap();
+    let rom_path = dir.join("cat.nes");
+    let dbg_path = dir.join("cat.dbg");
     fs::write(&rom_path, &out.rom).unwrap();
+    fs::write(&dbg_path, &out.dbg).unwrap();
 
-    let rep = validate::validate_rom(&rom_path, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), Some(&shot_path))
-        .expect("mesen validation");
+    // Preview PNG + animated GIF.
+    assert_eq!(preview::PreviewFormat::from_arg(None, Path::new("a.png")).unwrap(), preview::PreviewFormat::Png);
+    assert_eq!(preview::PreviewFormat::from_arg(None, Path::new("a.gif")).unwrap(), preview::PreviewFormat::Gif);
+    assert!(preview::PreviewFormat::from_arg(Some("bmp"), Path::new("a.bmp")).is_err());
 
-    let png_len = fs::metadata(&shot_path).map(|m| m.len()).unwrap_or(0);
-    let _ = fs::remove_dir_all(&tmp);
+    let png_out = dir.join("prev.png");
+    let gif_out = dir.join("prev.gif");
+    let p_png = preview::capture_preview(&rom_path, &png_out, preview::PreviewFormat::Png, "platformer", 1, None).unwrap();
+    assert!(p_png.bytes > 100);
+    let p_gif = preview::capture_preview(&rom_path, &gif_out, preview::PreviewFormat::Gif, "platformer", 4, None).unwrap();
+    assert_eq!(p_gif.frames, 4);
+    assert_eq!(&fs::read(&gif_out).unwrap()[0..6], b"GIF89a");
+    assert!(preview::capture_preview(&rom_path, &dir.join("x.png"), preview::PreviewFormat::Png, "top-down", 1, Some(Path::new("/bin/true"))).is_err());
 
-    assert!(rep.passed, "validation failed: {rep:#?}");
-    let m = rep.metrics.expect("metrics present");
-    assert!(m.hit_main_loop, "did not reach main_loop");
-    assert_eq!(m.state_play, Some(1), "did not enter ST_PLAY");
-    assert!(m.x_right.unwrap() > m.x0.unwrap(), "did not move right: {m:?}");
-    assert!(m.min_y_jump.unwrap() < m.y0.unwrap(), "did not jump: {m:?}");
-    assert!(m.x_left.unwrap() < m.x_right.unwrap(), "did not move left: {m:?}");
-    assert!(m.max_scanline_sprites <= 8, "exceeded 8 sprites/scanline: {m:?}");
-    assert_eq!(m.lag_cnt, Some(0), "unexpected lag frames: {m:?}");
-    assert!(!m.bad_palette, "illegal palette RAM entry");
-    assert!(png_len > 100, "screenshot PNG missing or empty ({png_len} bytes)");
+    // Hardware CRT + flash guides.
+    assert!(hardware::FlashTarget::parse("everdrive").is_ok());
+    assert!(hardware::FlashTarget::parse("inl").is_ok());
+    assert!(hardware::FlashTarget::parse("powerpak").is_ok());
+    assert!(hardware::FlashTarget::parse("nesmaker").is_ok());
+    assert!(hardware::FlashTarget::parse("unknown").is_err());
+
+    let bad_crt = hardware::check_crt_safety(&[0x0D; 32], 2, 0, 250);
+    assert!(!bad_crt.passed);
+    assert!(bad_crt.checks.iter().any(|c| c.name == "crt_contrast" && c.status == "warn"));
+    assert!(bad_crt.checks.iter().any(|c| c.name == "crt_overscan" && c.status == "fail"));
+
+    let sp_m30 = spec::plan("platformer with a cat 6 levels", Some(3));
+    let out_m30 = build::build_rom(&sp_m30, None, None).unwrap();
+    let m30_path = dir.join("m30.nes");
+    fs::write(&m30_path, &out_m30.rom).unwrap();
+
+    for t in [hardware::FlashTarget::EverDrive, hardware::FlashTarget::InlRetro, hardware::FlashTarget::PowerPak, hardware::FlashTarget::NesMaker] {
+        let g = hardware::flash_plan(&rom_path, t, Some(&out.palettes)).unwrap();
+        assert!(hardware::format_flash_guide(&g).contains("Flash guide"));
+        let g2 = hardware::flash_plan(&m30_path, t, None).unwrap();
+        if t == hardware::FlashTarget::PowerPak {
+            assert!(!g2.compatible);
+        }
+    }
+    let bad_hdr = dir.join("bad.nes");
+    fs::write(&bad_hdr, b"nope").unwrap();
+    assert!(hardware::flash_plan(&bad_hdr, hardware::FlashTarget::EverDrive, None).is_err());
+
+    let mut weird_mapper = out.rom.clone();
+    weird_mapper[6] = 0x40;
+    let wm_path = dir.join("wm.nes");
+    fs::write(&wm_path, &weird_mapper).unwrap();
+    assert!(!hardware::flash_plan(&wm_path, hardware::FlashTarget::EverDrive, None).unwrap().compatible);
+
+    // MCP server coverage.
+    assert_eq!(mcp::base64_encode(b"f"), "Zg==");
+    assert_eq!(mcp::base64_encode(b"fo"), "Zm8=");
+    assert_eq!(mcp::base64_encode(b"foo"), "Zm9v");
+    assert!(mcp::handle_line("").is_none());
+    assert!(mcp::handle_line("{bad").unwrap().contains("-32700"));
+    assert!(mcp::handle_line(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}).to_string()).is_none());
+    assert!(mcp::handle_line(&json!({"jsonrpc":"2.0","id":1,"method":"initialize"}).to_string()).unwrap().contains("nes-forge"));
+    assert!(mcp::handle_line(&json!({"jsonrpc":"2.0","id":2,"method":"ping"}).to_string()).unwrap().contains("{}"));
+    assert!(mcp::handle_line(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}).to_string()).unwrap().contains("nes_forge_preview"));
+    assert!(mcp::handle_line(&json!({"jsonrpc":"2.0","id":4,"method":"unknown"}).to_string()).unwrap().contains("-32601"));
+
+    let mcp_rom = dir.join("mcp.nes");
+    let mcp_gif = dir.join("mcp.png");
+    let reqs = [
+        json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"nes_forge_plan","arguments":{"idea":"cat collecting fish","seed":42}}}),
+        json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat collecting fish","assets":"examples/cat_sprite.png","levels":"examples/level1.txt","output":mcp_rom}}}),
+        json!({"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":mcp_rom}}}),
+        json!({"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":mcp_rom,"output":mcp_gif,"format":"png"}}}),
+        json!({"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"nes_forge_plan","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"spec":"bad","output":mcp_rom}}}),
+        json!({"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"output":mcp_rom}}}),
+        json!({"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","assets":"no.png","output":mcp_rom}}}),
+        json!({"jsonrpc":"2.0","id":19,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","levels":"no.txt","output":mcp_rom}}}),
+        json!({"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":mcp_rom,"output":"x.bmp","format":"bmp"}}}),
+        json!({"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"nope","arguments":{}}}),
+    ];
+    let mut input = String::new();
+    for r in &reqs {
+        input.push_str(&r.to_string());
+        input.push('\n');
+    }
+    let mut reader = Cursor::new(input);
+    let mut output_buf = Vec::new();
+    mcp::serve(&mut reader, &mut output_buf).unwrap();
+    let lines: Vec<Value> = String::from_utf8(output_buf).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines.len(), reqs.len());
+    assert_eq!(lines[0]["result"]["isError"], false);
+    assert_eq!(lines[1]["result"]["isError"], false);
+    assert_eq!(lines[2]["result"]["isError"], false);
+    assert_eq!(lines[3]["result"]["isError"], false);
+    assert!(lines[4..].iter().all(|l| l["result"]["isError"] == true));
+
+    // CLI module coverage.
+    let spec_out = dir.join("spec.json");
+    let rom_out = dir.join("cli.nes");
+    let rep_md = dir.join("rep.md");
+    let rep_json = dir.join("rep.json");
+    let shot = dir.join("cli.png");
+    let os = |a: &[&str]| -> Vec<std::ffi::OsString> { a.iter().map(std::ffi::OsString::from).collect() };
+    assert!(cli::run_args(&os(&["nes-forge", "plan", "--idea", "cat collecting fish", "-o", spec_out.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "plan", "--idea", "cat collecting fish"])).unwrap());
+    assert!(cli::run_args(&os(&[
+        "nes-forge", "build", "--spec", spec_out.to_str().unwrap(),
+        "--assets", "examples/cat_sprite.png", "--levels", "examples/level1.json",
+        "--seed", "9", "--genre", "platformer", "--mapper", "nrom",
+        "--source", dir.join("src_out").to_str().unwrap(),
+        "-o", rom_out.to_str().unwrap(), "--validate",
+        "--screenshot", shot.to_str().unwrap(), "--report", rep_md.to_str().unwrap(),
+    ])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "validate", rom_out.to_str().unwrap(), "--dbg", dbg_path.to_str().unwrap(), "--report", rep_json.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "validate", rom_out.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "preview", rom_out.to_str().unwrap(), "-o", dir.join("c.png").to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "flash", rom_out.to_str().unwrap(), "--target", "everdrive"])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "flash", rom_out.to_str().unwrap(), "--target", "everdrive", "--json"])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "build"])).is_err());
+
+    // Real binary smoke check via CARGO_BIN_EXE_nes-forge.
+    let bin = env!("CARGO_BIN_EXE_nes-forge");
+    let st = Command::new(bin).args(["plan", "--idea", "cat"]).status().unwrap();
+    assert!(st.success());
+    let st_err = Command::new(bin).args(["build"]).status().unwrap();
+    assert!(!st_err.success());
+
+    let _ = fs::remove_dir_all(&dir);
 }

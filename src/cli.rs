@@ -1,0 +1,252 @@
+//! CLI command parsing and dispatch (separated from `main.rs` for full test coverage).
+use crate::{art, build, hardware, level, mcp, png_import, preview, spec, validate};
+use clap::{Parser, Subcommand};
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+#[derive(Parser)]
+#[command(name = "nes-forge", version, about = "Generate playable NES ROMs from a one-line idea")]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Convert a natural-language idea into a deterministic GameSpec JSON
+    Plan {
+        #[arg(long)]
+        idea: String,
+        #[arg(long)]
+        seed: Option<u64>,
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+    },
+    /// Build a playable iNES/NES 2.0 (.nes) ROM from an idea or GameSpec JSON
+    Build {
+        #[arg(long, conflicts_with = "spec")]
+        idea: Option<String>,
+        #[arg(long, conflicts_with = "idea")]
+        spec: Option<PathBuf>,
+        #[arg(long)]
+        assets: Option<PathBuf>,
+        #[arg(long)]
+        levels: Option<PathBuf>,
+        #[arg(long, short, default_value = "out.nes")]
+        output: PathBuf,
+        #[arg(long)]
+        genre: Option<String>,
+        #[arg(long)]
+        mapper: Option<String>,
+        #[arg(long)]
+        seed: Option<u64>,
+        #[arg(long)]
+        source: Option<PathBuf>,
+        #[arg(long)]
+        validate: bool,
+        #[arg(long)]
+        screenshot: Option<PathBuf>,
+        #[arg(long)]
+        report: Option<PathBuf>,
+    },
+    /// Validate an existing .nes ROM (static checks, CRT checks, headless Mesen 2)
+    Validate {
+        rom: PathBuf,
+        #[arg(long)]
+        dbg: Option<PathBuf>,
+        #[arg(long, default_value = "platformer")]
+        genre: String,
+        #[arg(long)]
+        screenshot: Option<PathBuf>,
+        #[arg(long)]
+        report: Option<PathBuf>,
+    },
+    /// Capture a PNG screenshot or animated GIF preview from a ROM via Mesen 2
+    Preview {
+        rom: PathBuf,
+        #[arg(long, short)]
+        output: PathBuf,
+        #[arg(long)]
+        format: Option<String>,
+        #[arg(long, default_value = "platformer")]
+        genre: String,
+        #[arg(long, default_value_t = 12)]
+        frames: usize,
+    },
+    /// Generate flash-cart instructions and CRT safety checks for real NES hardware
+    Flash {
+        rom: PathBuf,
+        #[arg(long, default_value = "everdrive")]
+        target: String,
+        #[arg(long)]
+        dbg: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run the JSON-RPC 2.0 MCP server over stdio
+    Mcp,
+}
+
+fn read_text(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(crate::io_err)
+}
+
+fn write_bytes(path: &Path, data: &[u8]) -> Result<(), String> {
+    crate::ensure_parent(path)?;
+    fs::write(path, data).map_err(crate::io_err)
+}
+
+fn write_report(path: &Path, rep: &validate::ValidationReport) -> Result<(), String> {
+    let content = if path.extension().and_then(|s| s.to_str()) == Some("md") {
+        validate::format_markdown(rep)
+    } else {
+        serde_json::to_string_pretty(rep).unwrap()
+    };
+    write_bytes(path, content.as_bytes())
+}
+
+fn print_report(rep: &validate::ValidationReport) {
+    println!("Validation: {}", if rep.passed { "PASS" } else { "FAIL" });
+    for c in &rep.checks {
+        println!("  [{}] {}: {}", c.status.to_uppercase(), c.name, c.detail);
+    }
+    if let Some(ref p) = rep.screenshot {
+        println!("  Screenshot: {p}");
+    }
+}
+
+pub fn run_args(args: &[OsString]) -> Result<bool, String> {
+    let cli = Cli::try_parse_from(args).map_err(|e| e.to_string())?;
+    match cli.command {
+        Commands::Plan { idea, seed, output } => {
+            let sp = spec::plan(&idea, seed);
+            let json = serde_json::to_string_pretty(&sp).unwrap();
+            match output {
+                Some(path) => {
+                    write_bytes(&path, format!("{json}\n").as_bytes())?;
+                    println!("Wrote GameSpec to {}", path.display());
+                }
+                None => println!("{json}"),
+            }
+            Ok(true)
+        }
+        Commands::Build { idea, spec: spec_path, assets, levels, output, genre, mapper, seed, source, validate: do_val, screenshot, report } => {
+            let mut sp = match (idea, spec_path) {
+                (Some(ref i), None) => spec::plan(i, seed),
+                (None, Some(ref p)) => {
+                    let raw = read_text(p)?;
+                    let mut parsed: spec::GameSpec = serde_json::from_str(&raw).map_err(|e| format!("parse {}: {e}", p.display()))?;
+                    if let Some(sd) = seed {
+                        parsed.seed = sd;
+                    }
+                    parsed
+                }
+                _ => return Err("provide either --idea or --spec".into()),
+            };
+            if let Some(g) = genre {
+                sp.genre = g;
+                sp.mirroring = if sp.genre == "top-down" { "horizontal" } else { "vertical" }.into();
+            }
+            if let Some(m) = mapper {
+                sp.mapper = m;
+            }
+            for note in &sp.notes {
+                eprintln!("note: {note}");
+            }
+
+            let backdrop = art::find(art::THEMES, &sp.theme, |t| t.name).map(|t| t.backdrop).unwrap_or(0x0F);
+            let ov = match assets {
+                Some(ref p) => Some(png_import::load_assets(p, backdrop)?),
+                None => None,
+            };
+            let custom_levels = match levels {
+                Some(ref p) => Some(level::Level::parse_many(&read_text(p)?, &sp.genre)?),
+                None => None,
+            };
+
+            let out = build::build_rom_with_assets(&sp, custom_levels, ov.as_ref(), source.as_deref())?;
+            write_bytes(&output, &out.rom)?;
+
+            let enemy_str = sp.enemies.first().map(|s| s.as_str()).unwrap_or("none");
+            println!(
+                "Built {} ({} bytes, {} / {})\n  title: {}\n  cast: {} / {} / {} ({} theme)\n  levels: {}, BG tiles: {}/256, sprite tiles: {}\n  sha256: {}",
+                output.display(),
+                out.rom.len(),
+                out.genre,
+                out.mapper,
+                sp.title,
+                sp.player.sprite,
+                sp.collectibles[0],
+                enemy_str,
+                sp.theme,
+                out.levels,
+                out.bg_tiles,
+                out.spr_tiles,
+                out.sha256
+            );
+
+            if do_val || screenshot.is_some() || report.is_some() {
+                let rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
+                print_report(&rep);
+                if let Some(ref rp) = report {
+                    write_report(rp, &rep)?;
+                }
+                return Ok(rep.passed);
+            }
+            Ok(true)
+        }
+        Commands::Validate { rom, dbg, genre, screenshot, report } => {
+            let dbg_text = match dbg {
+                Some(ref p) => Some(read_text(p)?),
+                None => fs::read_to_string(rom.with_extension("dbg")).ok(),
+            };
+            let rep = validate::validate_rom_with_mesen(
+                &rom,
+                dbg_text.as_deref(),
+                None,
+                None,
+                &genre,
+                screenshot.as_deref(),
+                validate::find_mesen().as_deref(),
+            )?;
+            print_report(&rep);
+            if let Some(ref rp) = report {
+                write_report(rp, &rep)?;
+            }
+            Ok(rep.passed)
+        }
+        Commands::Preview { rom, output, format, genre, frames } => {
+            let fmt = preview::PreviewFormat::from_arg(format.as_deref(), &output)?;
+            let prev = preview::capture_preview(&rom, &output, fmt, &genre, frames, None)?;
+            println!("Wrote preview {} ({} frame(s), {} bytes)", prev.path.display(), prev.frames, prev.bytes);
+            Ok(true)
+        }
+        Commands::Flash { rom, target, dbg, json } => {
+            let tgt = hardware::FlashTarget::parse(&target)?;
+            let dbg_text = match dbg {
+                Some(ref p) => fs::read_to_string(p).ok(),
+                None => fs::read_to_string(rom.with_extension("dbg")).ok(),
+            };
+            let raw_rom = fs::read(&rom).ok();
+            let pals = match (raw_rom.as_deref(), dbg_text.as_deref()) {
+                (Some(r), Some(d)) => validate::extract_rom_palettes(r, d),
+                _ => None,
+            };
+            let guide = hardware::flash_plan(&rom, tgt, pals.as_ref())?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&guide).unwrap());
+            } else {
+                print!("{}", hardware::format_flash_guide(&guide));
+            }
+            Ok(guide.compatible && guide.crt.passed)
+        }
+        Commands::Mcp => {
+            let stdin = io::stdin();
+            let stdout = io::stdout();
+            mcp::serve(&mut stdin.lock(), &mut stdout.lock())?;
+            Ok(true)
+        }
+    }
+}

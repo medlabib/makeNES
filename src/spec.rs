@@ -11,7 +11,10 @@ pub struct Player {
 
 impl Default for Player {
     fn default() -> Self {
-        Player { sprite: "cat".into(), abilities: vec!["run".into(), "jump".into(), "stomp".into(), "collect".into()] }
+        Player {
+            sprite: "cat".into(),
+            abilities: vec!["run".into(), "jump".into(), "stomp".into(), "collect".into()],
+        }
     }
 }
 
@@ -58,34 +61,49 @@ impl Default for GameSpec {
 
 impl GameSpec {
     pub fn validate(&self) -> Result<(), String> {
-        if self.genre != "platformer" {
-            return Err(format!("genre '{}' is not implemented yet (phase 1 supports: platformer)", self.genre));
+        if !["platformer", "top-down", "shmup"].contains(&self.genre.as_str()) {
+            return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup)", self.genre));
         }
-        if self.mapper != "nrom" {
-            return Err(format!("mapper '{}' is not implemented yet (phase 1 supports: nrom)", self.mapper));
+        if !["nrom", "unrom512"].contains(&self.mapper.as_str()) {
+            return Err(format!("unknown mapper '{}' (supported: nrom, unrom512)", self.mapper));
         }
-        if self.mirroring != "vertical" {
+        if self.genre == "top-down" {
+            if !["horizontal", "vertical"].contains(&self.mirroring.as_str()) {
+                return Err("mirroring must be 'horizontal' or 'vertical'".into());
+            }
+        } else if self.mirroring != "vertical" {
             return Err("horizontal scrolling requires vertical mirroring".into());
         }
-        if !(1..=4).contains(&self.levels) {
-            return Err("levels must be 1..=4 for NROM".into());
+        if !(1..=16).contains(&self.levels) {
+            return Err("levels must be 1..=16".into());
+        }
+        if self.mapper == "nrom" && self.levels > 4 {
+            return Err("NROM holds at most 4 levels; use mapper 'unrom512'".into());
         }
         if !(2..=8).contains(&self.screens) {
             return Err("screens must be 2..=8".into());
         }
         let names = |l: &[art::Actor]| l.iter().map(|a| a.name).collect::<Vec<_>>().join(", ");
         art::find(art::PLAYERS, &self.player.sprite, |a| a.name)
-            .ok_or(format!("unknown player sprite '{}' (have: {})", self.player.sprite, names(art::PLAYERS)))?;
-        for e in &self.enemies {
-            art::find(art::ENEMIES, e, |a| a.name).ok_or(format!("unknown enemy '{e}' (have: {})", names(art::ENEMIES)))?;
-        }
+            .ok_or_else(|| format!("unknown player sprite '{}' (have: {})", self.player.sprite, names(art::PLAYERS)))?;
         if self.enemies.len() > 1 {
-            return Err("phase 1 supports one enemy type per game".into());
+            return Err("only one enemy type per game is supported".into());
+        }
+        if let Some(e) = self.enemies.first() {
+            art::find(art::ENEMIES, e, |a| a.name)
+                .ok_or_else(|| format!("unknown enemy '{e}' (have: {})", names(art::ENEMIES)))?;
         }
         let item = self.collectibles.first().ok_or("need one collectible")?;
-        art::find(art::ITEMS, item, |i| i.name).ok_or(format!("unknown collectible '{item}'"))?;
-        art::find(art::THEMES, &self.theme, |t| t.name).ok_or(format!("unknown theme '{}'", self.theme))?;
+        art::find(art::ITEMS, item, |i| i.name)
+            .ok_or_else(|| format!("unknown collectible '{item}'"))?;
+        art::find(art::THEMES, &self.theme, |t| t.name)
+            .ok_or_else(|| format!("unknown theme '{}'", self.theme))?;
         Ok(())
+    }
+
+    /// Return the effective mirroring flag byte (0 = horizontal, 1 = vertical).
+    pub fn mirroring_bit(&self) -> u8 {
+        if self.mirroring == "vertical" { 1 } else { 0 }
     }
 }
 
@@ -105,33 +123,58 @@ pub fn sanitize_title(s: &str) -> String {
 }
 
 fn pick<'a, T>(words: &[String], list: &'a [T], kw: impl Fn(&T) -> &'static [&'static str]) -> Option<&'a T> {
-    list.iter().find(|t| kw(t).iter().any(|k| words.iter().any(|w| w.trim_end_matches('s') == *k || w == k)))
+    list.iter()
+        .find(|t| kw(t).iter().any(|k| words.iter().any(|w| w.trim_end_matches('s') == *k || w == k)))
 }
 
-fn number(w: &str) -> Option<u8> {
+fn parse_number(w: &str) -> Option<u8> {
     match w {
         "one" | "single" | "a" => Some(1),
         "two" => Some(2),
         "three" => Some(3),
         "four" => Some(4),
-        "five" | "six" | "seven" | "eight" | "nine" | "ten" => Some(9),
+        "five" => Some(5),
+        "six" => Some(6),
+        "seven" => Some(7),
+        "eight" => Some(8),
+        "nine" => Some(9),
+        "ten" => Some(10),
         _ => w.parse().ok(),
     }
 }
 
-/// Deterministic idea -> GameSpec.
+/// Deterministic idea -> GameSpec across all 3 genres and both mappers.
 pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
     let lower = idea.to_lowercase();
     let words: Vec<String> =
         lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect();
-    let mut s = GameSpec { seed: seed.unwrap_or_else(|| fnv1a(idea) & 0xFFFF_FFFF), ..Default::default() };
+    let mut s = GameSpec {
+        seed: seed.unwrap_or_else(|| fnv1a(idea) & 0xFFFF_FFFF),
+        ..Default::default()
+    };
 
-    for (kw, g) in [("shmup", "shmup"), ("shooter", "shmup"), ("shoot", "shmup"), ("top", "top-down"), ("rpg", "top-down"), ("zelda", "top-down")] {
-        if words.iter().any(|w| w == kw) {
-            s.notes.push(format!("idea suggests '{g}', which arrives in phase 3; generated a platformer instead"));
-            break;
-        }
+    if words.iter().any(|w| ["shmup", "shooter", "shoot", "bullet", "starfighter", "galaga", "spaceship"].contains(&w.as_str())) {
+        s.genre = "shmup".into();
+        s.theme = "space".into();
+        s.player.sprite = "ship".into();
+        s.player.abilities = vec!["move8".into(), "shoot".into()];
+        s.enemies = vec!["ufo".into()];
+        s.collectibles = vec!["gem".into()];
+        s.screens = 4;
+    } else if words.iter().any(|w| ["topdown", "rpg", "zelda", "dungeon", "adventure"].contains(&w.as_str()))
+        || lower.contains("top-down")
+        || lower.contains("top down")
+    {
+        s.genre = "top-down".into();
+        s.theme = "cave".into();
+        s.player.sprite = "knight".into();
+        s.player.abilities = vec!["move4".into(), "talk".into(), "unlock".into(), "attack".into(), "collect".into()];
+        s.enemies = vec!["ghost".into()];
+        s.collectibles = vec!["gem".into()];
+        s.mirroring = "horizontal".into();
+        s.screens = 2;
     }
+
     if let Some(p) = pick(&words, art::PLAYERS, |a| a.keywords) {
         s.player.sprite = p.name.into();
     }
@@ -147,22 +190,27 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
     if let Some(t) = pick(&words, art::THEMES, |t| t.keywords) {
         s.theme = t.name.into();
     }
+
     for (i, w) in words.iter().enumerate() {
         if ["level", "levels", "stage", "stages", "world", "worlds"].contains(&w.as_str()) && i > 0 {
-            if let Some(n) = number(&words[i - 1]) {
-                if n > 4 {
-                    s.notes.push("NROM holds at most 4 levels; clamped (more levels need mapper 30, phase 2)".into());
+            if let Some(n) = parse_number(&words[i - 1]) {
+                s.levels = n.clamp(1, 16);
+                if n > 16 {
+                    s.notes.push("max 16 levels supported; clamped".into());
                 }
-                s.levels = n.clamp(1, 4);
             }
         }
+    }
+    if s.levels > 4 || words.iter().any(|w| ["unrom", "unrom512", "mapper30"].contains(&w.as_str())) || lower.contains("mapper 30") {
+        s.mapper = "unrom512".into();
+        s.notes.push("selected UNROM 512 (mapper 30) with CHR-RAM".into());
     }
     if words.iter().any(|w| ["long", "epic", "huge", "big"].contains(&w.as_str())) {
         s.screens = 8;
     } else if words.iter().any(|w| ["short", "tiny", "quick", "small", "simple"].contains(&w.as_str())) {
-        s.screens = 3;
+        s.screens = if s.genre == "top-down" { 2 } else { 3 };
     }
-    // Title: quoted text wins, else derived from the cast.
+
     let quoted = idea.split('"').nth(1).filter(|q| !q.trim().is_empty());
     let title = match quoted {
         Some(q) => q.to_string(),

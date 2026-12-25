@@ -1,7 +1,7 @@
-//! Deterministic NROM ROM builder invoking ca65 + ld65.
-use crate::art;
+//! Deterministic NROM & UNROM 512 (Mapper 30) ROM builder invoking ca65 + ld65.
 use crate::chr;
 use crate::level::Level;
+use crate::png_import::AssetOverrides;
 use crate::spec::GameSpec;
 use std::fmt::Write as _;
 use std::fs;
@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-const ENGINE_ASM: &str = include_str!("../asm/engine.s");
+const PLATFORMER_ASM: &str = include_str!("../asm/platformer.s");
+const TOPDOWN_ASM: &str = include_str!("../asm/topdown.s");
+const SHMUP_ASM: &str = include_str!("../asm/shmup.s");
 const NROM_CFG: &str = include_str!("../asm/nrom.cfg");
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -21,6 +23,9 @@ pub struct BuildOutput {
     pub bg_tiles: usize,
     pub spr_tiles: usize,
     pub levels: usize,
+    pub mapper: String,
+    pub genre: String,
+    pub palettes: [u8; 32],
 }
 
 fn format_bytes(out: &mut String, label: &str, data: &[u8]) {
@@ -64,13 +69,70 @@ fn make_temp_dir(prefix: &str) -> Result<PathBuf, String> {
     let id = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("{prefix}_{}_{id}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).map_err(|e| format!("failed to create temp dir {}: {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(crate::io_err)?;
     Ok(dir)
 }
 
-fn emit_data_inc(spec: &GameSpec, chr: &chr::ChrData, levels: &[Level]) -> String {
+/// Choose a valid power-of-2 16 KB PRG bank count for UNROM 512 (4, 8, 16, or 32).
+pub fn choose_prg_banks(num_levels: usize) -> usize {
+    // Bank 0 holds 8 KB CHR_DATA (up to 6 levels fit in remaining 8 KB);
+    // banks 1..=N-2 hold up to 12 levels each; last bank is fixed CODE/RODATA.
+    let mut banks = 4usize;
+    while banks < 32 {
+        let cap = 6 + (banks - 2) * 12;
+        if num_levels <= cap {
+            return banks;
+        }
+        banks *= 2;
+    }
+    32
+}
+
+/// Assign each level index to a switchable 16 KB PRG bank.
+pub fn level_banks(num_levels: usize) -> Vec<u8> {
+    (0..num_levels)
+        .map(|i| {
+            if i < 6 {
+                0
+            } else {
+                (1 + (i - 6) / 12) as u8
+            }
+        })
+        .collect()
+}
+
+fn make_unrom512_cfg(prg_banks: usize) -> String {
+    let mut s = String::new();
+    s.push_str("MEMORY {\n");
+    s.push_str("    ZP:   start = $0000, size = $0100, type = rw, file = \"\";\n");
+    s.push_str("    OAMM: start = $0200, size = $0100, type = rw, file = \"\";\n");
+    s.push_str("    RAM:  start = $0300, size = $0100, type = rw, file = \"\";\n");
+    s.push_str("    LVL:  start = $0400, size = $0400, type = rw, file = \"\";\n");
+    s.push_str("    HDR:  start = $0000, size = $0010, type = ro, file = %O, fill = yes;\n");
+    for b in 0..prg_banks - 1 {
+        let _ = writeln!(s, "    PRG{b}: start = $8000, size = $4000, type = ro, file = %O, fill = yes, fillval = $FF;");
+    }
+    s.push_str("    FIX:  start = $C000, size = $4000, type = ro, file = %O, fill = yes, fillval = $FF;\n");
+    s.push_str("}\nSEGMENTS {\n");
+    s.push_str("    ZEROPAGE: load = ZP,   type = zp;\n");
+    s.push_str("    OAM:      load = OAMM, type = bss, align = $100;\n");
+    s.push_str("    BSS:      load = RAM,  type = bss;\n");
+    s.push_str("    LEVEL:    load = LVL,  type = bss;\n");
+    s.push_str("    HEADER:   load = HDR,  type = ro;\n");
+    s.push_str("    CHRDATA:  load = PRG0, type = ro;\n");
+    for b in 0..prg_banks - 1 {
+        let _ = writeln!(s, "    BANK{b}:    load = PRG{b}, type = ro, optional = yes;");
+    }
+    s.push_str("    CODE:     load = FIX,  type = ro;\n");
+    s.push_str("    RODATA:   load = FIX,  type = ro;\n");
+    s.push_str("    VECTORS:  load = FIX,  type = ro, start = $FFFA;\n");
+    s.push_str("}\n");
+    s
+}
+
+fn emit_data_inc(spec: &GameSpec, chr: &chr::ChrData, levels: &[Level], bank_map: Option<&[u8]>) -> String {
     let mut s = String::with_capacity(16384);
-    let title = spec.title.replace('"', "").replace('\\', "");
+    let title = spec.title.replace(['"', '\\'], "");
     let _ = writeln!(s, "TITLE_STR: .byte \"{title}\", 0\n");
 
     format_bytes(&mut s, "PALETTES", &chr.palettes);
@@ -80,17 +142,20 @@ fn emit_data_inc(spec: &GameSpec, chr: &chr::ChrData, levels: &[Level]) -> Strin
     format_u8_table(&mut s, "MT_TR", &chr.mt_tr);
     format_u8_table(&mut s, "MT_BL", &chr.mt_bl);
     format_u8_table(&mut s, "MT_BR", &chr.mt_br);
-    format_u8_table(&mut s, "MT_COL", &art::MT_COLLISION);
-    format_u8_table(&mut s, "MT_PAL", &art::MT_PALETTE);
+    format_u8_table(&mut s, "MT_COL", &chr.mt_col);
+    format_u8_table(&mut s, "MT_PAL", &chr.mt_pal);
     s.push('\n');
 
     let n = levels.len();
     let cols: Vec<u8> = levels.iter().map(|l| l.cols() as u8).collect();
-    let maxcam_lo: Vec<u8> = levels.iter().map(|l| ((l.cols().saturating_sub(16)) * 16 & 0xFF) as u8).collect();
-    let maxcam_hi: Vec<u8> = levels.iter().map(|l| (((l.cols().saturating_sub(16)) * 16 >> 8) & 0xFF) as u8).collect();
+    let maxcam_lo: Vec<u8> = levels.iter().map(|l| (((l.cols().saturating_sub(16)) * 16) & 0xFF) as u8).collect();
+    let maxcam_hi: Vec<u8> = levels.iter().map(|l| ((((l.cols().saturating_sub(16)) * 16) >> 8) & 0xFF) as u8).collect();
     let start_col: Vec<u8> = levels.iter().map(|l| l.start.0).collect();
     let start_row: Vec<u8> = levels.iter().map(|l| l.start.1).collect();
 
+    if let Some(bm) = bank_map {
+        format_u8_table(&mut s, "LVL_BANK", bm);
+    }
     format_sym_table(&mut s, "LVL_DATA_LO", n, "LVL_DATA_", false);
     format_sym_table(&mut s, "LVL_DATA_HI", n, "LVL_DATA_", true);
     format_u8_table(&mut s, "LVL_COLS", &cols);
@@ -103,6 +168,9 @@ fn emit_data_inc(spec: &GameSpec, chr: &chr::ChrData, levels: &[Level]) -> Strin
     s.push('\n');
 
     for (i, lv) in levels.iter().enumerate() {
+        if let Some(bm) = bank_map {
+            let _ = writeln!(s, ".segment \"BANK{}\"", bm[i]);
+        }
         format_bytes(&mut s, &format!("LVL_DATA_{i}"), &lv.encode());
         let mut ent_bytes = Vec::with_capacity(lv.ents.len() * 2 + 1);
         for &(c, r) in &lv.ents {
@@ -113,7 +181,22 @@ fn emit_data_inc(spec: &GameSpec, chr: &chr::ChrData, levels: &[Level]) -> Strin
         format_bytes(&mut s, &format!("LVL_ENT_{i}"), &ent_bytes);
         s.push('\n');
     }
+    if bank_map.is_some() {
+        s.push_str(".segment \"RODATA\"\n");
+    }
     s
+}
+
+fn run_tool(bin: &str, args: &[&str], workdir: &Path) -> Result<(), String> {
+    let out = Command::new(bin)
+        .args(args)
+        .current_dir(workdir)
+        .output()
+        .map_err(|e| format!("failed to run {bin}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("{bin} failed:\n{}", String::from_utf8_lossy(&out.stderr)));
+    }
+    Ok(())
 }
 
 pub fn build_rom(
@@ -121,59 +204,92 @@ pub fn build_rom(
     custom_levels: Option<Vec<Level>>,
     source_dir: Option<&Path>,
 ) -> Result<BuildOutput, String> {
+    build_rom_with_assets(spec, custom_levels, None, source_dir)
+}
+
+pub fn build_rom_with_assets(
+    spec: &GameSpec,
+    custom_levels: Option<Vec<Level>>,
+    overrides: Option<&AssetOverrides>,
+    source_dir: Option<&Path>,
+) -> Result<BuildOutput, String> {
+    build_rom_with_tools(spec, custom_levels, overrides, source_dir, "ca65", "ld65")
+}
+
+pub fn build_rom_with_tools(
+    spec: &GameSpec,
+    custom_levels: Option<Vec<Level>>,
+    overrides: Option<&AssetOverrides>,
+    source_dir: Option<&Path>,
+    ca65_bin: &str,
+    ld65_bin: &str,
+) -> Result<BuildOutput, String> {
     spec.validate()?;
 
     let levels = match custom_levels {
         Some(ls) => {
-            if ls.is_empty() || ls.len() > 4 {
-                return Err(format!("custom levels count must be 1..=4, got {}", ls.len()));
+            if ls.is_empty() || ls.len() > 16 {
+                return Err(format!("custom levels count must be 1..=16, got {}", ls.len()));
+            }
+            if spec.mapper == "nrom" && ls.len() > 4 {
+                return Err("NROM holds at most 4 levels; use mapper 'unrom512'".into());
             }
             ls
         }
         None => (0..spec.levels as usize)
-            .map(|i| Level::generate(spec.seed, i, spec.screens as usize, !spec.enemies.is_empty()))
+            .map(|i| Level::generate_for_genre(&spec.genre, spec.seed, i, spec.screens as usize, !spec.enemies.is_empty()))
             .collect(),
     };
 
-    let chr = chr::build_chr(spec)?;
+    let chr = chr::build_chr(spec, overrides)?;
     let (workdir, cleanup) = match source_dir {
         Some(p) => {
-            fs::create_dir_all(p).map_err(|e| format!("failed to create {}: {e}", p.display()))?;
+            fs::create_dir_all(p).map_err(crate::io_err)?;
             (p.to_path_buf(), false)
         }
         None => (make_temp_dir("nes_forge_build")?, true),
     };
 
+    let asm_src = match spec.genre.as_str() {
+        "top-down" => TOPDOWN_ASM,
+        "shmup" => SHMUP_ASM,
+        _ => PLATFORMER_ASM,
+    };
+    let is_m30 = spec.mapper == "unrom512";
+    let prg_banks = if is_m30 { choose_prg_banks(levels.len()) } else { 2 };
+    let bank_map = if is_m30 { Some(level_banks(levels.len())) } else { None };
+    let cfg_src = if is_m30 {
+        make_unrom512_cfg(prg_banks)
+    } else {
+        NROM_CFG.to_string()
+    };
+
     let res = (|| -> Result<BuildOutput, String> {
-        let config_inc = format!("MIRRORING = 1\nNUM_LEVELS = {}\n", levels.len());
-        let data_inc = emit_data_inc(spec, &chr, &levels);
-
-        fs::write(workdir.join("engine.s"), ENGINE_ASM).map_err(|e| format!("write engine.s: {e}"))?;
-        fs::write(workdir.join("nrom.cfg"), NROM_CFG).map_err(|e| format!("write nrom.cfg: {e}"))?;
-        fs::write(workdir.join("chr.bin"), &chr.chr).map_err(|e| format!("write chr.bin: {e}"))?;
-        fs::write(workdir.join("config.inc"), config_inc).map_err(|e| format!("write config.inc: {e}"))?;
-        fs::write(workdir.join("data.inc"), data_inc).map_err(|e| format!("write data.inc: {e}"))?;
-
-        let ca65 = Command::new("ca65")
-            .args(["-g", "-o", "engine.o", "engine.s"])
-            .current_dir(&workdir)
-            .output()
-            .map_err(|e| format!("failed to run ca65 (install cc65): {e}"))?;
-        if !ca65.status.success() {
-            return Err(format!("ca65 failed:\n{}", String::from_utf8_lossy(&ca65.stderr)));
+        let mut config_inc = format!("MIRRORING = {}\nNUM_LEVELS = {}\n", spec.mirroring_bit(), levels.len());
+        if is_m30 {
+            let _ = writeln!(config_inc, "PRG_BANKS = {prg_banks}");
         }
+        let data_inc = emit_data_inc(spec, &chr, &levels, bank_map.as_deref());
 
-        let ld65 = Command::new("ld65")
-            .args(["-C", "nrom.cfg", "--dbgfile", "game.dbg", "-o", "game.nes", "engine.o"])
-            .current_dir(&workdir)
-            .output()
-            .map_err(|e| format!("failed to run ld65 (install cc65): {e}"))?;
-        if !ld65.status.success() {
-            return Err(format!("ld65 failed:\n{}", String::from_utf8_lossy(&ld65.stderr)));
-        }
+        let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
+            fs::write(workdir.join(name), bytes).map_err(crate::io_err)
+        };
+        write("engine.s", asm_src.as_bytes())?;
+        write("linker.cfg", cfg_src.as_bytes())?;
+        write("chr.bin", &chr.chr)?;
+        write("config.inc", config_inc.as_bytes())?;
+        write("data.inc", data_inc.as_bytes())?;
 
-        let rom = fs::read(workdir.join("game.nes")).map_err(|e| format!("read game.nes: {e}"))?;
-        let dbg = fs::read_to_string(workdir.join("game.dbg")).map_err(|e| format!("read game.dbg: {e}"))?;
+        let ca65_args: Vec<&str> = if is_m30 {
+            vec!["-g", "-D", "MAPPER_30=1", "-o", "engine.o", "engine.s"]
+        } else {
+            vec!["-g", "-o", "engine.o", "engine.s"]
+        };
+        run_tool(ca65_bin, &ca65_args, &workdir)?;
+        run_tool(ld65_bin, &["-C", "linker.cfg", "--dbgfile", "game.dbg", "-o", "game.nes", "engine.o"], &workdir)?;
+
+        let rom = fs::read(workdir.join("game.nes")).map_err(crate::io_err)?;
+        let dbg = fs::read_to_string(workdir.join("game.dbg")).map_err(crate::io_err)?;
         let sha256 = sha256_hex(&rom);
         Ok(BuildOutput {
             rom,
@@ -182,6 +298,9 @@ pub fn build_rom(
             bg_tiles: chr.bg_tiles_used,
             spr_tiles: chr.spr_tiles_used,
             levels: levels.len(),
+            mapper: spec.mapper.clone(),
+            genre: spec.genre.clone(),
+            palettes: chr.palettes,
         })
     })();
 
@@ -215,7 +334,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     }
     msg.extend_from_slice(&bit_len.to_be_bytes());
 
-    for chunk in msg.chunks_exact(64) {
+    for chunk in msg.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
         for i in 0..16 {
             w[i] = u32::from_be_bytes(chunk[i * 4..i * 4 + 4].try_into().unwrap());

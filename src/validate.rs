@@ -1,4 +1,6 @@
-//! Static ROM validator and headless Mesen 2 emulator validator.
+//! Static ROM validator (iNES 1.0 NROM + NES 2.0 UNROM 512) and genre-aware headless Mesen 2 validator.
+use crate::hardware::check_crt_safety;
+use crate::palette::is_legal_color;
 use crate::spec::GameSpec;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -26,9 +28,11 @@ pub struct EmuMetrics {
     pub y0: Option<u8>,
     pub x_right: Option<u16>,
     pub x_left: Option<u16>,
+    pub y_down: Option<u8>,
     pub min_y_jump: Option<u8>,
     pub cam0: Option<u16>,
     pub cam_right: Option<u16>,
+    pub shots_fired: Option<u8>,
     pub frame_cnt: Option<u8>,
     pub lag_cnt: Option<u8>,
     pub max_scanline_sprites: u8,
@@ -72,56 +76,91 @@ pub fn parse_dbg_symbols(dbg: &str) -> BTreeMap<String, u32> {
     map
 }
 
+/// Extract the 32-byte PALETTES table from a ROM using the `.dbg` symbol address.
+pub fn extract_rom_palettes(rom: &[u8], dbg: &str) -> Option<[u8; 32]> {
+    let syms = parse_dbg_symbols(dbg);
+    let addr = *syms.get("PALETTES")?;
+    let mapper = (rom.get(6)? >> 4) | (rom.get(7)? & 0xF0);
+    let off = if mapper == 30 && addr >= 0xC000 {
+        let prg_banks = rom[4] as usize;
+        16 + (prg_banks - 1) * 16384 + (addr as usize - 0xC000)
+    } else if mapper == 0 && addr >= 0x8000 {
+        16 + (addr as usize - 0x8000)
+    } else {
+        return None;
+    };
+    let slice = rom.get(off..off + 32)?;
+    let mut pal = [0u8; 32];
+    pal.copy_from_slice(slice);
+    Some(pal)
+}
+
 pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, bg_tiles: Option<usize>) -> Vec<CheckResult> {
     let mut checks = Vec::new();
-    let expected_len = 16 + 32768 + 8192;
-    if rom.len() != expected_len {
-        checks.push(check("ines_header", "fail", format!("ROM size {} bytes, expected {expected_len}", rom.len())));
+    if rom.len() < 16 || &rom[0..4] != b"NES\x1a" {
+        checks.push(check("ines_header", "fail", format!("missing iNES magic or truncated ROM ({} bytes)", rom.len())));
         return checks;
     }
-    let magic_ok = &rom[0..4] == b"NES\x1a";
     let prg = rom[4];
     let chr = rom[5];
     let mapper = (rom[6] >> 4) | (rom[7] & 0xF0);
     let mirroring = rom[6] & 1;
-    if magic_ok && prg == 2 && chr == 1 && mapper == 0 && mirroring == 1 {
-        checks.push(check("ines_header", "pass", "iNES NROM-256, 32K PRG, 8K CHR, mapper 0, vertical mirroring"));
-    } else {
+    let nes2 = (rom[7] & 0x0C) == 0x08;
+
+    let vec_base = if mapper == 0 {
+        let expected = 16 + 32768 + 8192;
+        if rom.len() != expected || prg != 2 || chr != 1 {
+            checks.push(check("ines_header", "fail", format!("NROM mismatch: len={} prg={prg} chr={chr}", rom.len())));
+            return checks;
+        }
+        checks.push(check("ines_header", "pass", format!("iNES NROM-256, 32K PRG, 8K CHR, mapper 0, mirroring={mirroring}")));
+        16usize
+    } else if mapper == 30 {
+        let expected = 16 + (prg as usize) * 16384;
+        let chrram = rom[11];
+        if !nes2 || chr != 0 || chrram == 0 || rom.len() != expected {
+            checks.push(check(
+                "ines_header",
+                "fail",
+                format!("UNROM 512 mismatch: nes2={nes2} chr={chr} chrram={chrram} len={} expected={expected}", rom.len()),
+            ));
+            return checks;
+        }
         checks.push(check(
             "ines_header",
-            "fail",
-            format!("magic={magic_ok} prg={prg} chr={chr} mapper={mapper} mirroring={mirroring}"),
+            "pass",
+            format!("NES 2.0 UNROM 512, {}K PRG, CHR-RAM ({}), mapper 30, mirroring={mirroring}", prg as usize * 16, chrram),
         ));
-    }
+        16 + (prg as usize - 2) * 16384
+    } else {
+        checks.push(check("ines_header", "fail", format!("unsupported mapper {mapper}")));
+        return checks;
+    };
 
     let u16_le = |off: usize| u16::from_le_bytes([rom[off], rom[off + 1]]);
-    let nmi = u16_le(16 + 0x7FFA);
-    let reset = u16_le(16 + 0x7FFC);
-    let irq = u16_le(16 + 0x7FFE);
-    let in_prg = |v: u16| v >= 0x8000;
-    if in_prg(nmi) && in_prg(reset) && in_prg(irq) {
+    let nmi = u16_le(vec_base + 0x7FFA);
+    let reset = u16_le(vec_base + 0x7FFC);
+    let irq = u16_le(vec_base + 0x7FFE);
+    let min_vec = if mapper == 30 { 0xC000 } else { 0x8000 };
+    if nmi >= min_vec && reset >= min_vec && irq >= min_vec {
         checks.push(check("vectors", "pass", format!("NMI=${nmi:04X} RESET=${reset:04X} IRQ=${irq:04X}")));
     } else {
-        checks.push(check("vectors", "fail", format!("out of PRG: NMI=${nmi:04X} RESET=${reset:04X} IRQ=${irq:04X}")));
+        checks.push(check("vectors", "fail", format!("out of fixed PRG: NMI=${nmi:04X} RESET=${reset:04X} IRQ=${irq:04X}")));
     }
 
     if let Some(dbg_text) = dbg {
-        let syms = parse_dbg_symbols(dbg_text);
-        if let Some(&pal_addr) = syms.get("PALETTES") {
-            if (0x8000..=0xFFE0).contains(&pal_addr) {
-                let off = 16 + (pal_addr as usize - 0x8000);
-                let pal = &rom[off..off + 32];
-                let bad: Vec<(usize, u8)> = pal
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, &c)| c == 0x0D || c > 0x3F)
-                    .map(|(i, &c)| (i, c))
-                    .collect();
-                if bad.is_empty() {
-                    checks.push(check("palette_rom", "pass", "32 palette bytes valid (no $0D, all <= $3F)"));
-                } else {
-                    checks.push(check("palette_rom", "fail", format!("illegal palette bytes: {bad:?}")));
-                }
+        if let Some(pal) = extract_rom_palettes(rom, dbg_text) {
+            let bad: Vec<(usize, u8)> = pal
+                .iter()
+                .enumerate()
+                .filter(|(_, &c)| !is_legal_color(c))
+                .map(|(i, &c)| (i, c))
+                .collect();
+            if bad.is_empty() {
+                let crt = check_crt_safety(&pal, 11, 16, 218);
+                checks.extend(crt.checks);
+            } else {
+                checks.push(check("palette_rom", "fail", format!("illegal palette bytes: {bad:?}")));
             }
         }
     }
@@ -138,24 +177,31 @@ pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, b
 }
 
 pub fn find_mesen() -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("MESEN_BIN") {
+    let env_bin = std::env::var("MESEN_BIN").ok();
+    let home = std::env::var("HOME").ok();
+    let path_env = std::env::var_os("PATH");
+    find_mesen_with(env_bin.as_deref(), home.as_deref(), path_env.as_deref())
+}
+
+pub fn find_mesen_with(mesen_bin: Option<&str>, home: Option<&str>, path_env: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
+    if let Some(p) = mesen_bin {
         let path = PathBuf::from(p);
         if path.is_file() {
             return Some(path);
         }
     }
-    for name in ["Mesen", "mesen"] {
-        if let Ok(out) = Command::new("which").arg(name).output() {
-            if out.status.success() {
-                let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                if !s.is_empty() {
-                    return Some(PathBuf::from(s));
+    if let Some(paths) = path_env {
+        for dir in std::env::split_paths(paths) {
+            for name in ["Mesen", "mesen"] {
+                let candidate = dir.join(name);
+                if candidate.is_file() {
+                    return Some(candidate);
                 }
             }
         }
     }
-    if let Ok(home) = std::env::var("HOME") {
-        let p = PathBuf::from(home).join("tools/mesen/Mesen");
+    if let Some(h) = home {
+        let p = PathBuf::from(h).join("tools/mesen/Mesen");
         if p.is_file() {
             return Some(p);
         }
@@ -163,11 +209,49 @@ pub fn find_mesen() -> Option<PathBuf> {
     None
 }
 
+/// Ensure Mesen 2 has a config file (so `--testrunner` skips the GUI wizard) and return a configured `Command`.
+pub fn mesen_command(mesen: &Path, rom: &Path, lua: &Path) -> Command {
+    let home = std::env::var("HOME").ok().map(PathBuf::from);
+    let ld_preload_set = std::env::var_os("LD_PRELOAD").is_some();
+    mesen_command_with_home(mesen, rom, lua, home.as_deref(), ld_preload_set)
+}
+
+pub fn mesen_command_with_home(
+    mesen: &Path,
+    rom: &Path,
+    lua: &Path,
+    home: Option<&Path>,
+    ld_preload_set: bool,
+) -> Command {
+    if let Some(h) = home {
+        let cfg_dir = h.join(".config/Mesen2");
+        let cfg_file = cfg_dir.join("settings.json");
+        if !cfg_file.exists() {
+            let _ = fs::create_dir_all(&cfg_dir);
+            let _ = fs::write(&cfg_file, "{}\n");
+        }
+    }
+    let mut cmd = Command::new(mesen);
+    cmd.args([
+        "--testrunner",
+        "--timeout=30",
+        "--debug.scriptWindow.allowIoOsAccess=true",
+        "--nes.port1.type=NesController",
+    ])
+    .arg(rom)
+    .arg(lua);
+    let libstdcxx = Path::new("/lib/x86_64-linux-gnu/libstdc++.so.6");
+    if !ld_preload_set && libstdcxx.is_file() {
+        cmd.env("LD_PRELOAD", libstdcxx);
+    }
+    cmd
+}
+
 fn lua_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-fn generate_lua(syms: &BTreeMap<String, u32>, metrics_path: &Path, screenshot_path: Option<&Path>) -> String {
+fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, screenshot_path: Option<&Path>) -> String {
     let has_game_syms = ["state", "px_lo", "px_hi", "py", "cam_lo", "cam_hi", "frame", "lag_count"]
         .iter()
         .all(|k| syms.contains_key(*k));
@@ -205,22 +289,42 @@ fn generate_lua(syms: &BTreeMap<String, u32>, metrics_path: &Path, screenshot_pa
         let _ = writeln!(lua, "local CAM_HI={}", syms["cam_hi"]);
         let _ = writeln!(lua, "local FRAME={}", syms["frame"]);
         let _ = writeln!(lua, "local LAG={}", syms["lag_count"]);
-        lua.push_str(
+        if let Some(&sf) = syms.get("shots_fired") {
+            let _ = writeln!(lua, "local SHOTS={sf}");
+        } else {
+            let _ = writeln!(lua, "local SHOTS=nil");
+        }
+
+        let input_body = match genre {
+            "top-down" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 60 then inp.right = true end
+  if f >= 65 and f <= 95 then inp.down = true end
+  if f >= 105 and f <= 130 then inp.left = true end
+  if f >= 135 and f <= 155 then inp.up = true end
+  if f >= 160 and f <= 165 then inp.a = true end"#,
+            "shmup" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.right = true; inp.down = true; inp.a = true end
+  if f >= 110 and f <= 150 then inp.left = true; inp.up = true; inp.a = true end"#,
+            _ => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.right = true end
+  if f >= 105 and f <= 125 then inp.a = true end
+  if f >= 145 and f <= 170 then inp.left = true end"#,
+        };
+
+        let _ = write!(
+            lua,
             r#"
-local state_play, x0, y0, cam0, x_right, cam_right, x_left, min_y, frame_cnt, lag_cnt
+local state_play, x0, y0, cam0, x_right, cam_right, x_left, y_down, min_y, shots, frame_cnt, lag_cnt
 local function rb(a) return emu.read(a, emu.memType.nesInternalRam) end
 local function rpx() return rb(PX_LO) + rb(PX_HI) * 256 end
 local function rcam() return rb(CAM_LO) + rb(CAM_HI) * 256 end
 
 emu.addEventCallback(function()
-  local inp = {}
-  if f >= 15 and f <= 20 then inp.start = true end
-  if f >= 35 and f <= 95 then inp.right = true end
-  if f >= 105 and f <= 125 then inp.a = true end
-  if f >= 145 and f <= 170 then inp.left = true end
+  local inp = {{}}
+{input_body}
   emu.setInput(inp, 0)
 end, emu.eventType.inputPolled)
-"#,
+"#
         );
     }
 
@@ -267,7 +371,9 @@ local function write_metrics()
   if x_right ~= nil then out:write("x_right=" .. tostring(x_right) .. "\n") end
   if cam_right ~= nil then out:write("cam_right=" .. tostring(cam_right) .. "\n") end
   if x_left ~= nil then out:write("x_left=" .. tostring(x_left) .. "\n") end
+  if y_down ~= nil then out:write("y_down=" .. tostring(y_down) .. "\n") end
   if min_y ~= nil then out:write("min_y=" .. tostring(min_y) .. "\n") end
+  if shots ~= nil then out:write("shots=" .. tostring(shots) .. "\n") end
   if frame_cnt ~= nil then out:write("frame_cnt=" .. tostring(frame_cnt) .. "\n") end
   if lag_cnt ~= nil then out:write("lag_cnt=" .. tostring(lag_cnt) .. "\n") end
 "#,
@@ -296,6 +402,7 @@ emu.addEventCallback(function()
   end
   if f == 95 then
     x_right = rpx()
+    y_down = rb(PY)
     cam_right = rcam()
   end
   if f >= 105 and f <= 135 then
@@ -304,6 +411,7 @@ emu.addEventCallback(function()
   end
   if f == 175 then
     x_left = rpx()
+    if SHOTS ~= nil then shots = rb(SHOTS) end
     frame_cnt = rb(FRAME)
     lag_cnt = rb(LAG)
   end
@@ -328,7 +436,7 @@ end, emu.eventType.endFrame)
     lua
 }
 
-fn parse_metrics(text: &str) -> EmuMetrics {
+pub fn parse_metrics(text: &str) -> EmuMetrics {
     let mut m = EmuMetrics::default();
     for line in text.lines() {
         let Some((k, v)) = line.split_once('=') else { continue };
@@ -344,7 +452,9 @@ fn parse_metrics(text: &str) -> EmuMetrics {
             "x_right" => m.x_right = v.parse().ok(),
             "cam_right" => m.cam_right = v.parse().ok(),
             "x_left" => m.x_left = v.parse().ok(),
+            "y_down" => m.y_down = v.parse().ok(),
             "min_y" => m.min_y_jump = v.parse().ok(),
+            "shots" => m.shots_fired = v.parse().ok(),
             "frame_cnt" => m.frame_cnt = v.parse().ok(),
             "lag_cnt" => m.lag_cnt = v.parse().ok(),
             _ => {}
@@ -360,10 +470,23 @@ pub fn validate_rom(
     bg_tiles: Option<usize>,
     screenshot: Option<&Path>,
 ) -> Result<ValidationReport, String> {
-    let rom = fs::read(rom_path).map_err(|e| format!("read {}: {e}", rom_path.display()))?;
+    let genre = spec.map(|s| s.genre.as_str()).unwrap_or("platformer");
+    validate_rom_with_mesen(rom_path, dbg, spec, bg_tiles, genre, screenshot, find_mesen().as_deref())
+}
+
+pub fn validate_rom_with_mesen(
+    rom_path: &Path,
+    dbg: Option<&str>,
+    spec: Option<&GameSpec>,
+    bg_tiles: Option<usize>,
+    genre: &str,
+    screenshot: Option<&Path>,
+    mesen_opt: Option<&Path>,
+) -> Result<ValidationReport, String> {
+    let rom = fs::read(rom_path).map_err(crate::io_err)?;
     let mut checks = validate_static(&rom, dbg, spec, bg_tiles);
 
-    let Some(mesen) = find_mesen() else {
+    let Some(mesen) = mesen_opt else {
         checks.push(check(
             "emulator",
             "warn",
@@ -379,18 +502,14 @@ pub fn validate_rom(
         .iter()
         .all(|k| syms.contains_key(*k));
 
-    let abs_rom = fs::canonicalize(rom_path).map_err(|e| format!("canonicalize {}: {e}", rom_path.display()))?;
+    let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
     let abs_shot = match screenshot {
         Some(p) => {
-            if let Some(parent) = p.parent() {
-                if !parent.as_os_str().is_empty() {
-                    fs::create_dir_all(parent).map_err(|e| format!("create screenshot dir: {e}"))?;
-                }
-            }
+            crate::ensure_parent(p)?;
             let base = if p.is_absolute() {
                 p.to_path_buf()
             } else {
-                std::env::current_dir().map_err(|e| e.to_string())?.join(p)
+                std::env::current_dir().map_err(crate::io_err)?.join(p)
             };
             Some(base)
         }
@@ -400,42 +519,16 @@ pub fn validate_rom(
     let id = VAL_COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmpdir = std::env::temp_dir().join(format!("nes_forge_val_{}_{id}", std::process::id()));
     let _ = fs::remove_dir_all(&tmpdir);
-    fs::create_dir_all(&tmpdir).map_err(|e| format!("create val temp dir: {e}"))?;
+    fs::create_dir_all(&tmpdir).map_err(crate::io_err)?;
 
     let metrics_path = tmpdir.join("metrics.txt");
     let lua_path = tmpdir.join("validate.lua");
-    let lua_src = generate_lua(&syms, &metrics_path, abs_shot.as_deref());
-    fs::write(&lua_path, lua_src).map_err(|e| format!("write validate.lua: {e}"))?;
+    let lua_src = generate_lua(&syms, genre, &metrics_path, abs_shot.as_deref());
+    fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
-    // Mesen 2 blocks on its first-run GUI wizard unless settings.json exists.
-    if let Ok(home) = std::env::var("HOME") {
-        let cfg_dir = PathBuf::from(home).join(".config/Mesen2");
-        let cfg_file = cfg_dir.join("settings.json");
-        if !cfg_file.exists() {
-            let _ = fs::create_dir_all(&cfg_dir);
-            let _ = fs::write(&cfg_file, "{}\n");
-        }
-    }
-
-    let mut cmd = Command::new(&mesen);
-    cmd.args([
-        "--testrunner",
-        "--timeout=30",
-        "--debug.scriptWindow.allowIoOsAccess=true",
-        "--nes.port1.type=NesController",
-    ])
-    .arg(&abs_rom)
-    .arg(&lua_path);
-
-    // Work around std::bad_cast in MesenCore.so 2.1.1 static regex init on newer distros.
-    let libstdcxx = Path::new("/lib/x86_64-linux-gnu/libstdc++.so.6");
-    if std::env::var_os("LD_PRELOAD").is_none() && libstdcxx.is_file() {
-        cmd.env("LD_PRELOAD", libstdcxx);
-    }
-
-    let out = cmd
+    let out = mesen_command(mesen, &abs_rom, &lua_path)
         .output()
-        .map_err(|e| format!("failed to launch Mesen 2 ({}): {e}", mesen.display()))?;
+        .map_err(crate::io_err)?;
 
     let metrics_text = fs::read_to_string(&metrics_path).ok();
     let _ = fs::remove_dir_all(&tmpdir);
@@ -452,8 +545,6 @@ pub fn validate_rom(
     };
 
     let m = parse_metrics(&text);
-
-    // Boot check
     let booted = if has_main {
         m.hit_main_loop && m.frame_cnt.map(|fc| fc > 0).unwrap_or(true)
     } else {
@@ -477,24 +568,42 @@ pub fn validate_rom(
             if moved_r { "pass" } else { "fail" },
             format!("x: {:?} -> {:?}, cam: {:?} -> {:?}", m.x0, m.x_right, m.cam0, m.cam_right),
         ));
-        let jumped = matches!((m.y0, m.min_y_jump), (Some(a), Some(b)) if b < a);
-        checks.push(check(
-            "emu_jump",
-            if jumped { "pass" } else { "fail" },
-            format!("y0={:?} min_y_jump={:?}", m.y0, m.min_y_jump),
-        ));
-        let moved_l = matches!((m.x_right, m.x_left), (Some(a), Some(b)) if b < a);
-        checks.push(check(
-            "emu_move_left",
-            if moved_l { "pass" } else { "fail" },
-            format!("x: {:?} -> {:?}", m.x_right, m.x_left),
-        ));
+        if genre == "platformer" {
+            let jumped = matches!((m.y0, m.min_y_jump), (Some(a), Some(b)) if b < a);
+            checks.push(check(
+                "emu_jump",
+                if jumped { "pass" } else { "fail" },
+                format!("y0={:?} min_y_jump={:?}", m.y0, m.min_y_jump),
+            ));
+            let moved_l = matches!((m.x_right, m.x_left), (Some(a), Some(b)) if b < a);
+            checks.push(check(
+                "emu_move_left",
+                if moved_l { "pass" } else { "fail" },
+                format!("x: {:?} -> {:?}", m.x_right, m.x_left),
+            ));
+        } else if genre == "top-down" {
+            let moved_d = matches!((m.y0, m.y_down), (Some(a), Some(b)) if b > a);
+            checks.push(check(
+                "emu_move_down",
+                if moved_d { "pass" } else { "fail" },
+                format!("y: {:?} -> {:?}", m.y0, m.y_down),
+            ));
+        } else {
+            let scrolled = matches!((m.cam0, m.cam_right), (Some(a), Some(b)) if b > a);
+            checks.push(check(
+                "emu_scroll",
+                if scrolled { "pass" } else { "fail" },
+                format!("cam: {:?} -> {:?}", m.cam0, m.cam_right),
+            ));
+            let fired = m.shots_fired.unwrap_or(0) > 0;
+            checks.push(check(
+                "emu_fire",
+                if fired { "pass" } else { "fail" },
+                format!("shots_fired={:?}", m.shots_fired),
+            ));
+        }
         let lag = m.lag_cnt.unwrap_or(0);
-        checks.push(check(
-            "emu_lag_frames",
-            if lag == 0 { "pass" } else { "warn" },
-            format!("{lag} lag frames"),
-        ));
+        checks.push(check("emu_lag_frames", if lag == 0 { "pass" } else { "warn" }, format!("{lag} lag frames")));
     }
 
     checks.push(check(

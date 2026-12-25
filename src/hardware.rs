@@ -1,0 +1,197 @@
+//! Phase 4 hardware target: CRT safety checks (palette, outline contrast, overscan) and flash-cart guides.
+use crate::palette::{is_legal_color, luminance};
+use crate::validate::CheckResult;
+use serde::Serialize;
+use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FlashTarget {
+    EverDrive,
+    InlRetro,
+    PowerPak,
+    NesMaker,
+}
+
+impl FlashTarget {
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s.to_lowercase().as_str() {
+            "everdrive" => Ok(Self::EverDrive),
+            "inlretro" | "inl" => Ok(Self::InlRetro),
+            "powerpak" => Ok(Self::PowerPak),
+            "nesmaker" => Ok(Self::NesMaker),
+            other => Err(format!("unknown flash target '{other}' (supported: everdrive, inlretro, powerpak, nesmaker)")),
+        }
+    }
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct CrtReport {
+    pub passed: bool,
+    pub checks: Vec<CheckResult>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct FlashGuide {
+    pub rom: String,
+    pub target: FlashTarget,
+    pub mapper: u8,
+    pub prg_kb: usize,
+    pub chr_kb: usize,
+    pub nes2: bool,
+    pub compatible: bool,
+    pub warnings: Vec<String>,
+    pub steps: Vec<String>,
+    pub crt: CrtReport,
+}
+
+fn check(name: &str, status: &str, detail: impl Into<String>) -> CheckResult {
+    CheckResult { name: name.into(), status: status.into(), detail: detail.into() }
+}
+
+/// Evaluate CRT-safe palette rules, sprite outline contrast against backdrop, and HUD overscan bounds.
+pub fn check_crt_safety(palettes: &[u8; 32], hud_y: u8, hud_x_min: u8, hud_x_max: u8) -> CrtReport {
+    let mut checks = Vec::new();
+    let bad: Vec<(usize, u8)> = palettes
+        .iter()
+        .enumerate()
+        .filter(|(_, &c)| !is_legal_color(c))
+        .map(|(i, &c)| (i, c))
+        .collect();
+    if bad.is_empty() {
+        checks.push(check("crt_palette", "pass", "all 32 palette bytes are CRT-safe (no $0D, <= $3F)"));
+    } else {
+        checks.push(check("crt_palette", "fail", format!("illegal CRT palette bytes: {bad:?}")));
+    }
+
+    let bg_luma = luminance(palettes[0]);
+    let mut low_contrast = Vec::new();
+    for (slot, label) in [(16usize, "player"), (20usize, "enemy")] {
+        let best_diff = palettes[slot + 1..slot + 4]
+            .iter()
+            .map(|&c| (luminance(c) - bg_luma).abs())
+            .fold(0.0f32, f32::max);
+        if best_diff < 40.0 {
+            low_contrast.push(format!("{label} (max Δluma={best_diff:.1})"));
+        }
+    }
+    if low_contrast.is_empty() {
+        checks.push(check("crt_contrast", "pass", "player and enemy palettes have strong outline contrast"));
+    } else {
+        checks.push(check("crt_contrast", "warn", format!("low sprite/backdrop contrast: {}", low_contrast.join(", "))));
+    }
+
+    if (8..=224).contains(&hud_y) && hud_x_min >= 8 && hud_x_max <= 240 {
+        checks.push(check("crt_overscan", "pass", format!("HUD sprites within title-safe area (y={hud_y}, x={hud_x_min}..={hud_x_max})")));
+    } else {
+        checks.push(check("crt_overscan", "fail", format!("HUD sprites outside title-safe area (y={hud_y}, x={hud_x_min}..={hud_x_max})")));
+    }
+
+    let passed = checks.iter().all(|c| c.status != "fail");
+    CrtReport { passed, checks }
+}
+
+/// Inspect a ROM header and produce flashing steps and hardware compatibility notes.
+pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u8; 32]>) -> Result<FlashGuide, String> {
+    let rom = fs::read(rom_path).map_err(crate::io_err)?;
+    if rom.len() < 16 || &rom[0..4] != b"NES\x1a" {
+        return Err("invalid iNES/NES 2.0 header".into());
+    }
+    let prg_kb = (rom[4] as usize) * 16;
+    let chr_kb = (rom[5] as usize) * 8;
+    let mapper = (rom[6] >> 4) | (rom[7] & 0xF0);
+    let nes2 = (rom[7] & 0x0C) == 0x08;
+    let mut warnings = Vec::new();
+    let mut compatible = true;
+
+    if mapper != 0 && mapper != 30 {
+        compatible = false;
+        warnings.push(format!("mapper {mapper} is outside NES Forge supported targets (0 or 30)"));
+    }
+
+    let steps = match target {
+        FlashTarget::EverDrive => vec![
+            format!("Copy {} into /EDFC/games/ (or /EDN8/) on the microSD card.", rom_path.display()),
+            "Insert the microSD card into the EverDrive N8 / N8 Pro and power on the NES/Famicom.".into(),
+            "Select the ROM from the menu and press Start.".into(),
+        ],
+        FlashTarget::InlRetro => {
+            if mapper == 30 {
+                vec![
+                    format!("inlretro -s scripts/inlretro2.lua -c NES -m unrom512 -x {prg_kb} -w {}", rom_path.display()),
+                    "Verify flash erase/write completes cleanly, then test on console.".into(),
+                ]
+            } else {
+                warnings.push("INLretro flashable boards primarily target Mapper 30; use NROM-256 repro board or convert to UNROM 512".into());
+                vec![
+                    format!("Program PRG ({prg_kb} KB) and CHR ({chr_kb} KB) onto an NROM-256 board, or rebuild with --mapper unrom512."),
+                ]
+            }
+        }
+        FlashTarget::PowerPak => {
+            if mapper == 30 {
+                compatible = false;
+                warnings.push("stock PowerPak firmware lacks built-in Mapper 30 (UNROM 512); install community mapper pack or use EverDrive N8 Pro".into());
+            }
+            vec![
+                format!("Copy {} onto the CompactFlash card under /POWERPAK/GAMES/.", rom_path.display()),
+                "Boot the PowerPak menu and launch the ROM.".into(),
+            ]
+        }
+        FlashTarget::NesMaker => {
+            if mapper != 30 {
+                warnings.push("NESmaker flasher expects Mapper 30 (UNROM 512); rebuild with --mapper unrom512".into());
+            }
+            vec![
+                "Connect the INL/NESmaker flasher board over USB.".into(),
+                format!("Flash {} using the Mapper 30 (32 KB CHR-RAM) profile.", rom_path.display()),
+                "Insert cartridge into console with the power off, then power on.".into(),
+            ]
+        }
+    };
+
+    let pal = dbg_palettes.copied().unwrap_or([
+        0x21, 0x29, 0x17, 0x07, 0x21, 0x27, 0x17, 0x0F,
+        0x21, 0x30, 0x12, 0x0F, 0x21, 0x30, 0x10, 0x0F,
+        0x21, 0x0F, 0x27, 0x30, 0x21, 0x0F, 0x1A, 0x30,
+        0x21, 0x30, 0x16, 0x0F, 0x21, 0x30, 0x28, 0x0F,
+    ]);
+    let crt = check_crt_safety(&pal, 11, 16, 218);
+
+    Ok(FlashGuide {
+        rom: rom_path.to_string_lossy().into_owned(),
+        target,
+        mapper,
+        prg_kb,
+        chr_kb,
+        nes2,
+        compatible,
+        warnings,
+        steps,
+        crt,
+    })
+}
+
+pub fn format_flash_guide(g: &FlashGuide) -> String {
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "Flash guide for {} (mapper {}, {} KB PRG, {} KB CHR, NES 2.0: {})",
+        g.rom, g.mapper, g.prg_kb, g.chr_kb, g.nes2
+    );
+    let _ = writeln!(s, "Target: {:?} | Compatible: {}", g.target, if g.compatible { "YES" } else { "NO" });
+    for w in &g.warnings {
+        let _ = writeln!(s, "  [WARN] {w}");
+    }
+    s.push_str("Steps:\n");
+    for (i, step) in g.steps.iter().enumerate() {
+        let _ = writeln!(s, "  {}. {step}", i + 1);
+    }
+    s.push_str("CRT Checks:\n");
+    for c in &g.crt.checks {
+        let _ = writeln!(s, "  [{}] {}: {}", c.status.to_uppercase(), c.name, c.detail);
+    }
+    s
+}

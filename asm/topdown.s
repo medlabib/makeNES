@@ -1,12 +1,15 @@
-; NES Forge - platformer engine (NROM, ca65)
-; Generated data comes from config.inc / data.inc / chr.bin.
-; Frame model: main loop runs game logic and fills OAM + VRAM buffers;
-; NMI only does OAM DMA, flushes the buffers and sets scroll.
+; NES Forge - top-down adventure engine (NROM or UNROM 512 / mapper 30, ca65)
+; Discrete multi-room dungeon/overworld: 4-way movement, walls, keys, locked doors,
+; NPC interaction, collectibles, patrolling enemies, exit, sprite HUD, APU SFX.
 
-.include "config.inc"           ; MIRRORING, NUM_LEVELS
+.include "config.inc"           ; MIRRORING, NUM_LEVELS, optionally PRG_BANKS
 
 .segment "HEADER"
+.ifdef MAPPER_30
+    .byte "NES", $1A, PRG_BANKS, 0, ($E0 | MIRRORING), $18, 0, 0, 0, $09, 0, 0, 0, 0
+.else
     .byte "NES", $1A, 2, 1, MIRRORING, 0, 0, 0, 0, 0, 0, 0, 0, 0
+.endif
 
 PPUCTRL   = $2000
 PPUMASK   = $2001
@@ -18,10 +21,12 @@ PPUDATA   = $2007
 OAMDMA    = $4014
 JOY1      = $4016
 
-PAD_A = $80
+PAD_A     = $80
 PAD_START = $10
-PAD_L = $02
-PAD_R = $01
+PAD_U     = $08
+PAD_D     = $04
+PAD_L     = $02
+PAD_R     = $01
 
 ST_TITLE = 0
 ST_PLAY  = 1
@@ -29,69 +34,64 @@ ST_DYING = 2
 ST_MSG   = 3
 
 MAX_ENT   = 6
-GRAV      = $50
-GRAV_HOLD = $28
 
 SPR_PLAYER   = $80
 SPR_PLAYER_B = $84
 SPR_ENEMY    = $88
 SPR_ENEMY_B  = $8C
 SPR_HEART    = $90
+SPR_KEY      = $93
 
-SFX_JUMP    = 0
+SFX_TALK    = 0
 SFX_COLLECT = 1
-SFX_STOMP   = 2
+SFX_ATTACK  = 2
 SFX_DIE     = 3
 SFX_WIN     = 4
 
 .segment "ZEROPAGE"
-frame_done: .res 1
-frame:      .res 1
-lag_count:  .res 1
-state:      .res 1
-pad:        .res 1
-pad_prev:   .res 1
-pad_new:    .res 1
-ctrl_sh:    .res 1
-mask_sh:    .res 1
-nmi_tmp:    .res 1
-tmp:        .res 4
-ptr:        .res 2
-ent_ptr:    .res 2
-msg_ptr:    .res 2
-cam_lo:     .res 1
-cam_hi:     .res 1
-maxcam_lo:  .res 1
-maxcam_hi:  .res 1
-level_cols: .res 1
-next_col:   .res 1
-spawn_idx:  .res 1
-px_sub:     .res 1
-px_lo:      .res 1
-px_hi:      .res 1
-py_sub:     .res 1
-py:         .res 1
-vy_lo:      .res 1
-vy_hi:      .res 1
-on_ground:  .res 1
-facing:     .res 1
-moving:     .res 1
-old_feet:   .res 1
-lives:      .res 1
-level:      .res 1
-timer:      .res 1
-next_state: .res 1
-qx_lo:      .res 1
-qx_hi:      .res 1
-qy:         .res 1
-q_col:      .res 1
-q_row:      .res 1
-oam_i:      .res 1
-ent_i:      .res 1
-ent_rot:    .res 1
-ent_cnt:    .res 1
-sfx_t:      .res 1
-score:      .res 4              ; decimal digits, [0] = thousands
+frame_done:   .res 1
+frame:        .res 1
+lag_count:    .res 1
+state:        .res 1
+pad:          .res 1
+pad_prev:     .res 1
+pad_new:      .res 1
+ctrl_sh:      .res 1
+mask_sh:      .res 1
+nmi_tmp:      .res 1
+tmp:          .res 4
+ptr:          .res 2
+ent_ptr:      .res 2
+msg_ptr:      .res 2
+cam_lo:       .res 1
+cam_hi:       .res 1
+level_cols:   .res 1
+num_rooms:    .res 1
+room:         .res 1
+next_col:     .res 1
+px_sub:       .res 1
+px_lo:        .res 1
+px_hi:        .res 1
+py_sub:       .res 1
+py:           .res 1
+facing:       .res 1
+moving:       .res 1
+lives:        .res 1
+level:        .res 1
+keys:         .res 1
+interact_cnt: .res 1
+timer:        .res 1
+next_state:   .res 1
+qx_lo:        .res 1
+qy:           .res 1
+q_col:        .res 1
+q_row:        .res 1
+oam_i:        .res 1
+ent_i:        .res 1
+ent_rot:      .res 1
+ent_cnt:      .res 1
+sfx_t:        .res 1
+score:        .res 4
 
 .segment "OAM"
 oam: .res 256
@@ -113,17 +113,16 @@ patch_lo: .res 8
 patch_t:  .res 8
 e_alive:  .res MAX_ENT
 e_xlo:    .res MAX_ENT
-e_xhi:    .res MAX_ENT
 e_y:      .res MAX_ENT
 e_dir:    .res MAX_ENT
+e_room:   .res MAX_ENT
 str_buf:  .res 12
 
 .segment "LEVEL"
-level_ram: .res 1024            ; 128 columns x 8 bytes, 2 metatiles per byte
+level_ram: .res 1024
 
 .segment "CODE"
 
-; ---------------------------------------------------------------- reset
 reset:
     sei
     cld
@@ -156,8 +155,11 @@ reset:
     bpl @v2
     lda #$0F
     sta $4015
+.ifdef MAPPER_30
+    jsr upload_chr_ram
+.endif
     jsr load_palette
-    lda #$88                    ; NMI on, BG $0000, sprites $1000
+    lda #$88
     sta ctrl_sh
     jsr goto_title
 main_loop:
@@ -181,7 +183,36 @@ main_loop:
     jsr wait_frame
     jmp main_loop
 
-; ---------------------------------------------------------------- NMI
+.ifdef MAPPER_30
+switch_bank:
+    tax
+    sta BANK_TABLE,x
+    rts
+
+upload_chr_ram:
+    lda #0
+    jsr switch_bank
+    lda PPUSTATUS
+    lda #$00
+    sta PPUADDR
+    sta PPUADDR
+    lda #<CHR_DATA
+    sta ptr
+    lda #>CHR_DATA
+    sta ptr+1
+    ldx #32
+    ldy #0
+@c:
+    lda (ptr),y
+    sta PPUDATA
+    iny
+    bne @c
+    inc ptr+1
+    dex
+    bne @c
+    rts
+.endif
+
 nmi:
     pha
     txa
@@ -216,16 +247,15 @@ nmi:
 irq:
     rti
 
-; flush column + attribute + patch buffers (vblank or rendering off)
 flush_vram:
     lda col_flag
     beq @patches
     lda ctrl_sh
     ldx mask_sh
-    bne @nmi_on1
+    bne @n1
     and #$7F
-@nmi_on1:
-    ora #$04                    ; +32 increment
+@n1:
+    ora #$04
     sta PPUCTRL
     lda col_hi
     sta PPUADDR
@@ -252,9 +282,9 @@ flush_vram:
     bne @l2
     lda ctrl_sh
     ldx mask_sh
-    bne @nmi_on2
+    bne @n2
     and #$7F
-@nmi_on2:
+@n2:
     sta PPUCTRL
     lda attr_lo
     sta nmi_tmp
@@ -295,17 +325,17 @@ flush_vram:
 
 set_scroll:
     lda PPUSTATUS
-    lda cam_lo
-    sta PPUSCROLL
     lda #0
     sta PPUSCROLL
-    lda cam_hi
-    and #1
-    ora ctrl_sh
+    sta PPUSCROLL
+    lda ctrl_sh
+    ldx mask_sh
+    bne @s1
+    ora #0
+@s1:
     sta PPUCTRL
     rts
 
-; ---------------------------------------------------------------- PPU helpers
 wait_frame:
     lda #1
     sta frame_done
@@ -362,7 +392,6 @@ load_palette:
     bne @l
     rts
 
-; A = attribute fill value; clears both nametables
 clear_nt:
     sta tmp
     lda PPUSTATUS
@@ -390,7 +419,6 @@ clear_nt:
     bne @a
     rts
 
-; ptr = zero-terminated string, A = row; prints centered on nametable 0
 print_center:
     sta tmp
     ldy #0
@@ -450,7 +478,6 @@ read_pad:
     sta pad_new
     rts
 
-; A = sfx id; fire-and-forget APU register writes
 play_sfx:
     sta sfx_t
     asl
@@ -469,7 +496,6 @@ play_sfx:
     sta $4003,y
     rts
 
-; ---------------------------------------------------------------- screens
 goto_title:
     jsr ppu_off
     lda #$FF
@@ -490,7 +516,6 @@ goto_title:
     sta state
     jmp screen_common
 
-; msg_ptr + next_state set by caller
 show_message:
     jsr ppu_off
     lda #$FF
@@ -553,6 +578,8 @@ start_pressed:
     sta score+1
     sta score+2
     sta score+3
+    sta keys
+    sta interact_cnt
     jmp start_level
 @msg:
     lda next_state
@@ -563,8 +590,11 @@ start_pressed:
 
 start_level:
     jsr ppu_off
-    lda #0
-    jsr clear_nt
+.ifdef MAPPER_30
+    ldx level
+    lda LVL_BANK,x
+    jsr switch_bank
+.endif
     ldx level
     lda LVL_DATA_LO,x
     sta ptr
@@ -588,84 +618,110 @@ start_level:
     ldx level
     lda LVL_COLS,x
     sta level_cols
-    lda LVL_MAXCAM_LO,x
-    sta maxcam_lo
-    lda LVL_MAXCAM_HI,x
-    sta maxcam_hi
+    lsr
+    lsr
+    lsr
+    lsr
+    sta num_rooms
     lda LVL_ENT_LO,x
     sta ent_ptr
     lda LVL_ENT_HI,x
     sta ent_ptr+1
+    lda LVL_START_COL,x
+    pha
+    lsr
+    lsr
+    lsr
+    lsr
+    sta room
+    pla
+    and #$0F
+    asl
+    asl
+    asl
+    asl
+    sta px_lo
     lda LVL_START_ROW,x
     asl
     asl
     asl
     asl
     sta py
-    lda LVL_START_COL,x
-    sta tmp
-    asl
-    asl
-    asl
-    asl
-    sta px_lo
-    lda tmp
-    lsr
-    lsr
-    lsr
-    lsr
-    sta px_hi
     lda #0
+    sta px_hi
     sta px_sub
     sta py_sub
-    sta vy_lo
-    sta vy_hi
-    sta facing
-    sta on_ground
-    sta moving
     sta cam_lo
     sta cam_hi
-    sta spawn_idx
+    sta facing
+    sta moving
     sta patch_n
     sta col_flag
-    ldx #MAX_ENT-1
-@ce:
-    sta e_alive,x
-    dex
-    bpl @ce
-    jsr update_camera
-    jsr cam_col
-    sta next_col
-    lda #17
-    sta timer
-@draw:
-    jsr build_column
-    jsr flush_vram
-    dec timer
-    bne @draw
+    jsr load_entities
+    jsr draw_room
     lda #ST_PLAY
     sta state
     jsr draw_sprites
     jmp ppu_on
 
-; A = camera column
-cam_col:
-    lda cam_hi
-    asl
-    asl
-    asl
-    asl
+load_entities:
+    lda #0
+    ldx #MAX_ENT-1
+@clr:
+    sta e_alive,x
+    dex
+    bpl @clr
+    ldx #0
+    ldy #0
+@loop:
+    lda (ent_ptr),y
+    cmp #$FF
+    beq @done
     sta tmp
-    lda cam_lo
     lsr
     lsr
     lsr
     lsr
-    ora tmp
+    sta e_room,x
+    lda tmp
+    and #$0F
+    asl
+    asl
+    asl
+    asl
+    sta e_xlo,x
+    iny
+    lda (ent_ptr),y
+    asl
+    asl
+    asl
+    asl
+    sta e_y,x
+    iny
+    lda #1
+    sta e_alive,x
+    sta e_dir,x
+    inx
+    cpx #MAX_ENT
+    bne @loop
+@done:
     rts
 
-; ---------------------------------------------------------------- level access
-; A = column -> ptr = level_ram + col*8
+; Draw the 16-col slice for `room` onto nametable 0 ($2000).
+draw_room:
+    lda #0
+    jsr clear_nt
+    lda #0
+    sta next_col
+@loop:
+    jsr build_room_col
+    jsr flush_vram
+    inc next_col
+    lda next_col
+    cmp #16
+    bne @loop
+    rts
+
 col_ptr:
     pha
     asl
@@ -683,7 +739,6 @@ col_ptr:
     sta ptr+1
     rts
 
-; q_col/q_row -> A = metatile id
 get_mt:
     lda q_col
     jsr col_ptr
@@ -701,7 +756,6 @@ get_mt:
     and #$0F
     rts
 
-; clear metatile at q_col/q_row
 clear_mt:
     lda q_col
     jsr col_ptr
@@ -718,30 +772,28 @@ clear_mt:
     sta (ptr),y
     rts
 
-; qx_lo/qx_hi/qy -> A = collision class (0 empty,1 solid,2 platform,3 hazard,4 item,5 exit)
+; global col from room + qx_lo
 class_at:
     lda qy
     cmp #240
-    bcs @none
+    bcs @solid
     lsr
     lsr
     lsr
     lsr
     sta q_row
-    lda qx_hi
-    cmp #8
-    bcs @solid
+    lda room
     asl
     asl
     asl
     asl
-    sta q_col
+    sta tmp
     lda qx_lo
     lsr
     lsr
     lsr
     lsr
-    ora q_col
+    ora tmp
     sta q_col
     cmp level_cols
     bcs @solid
@@ -749,14 +801,10 @@ class_at:
     tax
     lda MT_COL,x
     rts
-@none:
-    lda #0
-    rts
 @solid:
     lda #1
     rts
 
-; A = column -> mtA (X=0) or mtB (X=16)
 fetch_col:
     jsr col_ptr
     ldy #0
@@ -777,35 +825,32 @@ fetch_col:
     bne @f
     rts
 
-; build buffers for column next_col, spawn its entities, advance next_col
-build_column:
-    lda next_col
-    cmp level_cols
-    bcc @ok
-    rts
-@ok:
-    and #$10
-    lsr
-    lsr
-    ora #$20
+build_room_col:
+    lda #$20
     sta col_hi
-    ora #$03
+    lda #$23
     sta attr_hi
     lda next_col
-    and #$0F
     asl
     sta col_lo
     lda next_col
-    and #$0F
     lsr
     ora #$C0
     sta attr_lo
+    lda room
+    asl
+    asl
+    asl
+    asl
+    sta tmp+2
     lda next_col
     and #$FE
+    ora tmp+2
     ldx #0
     jsr fetch_col
     lda next_col
     ora #$01
+    ora tmp+2
     ldx #16
     jsr fetch_col
     lda next_col
@@ -877,409 +922,18 @@ build_column:
     bne @a
     lda #1
     sta col_flag
-    jsr spawn_check
-    inc next_col
     rts
 
-spawn_check:
-@loop:
-    lda spawn_idx
-    asl
-    tay
-    lda (ent_ptr),y
-    cmp #$FF
-    beq @r
-    cmp next_col
-    beq @spawn
-    bcc @spawn
-@r:
-    rts
-@spawn:
-    ldx #0
-@f:
-    lda e_alive,x
-    beq @got
-    inx
-    cpx #MAX_ENT
-    bne @f
-    jmp @skip
-@got:
-    lda (ent_ptr),y
-    sta tmp
-    asl
-    asl
-    asl
-    asl
-    sta e_xlo,x
-    lda tmp
-    lsr
-    lsr
-    lsr
-    lsr
-    sta e_xhi,x
-    iny
-    lda (ent_ptr),y
-    asl
-    asl
-    asl
-    asl
-    sta e_y,x
-    lda #1
-    sta e_alive,x
-    sta e_dir,x
-@skip:
-    inc spawn_idx
-    jmp @loop
-
-; ---------------------------------------------------------------- gameplay
-play_frame:
-    jsr player_move_x
-    jsr player_move_y
-    lda state
-    cmp #ST_PLAY
-    bne @r
-    jsr player_tiles
-    lda state
-    cmp #ST_PLAY
-    bne @r
-    jsr update_camera
-    jsr stream
-    jsr update_entities
-@r:
-    jmp draw_sprites
-
-dying_frame:
-    dec timer
-    bne @draw
-    dec lives
-    beq @over
-    jmp start_level
-@over:
-    lda #<STR_OVER
-    sta msg_ptr
-    lda #>STR_OVER
-    sta msg_ptr+1
-    lda #0
-    sta next_state
-    jmp show_message
-@draw:
-    jmp draw_sprites
-
-; A = offset -> qx = px + A
-set_qx:
-    clc
-    adc px_lo
-    sta qx_lo
-    lda px_hi
-    adc #0
-    sta qx_hi
-    rts
-
-; A=1 if solid at qx, y = py+2 or py+13
-probe_side:
-    lda py
-    clc
-    adc #2
-    sta qy
-    jsr class_at
-    cmp #1
-    beq @hit
-    lda py
-    clc
-    adc #13
-    sta qy
-    jsr class_at
-    cmp #1
-    beq @hit
-    lda #0
-    rts
-@hit:
-    lda #1
-    rts
-
-player_move_x:
-    lda #0
-    sta moving
-    lda pad
-    and #PAD_R
-    beq @left
-    lda #0
-    sta facing
-    lda #1
-    sta moving
-    lda px_sub
-    clc
-    adc #$80
-    sta px_sub
-    lda px_lo
-    adc #1
-    sta px_lo
-    lda px_hi
-    adc #0
-    sta px_hi
-    lda #13
-    jsr set_qx
-    jsr probe_side
-    beq @r
-    lda qx_lo
-    and #$F0
-    sec
-    sbc #14
-    sta px_lo
-    lda qx_hi
-    sbc #0
-    sta px_hi
-    lda #0
-    sta px_sub
-@r:
-    rts
-@left:
-    lda pad
-    and #PAD_L
-    beq @r
-    lda #1
-    sta facing
-    sta moving
-    lda px_sub
-    sec
-    sbc #$80
-    sta px_sub
-    lda px_lo
-    sbc #1
-    sta px_lo
-    lda px_hi
-    sbc #0
-    sta px_hi
-    bcs @nounder
-    lda #0
-    sta px_lo
-    sta px_hi
-    sta px_sub
-@nounder:
-    lda px_lo
-    cmp cam_lo
-    lda px_hi
-    sbc cam_hi
-    bcs @camok
-    lda cam_lo
-    sta px_lo
-    lda cam_hi
-    sta px_hi
-    lda #0
-    sta px_sub
-@camok:
-    lda #2
-    jsr set_qx
-    jsr probe_side
-    beq @r
-    lda qx_lo
-    and #$F0
-    clc
-    adc #14
-    sta px_lo
-    lda qx_hi
-    adc #0
-    sta px_hi
-    lda #0
-    sta px_sub
-    rts
-
-; A = class -> carry set if feet should land
-land_test:
-    cmp #1
-    beq @yes
-    cmp #2
-    bne @no
-    lda qy
-    and #$F0
-    cmp old_feet
-    rts
-@yes:
-    sec
-    rts
-@no:
-    clc
-    rts
-
-player_move_y:
-    lda on_ground
-    beq @nojump
-    lda pad_new
-    and #PAD_A
-    beq @nojump
-    lda #$80
-    sta vy_lo
-    lda #0
-    sta on_ground
-    lda #$FB
-    sta vy_hi
-    lda #SFX_JUMP
-    jsr play_sfx
-@nojump:
-    ldx #GRAV
-    lda vy_hi
-    bpl @g
-    lda pad
-    and #PAD_A
-    beq @g
-    ldx #GRAV_HOLD
-@g:
-    txa
-    clc
-    adc vy_lo
-    sta vy_lo
-    lda vy_hi
-    adc #0
-    sta vy_hi
-    bmi @nocl
-    cmp #4
-    bcc @nocl
-    lda #4
-    sta vy_hi
-    lda #0
-    sta vy_lo
-@nocl:
-    lda py
-    clc
-    adc #16
-    sta old_feet
-    lda py_sub
-    clc
-    adc vy_lo
-    sta py_sub
-    lda py
-    adc vy_hi
-    sta py
-    lda vy_hi
-    bmi @up
-    lda py
-    cmp #240
-    bcc @alive
-    jmp kill_player
-@alive:
-    lda #0
-    sta on_ground
-    lda py
-    clc
-    adc #16
-    sta qy
-    lda #3
-    jsr set_qx
-    jsr class_at
-    jsr land_test
-    bcs @land
-    lda #12
-    jsr set_qx
-    jsr class_at
-    jsr land_test
-    bcs @land
-    rts
-@land:
-    lda qy
-    and #$F0
-    sec
-    sbc #16
-    sta py
-    lda #0
-    sta py_sub
-    sta vy_lo
-    sta vy_hi
-    lda #1
-    sta on_ground
-    rts
-@up:
-    lda py
-    cmp #240
-    bcc @inside
-    lda #0
-    sta py
-    sta vy_lo
-    sta vy_hi
-    rts
-@inside:
-    sta qy
-    lda #3
-    jsr set_qx
-    jsr class_at
-    cmp #1
-    beq @bonk
-    lda #12
-    jsr set_qx
-    jsr class_at
-    cmp #1
-    beq @bonk
-    rts
-@bonk:
-    lda qy
-    and #$F0
-    clc
-    adc #16
-    sta py
-    lda #0
-    sta py_sub
-    sta vy_lo
-    sta vy_hi
-    rts
-
-player_tiles:
-    lda #8
-    jsr set_qx
-    lda py
-    clc
-    adc #4
-    sta qy
-    jsr tile_event
-    lda state
-    cmp #ST_PLAY
-    bne @r
-    lda py
-    clc
-    adc #12
-    sta qy
-    jsr tile_event
-@r:
-    rts
-
-tile_event:
-    jsr class_at
-    cmp #3
-    bne @n3
-    jmp kill_player
-@n3:
-    cmp #4
-    bne @n4
-    jmp collect
-@n4:
-    cmp #5
-    bne @n5
-    jmp reach_exit
-@n5:
-    rts
-
-kill_player:
-    lda #ST_DYING
-    sta state
-    lda #90
-    sta timer
-    lda #SFX_DIE
-    jmp play_sfx
-
-collect:
+; queue blanking of metatile at q_col (global) / q_row on nametable 0
+queue_clear_tile:
     jsr clear_mt
     lda patch_n
     cmp #5
-    bcs @score
-    lda q_col
-    and #$10
-    lsr
-    lsr
-    ora #$20
-    sta tmp
+    bcs @done
     lda q_row
     lsr
     lsr
-    clc
-    adc tmp
+    ora #$20
     sta tmp
     lda q_row
     and #3
@@ -1321,13 +975,402 @@ collect:
     clc
     adc #4
     sta patch_n
-@score:
+@done:
+    rts
+
+; A = collision class -> carry set if blocking movement
+is_solid:
+    cmp #1
+    beq @yes
+    cmp #6
+    beq @yes
+    cmp #8
+    beq @yes
+    clc
+    rts
+@yes:
+    sec
+    rts
+
+blocked_at:
+    lda px_lo
+    clc
+    adc #3
+    sta qx_lo
+    lda py
+    clc
+    adc #3
+    sta qy
+    jsr class_at
+    jsr is_solid
+    bcs @yes
+    lda px_lo
+    clc
+    adc #12
+    sta qx_lo
+    jsr class_at
+    jsr is_solid
+    bcs @yes
+    lda py
+    clc
+    adc #13
+    sta qy
+    jsr class_at
+    jsr is_solid
+    bcs @yes
+    lda px_lo
+    clc
+    adc #3
+    sta qx_lo
+    jsr class_at
+    jmp is_solid
+@yes:
+    sec
+    rts
+
+play_frame:
+    lda #0
+    sta moving
+    ; Save old coords for revert on solid hit.
+    lda px_lo
+    sta tmp+2
+    lda py
+    sta tmp+3
+    ; Right / Left
+    lda pad
+    and #PAD_R
+    beq @left
+    lda #0
+    sta facing
+    lda #1
+    sta moving
+    lda px_sub
+    clc
+    adc #$80
+    sta px_sub
+    lda px_lo
+    adc #1
+    sta px_lo
+    cmp #240
+    bcc @chk_x
+    lda room
+    clc
+    adc #1
+    cmp num_rooms
+    bcs @clamp_r
+    sta room
+    lda #16
+    sta px_lo
+    jsr ppu_off
+    jsr draw_room
+    jsr ppu_on
+    jmp @done_x
+@clamp_r:
+    lda #239
+    sta px_lo
+    jmp @chk_x
+@left:
+    lda pad
+    and #PAD_L
+    beq @done_x
+    lda #1
+    sta facing
+    sta moving
+    lda px_sub
+    sec
+    sbc #$80
+    sta px_sub
+    lda px_lo
+    sbc #1
+    sta px_lo
+    bcs @chk_x
+    lda room
+    beq @clamp_l
+    dec room
+    lda #224
+    sta px_lo
+    jsr ppu_off
+    jsr draw_room
+    jsr ppu_on
+    jmp @done_x
+@clamp_l:
+    lda #0
+    sta px_lo
+@chk_x:
+    jsr blocked_at
+    bcc @done_x
+    lda tmp+2
+    sta px_lo
+@done_x:
+    ; Up / Down
+    lda py
+    sta tmp+3
+    lda pad
+    and #PAD_D
+    beq @up
+    lda #1
+    sta moving
+    lda py_sub
+    clc
+    adc #$80
+    sta py_sub
+    lda py
+    adc #1
+    sta py
+    cmp #224
+    bcc @chk_y
+    lda #223
+    sta py
+    jmp @chk_y
+@up:
+    lda pad
+    and #PAD_U
+    beq @done_y
+    lda #1
+    sta moving
+    lda py_sub
+    sec
+    sbc #$80
+    sta py_sub
+    lda py
+    sbc #1
+    sta py
+    cmp #16
+    bcs @chk_y
+    lda #16
+    sta py
+@chk_y:
+    jsr blocked_at
+    bcc @done_y
+    lda tmp+3
+    sta py
+@done_y:
+    ; Check tile pickups / exit at player center.
+    lda px_lo
+    clc
+    adc #8
+    sta qx_lo
+    lda py
+    clc
+    adc #8
+    sta qy
+    jsr class_at
+    cmp #4
+    bne @n4
+    jsr queue_clear_tile
     ldx #2
     jsr add_score
     lda #SFX_COLLECT
+    jsr play_sfx
+    jmp @interact
+@n4:
+    cmp #7
+    bne @n7
+    jsr queue_clear_tile
+    inc keys
+    lda #SFX_COLLECT
+    jsr play_sfx
+    jmp @interact
+@n7:
+    cmp #5
+    bne @interact
+    jmp reach_exit
+@interact:
+    lda pad_new
+    and #PAD_A
+    beq @ents
+    jsr check_interact
+@ents:
+    jsr update_entities
+    jmp draw_sprites
+
+check_interact:
+    ; Check 4 cardinal probes around the player for NPC (8) or Door (6).
+    lda px_lo
+    clc
+    adc #20
+    sta qx_lo
+    lda py
+    clc
+    adc #8
+    sta qy
+    jsr try_interact
+    lda px_lo
+    sec
+    sbc #4
+    sta qx_lo
+    jsr try_interact
+    lda px_lo
+    clc
+    adc #8
+    sta qx_lo
+    lda py
+    clc
+    adc #20
+    sta qy
+    jsr try_interact
+    lda py
+    sec
+    sbc #4
+    sta qy
+    jsr try_interact
+    ; Also defeat any enemy within melee range in current room.
+    ldx #0
+@e:
+    lda e_alive,x
+    beq @en
+    lda e_room,x
+    cmp room
+    bne @en
+    lda e_xlo,x
+    sec
+    sbc px_lo
+    clc
+    adc #20
+    cmp #41
+    bcs @en
+    lda e_y,x
+    sec
+    sbc py
+    clc
+    adc #20
+    cmp #41
+    bcs @en
+    lda #0
+    sta e_alive,x
+    txa
+    pha
+    ldx #2
+    jsr add_score
+    pla
+    tax
+    lda #SFX_ATTACK
+    jsr play_sfx
+@en:
+    inx
+    cpx #MAX_ENT
+    bne @e
+    rts
+
+try_interact:
+    jsr class_at
+    cmp #8
+    beq @talk
+    cmp #6
+    beq @door
+    rts
+@talk:
+    inc interact_cnt
+    ldx #2
+    jsr add_score
+    lda #SFX_TALK
+    jmp play_sfx
+@door:
+    lda keys
+    beq @locked
+    dec keys
+    inc interact_cnt
+    jsr queue_clear_tile
+    lda #SFX_TALK
+    jmp play_sfx
+@locked:
+    rts
+
+update_entities:
+    lda frame
+    and #1
+    beq @r
+    ldx #0
+@l:
+    stx ent_i
+    lda e_alive,x
+    beq @next
+    lda e_room,x
+    cmp room
+    bne @next
+    lda e_dir,x
+    bne @ml
+    lda e_xlo,x
+    clc
+    adc #16
+    sta qx_lo
+    lda e_y,x
+    clc
+    adc #8
+    sta qy
+    jsr class_at
+    jsr is_solid
+    ldx ent_i
+    bcs @turn
+    inc e_xlo,x
+    jmp @hit
+@ml:
+    lda e_xlo,x
+    sec
+    sbc #1
+    sta qx_lo
+    lda e_y,x
+    clc
+    adc #8
+    sta qy
+    jsr class_at
+    jsr is_solid
+    ldx ent_i
+    bcs @turn
+    dec e_xlo,x
+    jmp @hit
+@turn:
+    lda e_dir,x
+    eor #1
+    sta e_dir,x
+@hit:
+    lda e_xlo,x
+    sec
+    sbc px_lo
+    clc
+    adc #10
+    cmp #21
+    bcs @next
+    lda e_y,x
+    sec
+    sbc py
+    clc
+    adc #10
+    cmp #21
+    bcs @next
+    jmp kill_player
+@next:
+    inx
+    cpx #MAX_ENT
+    bne @l
+@r:
+    rts
+
+kill_player:
+    lda #ST_DYING
+    sta state
+    lda #90
+    sta timer
+    lda #SFX_DIE
     jmp play_sfx
 
-; X = digit index (0 thousands .. 3 ones)
+dying_frame:
+    dec timer
+    bne @d
+    dec lives
+    beq @over
+    jmp start_level
+@over:
+    lda #<STR_OVER
+    sta msg_ptr
+    lda #>STR_OVER
+    sta msg_ptr+1
+    lda #0
+    sta next_state
+    jmp show_message
+@d:
+    jmp draw_sprites
+
 add_score:
     inc score,x
     lda score,x
@@ -1370,235 +1413,6 @@ reach_exit:
     sta next_state
     jmp show_message
 
-; one-way camera following the player
-update_camera:
-    lda px_lo
-    sec
-    sbc #112
-    sta tmp
-    lda px_hi
-    sbc #0
-    sta tmp+1
-    bcc @r
-    lda maxcam_lo
-    cmp tmp
-    lda maxcam_hi
-    sbc tmp+1
-    bcs @inrange
-    lda maxcam_lo
-    sta tmp
-    lda maxcam_hi
-    sta tmp+1
-@inrange:
-    lda cam_lo
-    cmp tmp
-    lda cam_hi
-    sbc tmp+1
-    bcs @r
-    lda tmp
-    sta cam_lo
-    lda tmp+1
-    sta cam_hi
-@r:
-    rts
-
-stream:
-    lda col_flag
-    bne @r
-    jsr cam_col
-    clc
-    adc #17
-    cmp next_col
-    bcc @r
-    jmp build_column
-@r:
-    rts
-
-; ---------------------------------------------------------------- enemies
-update_entities:
-    ldx #0
-@l:
-    lda e_alive,x
-    beq @next
-    jsr ent_step
-    ldx ent_i
-@next:
-    inx
-    cpx #MAX_ENT
-    bne @l
-    rts
-
-; A = signed offset -> qx = e_x + A
-ent_qx:
-    ldx ent_i
-    ldy #0
-    cmp #$80
-    bcc @pos
-    dey
-@pos:
-    clc
-    adc e_xlo,x
-    sta qx_lo
-    tya
-    adc e_xhi,x
-    sta qx_hi
-    rts
-
-; carry set if wall at qx (y+8) or no floor at qx (y+16)
-ent_blocked:
-    ldx ent_i
-    lda e_y,x
-    clc
-    adc #8
-    sta qy
-    jsr class_at
-    cmp #1
-    beq @yes
-    ldx ent_i
-    lda e_y,x
-    clc
-    adc #16
-    sta qy
-    jsr class_at
-    cmp #1
-    beq @no
-    cmp #2
-    beq @no
-@yes:
-    sec
-    rts
-@no:
-    clc
-    rts
-
-ent_step:
-    stx ent_i
-    lda #8
-    jsr ent_qx
-    lda e_y,x
-    clc
-    adc #16
-    sta qy
-    jsr class_at
-    ldx ent_i
-    cmp #1
-    beq @ground
-    cmp #2
-    beq @ground
-    lda e_y,x
-    clc
-    adc #2
-    sta e_y,x
-    cmp #224
-    bcc @collide
-    lda #0
-    sta e_alive,x
-    rts
-@ground:
-    lda qy
-    and #$F0
-    sec
-    sbc #16
-    sta e_y,x
-    lda frame
-    and #1
-    beq @collide
-    lda e_dir,x
-    bne @mleft
-    lda #16
-    jsr ent_qx
-    jsr ent_blocked
-    ldx ent_i
-    bcs @turn
-    inc e_xlo,x
-    bne @collide
-    inc e_xhi,x
-    jmp @collide
-@mleft:
-    lda #$FF
-    jsr ent_qx
-    jsr ent_blocked
-    ldx ent_i
-    bcs @turn
-    lda e_xlo,x
-    bne @nodec
-    dec e_xhi,x
-@nodec:
-    dec e_xlo,x
-    jmp @collide
-@turn:
-    lda e_dir,x
-    eor #1
-    sta e_dir,x
-@collide:
-    lda e_xlo,x
-    clc
-    adc #16
-    sta tmp
-    lda e_xhi,x
-    adc #0
-    sta tmp+1
-    lda tmp
-    cmp cam_lo
-    lda tmp+1
-    sbc cam_hi
-    bcs @onscreen
-    lda #0
-    sta e_alive,x
-    rts
-@onscreen:
-    lda state
-    cmp #ST_PLAY
-    bne @r
-    lda e_xlo,x
-    sec
-    sbc px_lo
-    sta tmp
-    lda e_xhi,x
-    sbc px_hi
-    sta tmp+1
-    lda tmp
-    clc
-    adc #11
-    sta tmp
-    lda tmp+1
-    adc #0
-    bne @r
-    lda tmp
-    cmp #23
-    bcs @r
-    lda e_y,x
-    sec
-    sbc py
-    clc
-    adc #13
-    cmp #27
-    bcs @r
-    lda vy_hi
-    bmi @hurt
-    ora vy_lo
-    beq @hurt
-    lda py
-    clc
-    adc #8
-    cmp e_y,x
-    bcs @hurt
-    lda #0
-    sta e_alive,x
-    sta vy_lo
-    lda #$FD
-    sta vy_hi
-    ldx #1
-    jsr add_score
-    lda #SFX_STOMP
-    jmp play_sfx
-@hurt:
-    jmp kill_player
-@r:
-    rts
-
-; ---------------------------------------------------------------- sprites
-; tmp = x, tmp+1 = y, tmp+2 = tile (even), tmp+3 = attributes
 draw16:
     ldy oam_i
     lda tmp+1
@@ -1671,36 +1485,47 @@ draw_hud:
     inx
     cpx #4
     bne @d
+    ; Key icon + count
     lda #11
     sta oam,y
     sta oam+4,y
-    lda #SPR_HEART
+    lda #SPR_KEY
     sta oam+1,y
-    lda lives
+    lda keys
     clc
     adc #$30
     sta oam+5,y
     lda #2
     sta oam+2,y
     sta oam+6,y
-    lda #208
+    lda #160
     sta oam+3,y
-    lda #218
+    lda #170
     sta oam+7,y
+    ; Heart + lives
+    lda #11
+    sta oam+8,y
+    sta oam+12,y
+    lda #SPR_HEART
+    sta oam+9,y
+    lda lives
+    clc
+    adc #$30
+    sta oam+13,y
+    lda #2
+    sta oam+10,y
+    sta oam+14,y
+    lda #208
+    sta oam+11,y
+    lda #218
+    sta oam+15,y
     tya
     clc
-    adc #8
+    adc #16
     sta oam_i
     rts
 
 draw_sprites:
-    lda state
-    cmp #ST_PLAY
-    beq @go
-    cmp #ST_DYING
-    beq @go
-    rts
-@go:
     jsr hide_sprites
     jsr draw_hud
     lda state
@@ -1711,14 +1536,10 @@ draw_sprites:
     bne @ents
 @player:
     lda px_lo
-    sec
-    sbc cam_lo
     sta tmp
     lda py
     sta tmp+1
     ldy #SPR_PLAYER
-    lda on_ground
-    beq @sel
     lda moving
     beq @sel
     lda frame
@@ -1735,7 +1556,7 @@ draw_sprites:
     sta tmp+3
     jsr draw16
 @ents:
-    inc ent_rot                 ; rotate draw order -> intentional flicker
+    inc ent_rot
     lda ent_rot
     cmp #MAX_ENT
     bcc @rot
@@ -1749,16 +1570,11 @@ draw_sprites:
     stx ent_i
     lda e_alive,x
     beq @en
-    lda e_xlo,x
-    sec
-    sbc cam_lo
-    sta tmp
-    lda e_xhi,x
-    sbc cam_hi
+    lda e_room,x
+    cmp room
     bne @en
-    lda tmp
-    cmp #241
-    bcs @en
+    lda e_xlo,x
+    sta tmp
     lda e_y,x
     sta tmp+1
     ldy #SPR_ENEMY
@@ -1788,7 +1604,6 @@ draw_sprites:
     bne @el
     rts
 
-; ---------------------------------------------------------------- data
 .segment "RODATA"
 STR_PRESS: .byte "PRESS START", 0
 STR_CLEAR: .byte "LEVEL CLEAR!", 0
@@ -1796,18 +1611,29 @@ STR_WIN:   .byte "YOU WIN!", 0
 STR_OVER:  .byte "GAME OVER", 0
 STR_SCORE: .byte "SCORE "
 
-; channel base, then 4 register values
 SFX_TABLE:
-    .byte $00, $98, $9A, $C0, $81   ; jump: pulse1 sweep up
-    .byte $04, $98, $89, $60, $10   ; collect: pulse2 fast rise
-    .byte $0C, $1F, $00, $05, $10   ; stomp: noise burst
-    .byte $00, $9F, $B2, $40, $B0   ; die: pulse1 sweep down
-    .byte $04, $98, $AB, $00, $42   ; win: pulse2 long rise
+    .byte $04, $98, $8A, $70, $20
+    .byte $04, $98, $89, $60, $10
+    .byte $0C, $1F, $00, $04, $10
+    .byte $00, $9F, $B2, $40, $B0
+    .byte $04, $98, $AB, $00, $42
+
+.ifdef MAPPER_30
+BANK_TABLE:
+    .byte 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+    .byte 16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
+.endif
 
 .include "data.inc"
 
 .segment "VECTORS"
     .addr nmi, reset, irq
 
+.ifdef MAPPER_30
+.segment "CHRDATA"
+CHR_DATA:
+    .incbin "chr.bin"
+.else
 .segment "CHARS"
     .incbin "chr.bin"
+.endif

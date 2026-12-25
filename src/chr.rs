@@ -1,5 +1,7 @@
-//! CHR-ROM builder: 2bpp encoding, BG/sprite table packing, deduplication, and palettes.
+//! CHR-ROM / CHR-RAM builder: 2bpp encoding, genre metatiles, PNG overrides, deduplication, and palettes.
 use crate::art;
+use crate::palette::is_legal_color;
+use crate::png_import::AssetOverrides;
 use crate::spec::GameSpec;
 
 pub struct ChrData {
@@ -8,6 +10,8 @@ pub struct ChrData {
     pub mt_tr: [u8; 10],
     pub mt_bl: [u8; 10],
     pub mt_br: [u8; 10],
+    pub mt_col: [u8; 10],
+    pub mt_pal: [u8; 10],
     pub palettes: [u8; 32],
     pub bg_tiles_used: usize,
     pub spr_tiles_used: usize,
@@ -37,11 +41,21 @@ pub fn encode_tile(grid: [[u8; 8]; 8]) -> [u8; 16] {
 
 fn encode_font_glyph(rows: [u8; 7]) -> [u8; 16] {
     let mut out = [0u8; 16];
-    // Shift 5-bit bitmap right by 1 so bits 6..=2 hold the glyph in plane 0 (color 1); row 7 blank.
     for (r, &bits) in rows.iter().enumerate() {
         out[r] = (bits & 0x1F) << 1;
     }
     out
+}
+
+fn encode_8x8_art(art_str: &str) -> Result<[u8; 16], String> {
+    let rows = art::parse_art(art_str, 8)?;
+    let mut grid = [[0u8; 8]; 8];
+    for r in 0..8 {
+        for c in 0..8 {
+            grid[r][c] = rows[r][c];
+        }
+    }
+    Ok(encode_tile(grid))
 }
 
 fn split_16x16(art_str: &str) -> Result<[[u8; 16]; 4], String> {
@@ -72,14 +86,38 @@ fn read_tile(chr: &[u8; 8192], table: usize, idx: u8) -> &[u8] {
 
 fn check_palette(pal: &[u8; 32]) -> Result<(), String> {
     for (i, &c) in pal.iter().enumerate() {
-        if c == 0x0D || c > 0x3F {
+        if !is_legal_color(c) {
             return Err(format!("illegal NES palette color ${c:02X} at index {i}"));
         }
     }
     Ok(())
 }
 
-pub fn build_chr(spec: &GameSpec) -> Result<ChrData, String> {
+fn alloc_bg_tile(
+    chr: &mut [u8; 8192],
+    bg_used: &mut [bool; 256],
+    free_slots: &[u8],
+    free_pos: &mut usize,
+    tile: &[u8; 16],
+) -> Result<u8, String> {
+    let blank = [0u8; 16];
+    if *tile == blank {
+        return Ok(0);
+    }
+    if let Some(idx) = (0..256).find(|&i| bg_used[i] && read_tile(chr, 0, i as u8) == tile) {
+        return Ok(idx as u8);
+    }
+    if *free_pos >= free_slots.len() {
+        return Err("BG tile budget exceeded (256 tiles max)".into());
+    }
+    let slot = free_slots[*free_pos];
+    *free_pos += 1;
+    write_tile(chr, 0, slot, tile);
+    bg_used[slot as usize] = true;
+    Ok(slot)
+}
+
+pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<ChrData, String> {
     let theme = art::find(art::THEMES, &spec.theme, |t| t.name)
         .ok_or_else(|| format!("unknown theme '{}'", spec.theme))?;
     let player = art::find(art::PLAYERS, &spec.player.sprite, |a| a.name)
@@ -93,68 +131,82 @@ pub fn build_chr(spec: &GameSpec) -> Result<ChrData, String> {
 
     let mut chr = [0u8; 8192];
     let mut bg_used = [false; 256];
-
-    // Tile $00 and $20 are blank.
     bg_used[0x00] = true;
     bg_used[0x20] = true;
 
-    // Place font glyphs at their ASCII code points in BG pattern table.
     for &(ch, rows) in art::FONT {
         let idx = ch as usize;
-        if idx >= 256 {
-            continue;
-        }
-        let tile = encode_font_glyph(rows);
-        write_tile(&mut chr, 0, idx as u8, &tile);
+        write_tile(&mut chr, 0, idx as u8, &encode_font_glyph(rows));
         bg_used[idx] = true;
     }
 
-    // Free slots for metatile tiles: $80..=$FF then $01..=$1F.
     let mut free_slots: Vec<u8> = (0x80u8..=0xFF).chain(0x01u8..=0x1F).collect();
     free_slots.retain(|&s| !bg_used[s as usize]);
     let mut free_pos = 0usize;
 
-    let blank = [0u8; 16];
     let mut mt_tl = [0u8; 10];
     let mut mt_tr = [0u8; 10];
     let mut mt_bl = [0u8; 10];
     let mut mt_br = [0u8; 10];
 
-    let metatile_art: [&str; 9] = [
-        art::GRASS,
-        art::DIRT,
-        art::BRICK,
-        art::PLATFORM,
-        art::SPIKES,
-        item.art,
-        art::EXIT,
-        art::CLOUD,
-        art::BUSH,
-    ];
+    let (metatile_art, mt_col, mt_pal): ([&str; 9], [u8; 10], [u8; 10]) = match spec.genre.as_str() {
+        "top-down" => (
+            [
+                art::BRICK,
+                art::TD_WATER_ART,
+                art::TD_DOOR_ART,
+                art::TD_TREE_ART,
+                art::TD_NPC_ART,
+                item.art,
+                art::EXIT,
+                art::TD_KEY_ART,
+                art::BUSH,
+            ],
+            art::TD_COLLISION,
+            art::TD_PALETTE,
+        ),
+        "shmup" => (
+            [
+                art::SH_STAR1_ART,
+                art::SH_STAR2_ART,
+                art::SH_NEBULA_ART,
+                art::SH_ASTEROID_ART,
+                art::SH_STAR1_ART,
+                art::SH_STAR2_ART,
+                art::SH_STAR1_ART,
+                art::SH_STAR2_ART,
+                art::SH_STAR1_ART,
+            ],
+            art::SH_COLLISION,
+            art::SH_PALETTE,
+        ),
+        _ => (
+            [
+                art::GRASS,
+                art::DIRT,
+                art::BRICK,
+                art::PLATFORM,
+                art::SPIKES,
+                item.art,
+                art::EXIT,
+                art::CLOUD,
+                art::BUSH,
+            ],
+            art::MT_COLLISION,
+            art::MT_PALETTE,
+        ),
+    };
 
     for (i, art_str) in metatile_art.iter().enumerate() {
         let mt_id = i + 1;
-        let quads = split_16x16(art_str)?;
+        let quads = if mt_id == 6 && overrides.and_then(|o| o.item_tiles).is_some() {
+            overrides.unwrap().item_tiles.unwrap()
+        } else {
+            split_16x16(art_str)?
+        };
         let mut ids = [0u8; 4];
         for (qi, tile) in quads.iter().enumerate() {
-            if *tile == blank {
-                ids[qi] = 0;
-                continue;
-            }
-            // Deduplicate against already-used BG tiles.
-            let existing = (0..256).find(|&idx| bg_used[idx] && read_tile(&chr, 0, idx as u8) == tile);
-            if let Some(idx) = existing {
-                ids[qi] = idx as u8;
-            } else {
-                if free_pos >= free_slots.len() {
-                    return Err("BG tile budget exceeded (256 tiles max)".into());
-                }
-                let slot = free_slots[free_pos];
-                free_pos += 1;
-                write_tile(&mut chr, 0, slot, tile);
-                bg_used[slot as usize] = true;
-                ids[qi] = slot;
-            }
+            ids[qi] = alloc_bg_tile(&mut chr, &mut bg_used, &free_slots, &mut free_pos, tile)?;
         }
         mt_tl[mt_id] = ids[0];
         mt_tr[mt_id] = ids[1];
@@ -162,8 +214,14 @@ pub fn build_chr(spec: &GameSpec) -> Result<ChrData, String> {
         mt_br[mt_id] = ids[3];
     }
 
+    if let Some(ov) = overrides {
+        for tile in &ov.extra_bg_tiles {
+            let _ = alloc_bg_tile(&mut chr, &mut bg_used, &free_slots, &mut free_pos, tile)?;
+        }
+    }
+
     let bg_tiles_used = bg_used.iter().filter(|&&u| u).count();
-    if bg_tiles_used > 256 || bg_tiles_used > spec.tile_budget as usize {
+    if bg_tiles_used > spec.tile_budget.min(256) as usize {
         return Err(format!(
             "BG tile count {bg_tiles_used} exceeds budget ({})",
             spec.tile_budget.min(256)
@@ -178,46 +236,60 @@ pub fn build_chr(spec: &GameSpec) -> Result<ChrData, String> {
             spr_used += 1;
         }
     }
-    let pf0 = split_16x16(player.frames[0])?;
-    let pf1 = split_16x16(player.frames[1])?;
+    let pf = match overrides.and_then(|o| o.player_frames) {
+        Some(frames) => frames,
+        None => [split_16x16(player.frames[0])?, split_16x16(player.frames[1])?],
+    };
     for i in 0..4 {
-        write_tile(&mut chr, 1, 0x80 + i as u8, &pf0[i]);
-        write_tile(&mut chr, 1, 0x84 + i as u8, &pf1[i]);
+        write_tile(&mut chr, 1, 0x80 + i as u8, &pf[0][i]);
+        write_tile(&mut chr, 1, 0x84 + i as u8, &pf[1][i]);
     }
     spr_used += 8;
 
-    let ef0 = split_16x16(enemy.frames[0])?;
-    let ef1 = split_16x16(enemy.frames[1])?;
+    let ef = match overrides.and_then(|o| o.enemy_frames) {
+        Some(frames) => frames,
+        None => [split_16x16(enemy.frames[0])?, split_16x16(enemy.frames[1])?],
+    };
     for i in 0..4 {
-        write_tile(&mut chr, 1, 0x88 + i as u8, &ef0[i]);
-        write_tile(&mut chr, 1, 0x8C + i as u8, &ef1[i]);
+        write_tile(&mut chr, 1, 0x88 + i as u8, &ef[0][i]);
+        write_tile(&mut chr, 1, 0x8C + i as u8, &ef[1][i]);
     }
     spr_used += 8;
 
-    let heart_rows = art::parse_art(art::HEART, 8)?;
-    let mut heart_grid = [[0u8; 8]; 8];
-    for r in 0..8 {
-        for c in 0..8 {
-            heart_grid[r][c] = heart_rows[r][c];
-        }
-    }
-    write_tile(&mut chr, 1, 0x90, &encode_tile(heart_grid));
-    spr_used += 1;
+    write_tile(&mut chr, 1, 0x90, &encode_8x8_art(art::HEART)?);
+    write_tile(&mut chr, 1, 0x91, &encode_8x8_art(art::BULLET_P)?);
+    write_tile(&mut chr, 1, 0x92, &encode_8x8_art(art::BULLET_E)?);
+    write_tile(&mut chr, 1, 0x93, &encode_8x8_art(art::KEY_ICON)?);
+    spr_used += 4;
 
     let b = theme.backdrop;
+    let p_col = overrides.and_then(|o| o.player_colors).unwrap_or(player.colors);
+    let e_col = overrides.and_then(|o| o.enemy_colors).unwrap_or(enemy.colors);
+    let i_col = overrides.and_then(|o| o.item_colors).unwrap_or(item.colors);
     let palettes: [u8; 32] = [
         // BG0..BG3
         b, theme.terrain[0], theme.terrain[1], theme.terrain[2],
         b, theme.brick[0], theme.brick[1], theme.brick[2],
-        b, item.colors[0], item.colors[1], item.colors[2],
+        b, i_col[0], i_col[1], i_col[2],
         b, theme.sky[0], theme.sky[1], theme.sky[2],
         // SPR0..SPR3
-        b, player.colors[0], player.colors[1], player.colors[2],
-        b, enemy.colors[0], enemy.colors[1], enemy.colors[2],
+        b, p_col[0], p_col[1], p_col[2],
+        b, e_col[0], e_col[1], e_col[2],
         b, 0x30, 0x16, 0x0F,
         b, 0x30, 0x28, 0x0F,
     ];
     check_palette(&palettes)?;
 
-    Ok(ChrData { chr, mt_tl, mt_tr, mt_bl, mt_br, palettes, bg_tiles_used, spr_tiles_used: spr_used })
+    Ok(ChrData {
+        chr,
+        mt_tl,
+        mt_tr,
+        mt_bl,
+        mt_br,
+        mt_col,
+        mt_pal,
+        palettes,
+        bg_tiles_used,
+        spr_tiles_used: spr_used,
+    })
 }

@@ -1,0 +1,158 @@
+//! PNG asset importer: loads sprites and tile sheets and quantizes them into NES 2bpp CHR tiles.
+use crate::chr::encode_tile;
+use crate::palette::extract_subpalette;
+use std::fs::File;
+use std::path::Path;
+
+#[derive(Default, Clone, Debug)]
+pub struct AssetOverrides {
+    pub player_frames: Option<[[[u8; 16]; 4]; 2]>,
+    pub player_colors: Option<[u8; 3]>,
+    pub enemy_frames: Option<[[[u8; 16]; 4]; 2]>,
+    pub enemy_colors: Option<[u8; 3]>,
+    pub item_tiles: Option<[[u8; 16]; 4]>,
+    pub item_colors: Option<[u8; 3]>,
+    pub extra_bg_tiles: Vec<[u8; 16]>,
+}
+
+/// Decode any PNG (RGB, RGBA, Grayscale, GrayscaleAlpha, Indexed) into RGBA8 pixels.
+pub fn load_png_rgba(path: &Path) -> Result<(u32, u32, Vec<[u8; 4]>), String> {
+    let file = File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+    let mut decoder = png::Decoder::new(file);
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16 | png::Transformations::ALPHA);
+    let mut reader = decoder.read_info().map_err(|e| format!("decode {}: {e}", path.display()))?;
+    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).map_err(|e| format!("read frame {}: {e}", path.display()))?;
+    let raw = &buf[..info.buffer_size()];
+    let rgba: Vec<[u8; 4]> = if info.color_type == png::ColorType::GrayscaleAlpha {
+        raw.as_chunks::<2>().0.iter().map(|c| [c[0], c[0], c[0], c[1]]).collect()
+    } else {
+        raw.as_chunks::<4>().0.to_vec()
+    };
+    Ok((info.width, info.height, rgba))
+}
+
+type ActorImport = ([[[u8; 16]; 4]; 2], [u8; 3]);
+
+fn slice_tile(indices: &[u8], sheet_w: usize, ox: usize, oy: usize) -> [u8; 16] {
+    let mut grid = [[0u8; 8]; 8];
+    for r in 0..8 {
+        for c in 0..8 {
+            grid[r][c] = indices[(oy + r) * sheet_w + (ox + c)];
+        }
+    }
+    encode_tile(grid)
+}
+
+fn import_16x16(path: &Path, backdrop: u8) -> Result<([[u8; 16]; 4], [u8; 3]), String> {
+    let (w, h, rgba) = load_png_rgba(path)?;
+    if w != 16 || h != 16 {
+        return Err(format!("{} must be 16x16, got {w}x{h}", path.display()));
+    }
+    let (colors, idx) = extract_subpalette(&rgba, backdrop);
+    let tiles = [
+        slice_tile(&idx, 16, 0, 0),
+        slice_tile(&idx, 16, 8, 0),
+        slice_tile(&idx, 16, 0, 8),
+        slice_tile(&idx, 16, 8, 8),
+    ];
+    Ok((tiles, colors))
+}
+
+fn import_actor_png(path: &Path, backdrop: u8) -> Result<ActorImport, String> {
+    let (w, h, rgba) = load_png_rgba(path)?;
+    if (w != 16 && w != 32) || h != 16 {
+        return Err(format!("{} must be 16x16 or 32x16, got {w}x{h}", path.display()));
+    }
+    let (colors, idx) = extract_subpalette(&rgba, backdrop);
+    let sw = w as usize;
+    let frame0 = [
+        slice_tile(&idx, sw, 0, 0),
+        slice_tile(&idx, sw, 8, 0),
+        slice_tile(&idx, sw, 0, 8),
+        slice_tile(&idx, sw, 8, 8),
+    ];
+    let frame1 = if w == 32 {
+        [
+            slice_tile(&idx, sw, 16, 0),
+            slice_tile(&idx, sw, 24, 0),
+            slice_tile(&idx, sw, 16, 8),
+            slice_tile(&idx, sw, 24, 8),
+        ]
+    } else {
+        frame0
+    };
+    Ok(([frame0, frame1], colors))
+}
+
+fn import_sheet_png(path: &Path, backdrop: u8) -> Result<Vec<[u8; 16]>, String> {
+    let (w, h, rgba) = load_png_rgba(path)?;
+    if w == 0 || h == 0 || w % 8 != 0 || h % 8 != 0 {
+        return Err(format!("{} dimensions {w}x{h} must be non-zero multiples of 8", path.display()));
+    }
+    let (_colors, idx) = extract_subpalette(&rgba, backdrop);
+    let sw = w as usize;
+    let mut tiles = Vec::new();
+    for ty in (0..h as usize).step_by(8) {
+        for tx in (0..w as usize).step_by(8) {
+            tiles.push(slice_tile(&idx, sw, tx, ty));
+        }
+    }
+    Ok(tiles)
+}
+
+/// Load PNG asset overrides from either a single PNG file or a directory containing
+/// optional `player.png`, `enemy.png`, `item.png`, and `tiles.png`.
+pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> {
+    if !path.exists() {
+        return Err(format!("asset path does not exist: {}", path.display()));
+    }
+    let mut ov = AssetOverrides::default();
+    if path.is_dir() {
+        let mut loaded = false;
+        let player_p = path.join("player.png");
+        if player_p.is_file() {
+            let (frames, colors) = import_actor_png(&player_p, backdrop)?;
+            ov.player_frames = Some(frames);
+            ov.player_colors = Some(colors);
+            loaded = true;
+        }
+        let enemy_p = path.join("enemy.png");
+        if enemy_p.is_file() {
+            let (frames, colors) = import_actor_png(&enemy_p, backdrop)?;
+            ov.enemy_frames = Some(frames);
+            ov.enemy_colors = Some(colors);
+            loaded = true;
+        }
+        let item_p = path.join("item.png");
+        if item_p.is_file() {
+            let (tiles, colors) = import_16x16(&item_p, backdrop)?;
+            ov.item_tiles = Some(tiles);
+            ov.item_colors = Some(colors);
+            loaded = true;
+        }
+        let tiles_p = path.join("tiles.png");
+        if tiles_p.is_file() {
+            ov.extra_bg_tiles = import_sheet_png(&tiles_p, backdrop)?;
+            loaded = true;
+        }
+        if !loaded {
+            return Err(format!(
+                "no recognized PNGs (player.png, enemy.png, item.png, tiles.png) in {}",
+                path.display()
+            ));
+        }
+        Ok(ov)
+    } else {
+        let (w, h, _) = load_png_rgba(path)?;
+        if (w == 16 || w == 32) && h == 16 {
+            let (frames, colors) = import_actor_png(path, backdrop)?;
+            ov.player_frames = Some(frames);
+            ov.player_colors = Some(colors);
+            Ok(ov)
+        } else {
+            ov.extra_bg_tiles = import_sheet_png(path, backdrop)?;
+            Ok(ov)
+        }
+    }
+}
