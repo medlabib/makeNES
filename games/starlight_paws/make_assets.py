@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Deterministic PNG asset generator for Starlight Paws (pure Python stdlib)."""
+"""Deterministic NES pixel-art asset generator for Starlight Paws (pure Python stdlib).
+
+Craft inspired by skills/nes-pixel-art/SKILL.md and the AI-generated Wizard Cat concept:
+- 3-color + transparent NES subpalettes with crisp $0F outer outlines
+- Top-left light direction across all tiles and sprites
+- Grounded actors and standing lantern post anchored flush to row 15
+- 48x16 3-frame Wizard Cat (walk 0, walk 1, soaring jump/cast)
+- 32x16 Shadow Imp ground walker (distinct crimson silhouette) + 32x16 Moon Bat flyer (magenta wings)
+"""
 import os
 import struct
 import zlib
@@ -13,7 +21,7 @@ def write_png(path: str, width: int, height: int, pixels: list[tuple[int, int, i
 
     raw = bytearray()
     for y in range(height):
-        raw.append(0)  # filter type None
+        raw.append(0)
         row = pixels[y * width : (y + 1) * width]
         for r, g, b, a in row:
             raw.extend((r, g, b, a))
@@ -27,127 +35,193 @@ def write_png(path: str, width: int, height: int, pixels: list[tuple[int, int, i
 def render_grid(rows: list[str], palette: dict[str, tuple[int, int, int, int]]) -> tuple[int, int, list[tuple[int, int, int, int]]]:
     h = len(rows)
     w = len(rows[0])
+    assert h == 16 and w == 16, f"expected 16x16 grid, got {w}x{h}"
     assert all(len(r) == w for r in rows), f"ragged grid: {[len(r) for r in rows]}"
     px = [palette[ch] for row in rows for ch in row]
     return w, h, px
 
 
 def concat_horiz(grids: list[list[str]], palette: dict[str, tuple[int, int, int, int]]) -> tuple[int, int, list[tuple[int, int, int, int]]]:
-    h = len(grids[0])
-    merged = ["".join(g[r] for g in grids) for r in range(h)]
-    return render_grid(merged, palette)
+    for i, g in enumerate(grids):
+        assert len(g) == 16 and all(len(r) == 16 for r in g), f"frame {i} is not 16x16"
+    merged = ["".join(g[r] for g in grids) for r in range(16)]
+    w = len(merged[0])
+    px = [palette[ch] for row in merged for ch in row]
+    return w, 16, px
 
 
-# Shared colors (none quantize to night backdrop $01 = (0, 31, 178))
+# Shared colors (none collide with castle $01, twilight $03, snow $22)
 T = (0, 0, 0, 0)
-K = (0, 0, 0, 255)          # $0F black outline
-W = (255, 255, 255, 255)    # $20 / $30 pure white
-M = (171, 171, 171, 255)    # $10 mid luminance (for 16x16 BG metatile luminance sorting)
+K = (0, 0, 0, 255)           # $0F outline black
+W = (255, 255, 255, 255)     # $20 / $30 pure white
+M = (171, 171, 171, 255)     # $10 mid luminance (for 16x16 BG tiles)
 
-# Wizard Cat (player.png, 32x16 RGBA, sprite mode keeps black outline $0F)
+# Wizard Cat (player.png, 48x16, 3 frames: walk 0, walk 1, soaring jump/cast)
 PLAYER_PAL = {
     ".": T,
     "K": K,
-    "G": (250, 158, 0, 255),  # $27 golden fur
-    "W": W,                   # $20 wizard hat / eyes / belly trim
+    "G": (250, 158, 0, 255),  # $27 golden fur & wizard hat
+    "W": W,                   # $20 hat band, eyes, muzzle, paws
 }
 WIZARD_CAT_0 = [
-    "......KK........",
-    ".....KWWK.......",
-    "....KWKKWK......",
-    "...KWWWWWWK.....",
-    "..KGGGGGGGGK....",
-    "..KGKGGGGKGK....",
-    "..KGWGGGGWGK....",
-    "..KGGKGGKGGK.K..",
-    "...KKGGGGKK.KGWK",
-    "...KGWGGWGK..KGK",
-    "..KGGGGGGGGKKGK.",
-    "..KGGGGGGGGGGK..",
+    "....KKK.........",
+    "...KGGGK........",
+    "....KKGGKK......",
+    ".....KGGGGK.....",
+    ".....KWWWWK.....",
+    "..KKKGGGGGGKKK..",
+    "...KKKKKKKKKK...",
+    "...KGKGWWKGKGK..",
+    ".K.KGGGGGGGGGK..",
+    "KGGKKGGWWGGKK...",
+    ".KGGGGGGGGGGK...",
+    "..KKGGGGWWGGK...",
     "...KGGGGGGGGK...",
     "...KGGK..KGGK...",
-    "...KKK....KKK...",
-    "................",
+    "...KWWK..KWWK...",
+    "...KKKK..KKKK...",
 ]
 WIZARD_CAT_1 = [
-    "......KK........",
-    ".....KWWK.......",
-    "....KWKKWK......",
-    "...KWWWWWWK.....",
-    "..KGGGGGGGGK....",
-    "..KGKGGGGKGK....",
-    "..KGWGGGGWGK....",
-    "..KGGKGGKGGK..K.",
-    "...KKGGGGKK..KGK",
-    "...KGWGGWGK.KGWK",
-    "..KGGGGGGGGKKGK.",
-    "..KGGGGGGGGGGK..",
+    "....KKK.........",
+    "...KGGGK........",
+    "....KKGGKK......",
+    ".....KGGGGK.....",
+    ".....KWWWWK.....",
+    "..KKKGGGGGGKKK..",
+    "...KKKKKKKKKK...",
+    "...KGKGWWKGKGK..",
+    "KK.KGGGGGGGGGK..",
+    "KGGKKGGWWGGKK...",
+    ".KGGGGGGGGGGK...",
+    "..KKGGGGWWGGK...",
     "...KGGGGGGGGK...",
-    "..KGGK....KGGK..",
-    "..KKK......KKK..",
-    "................",
+    "....KGGKKGGK....",
+    "....KWWKKWWK....",
+    "....KKKKKKKK....",
+]
+WIZARD_CAT_JUMP = [
+    "...KKK..........",
+    "..KGGGK.........",
+    "...KKGGKK.......",
+    "....KGGGGK......",
+    "....KWWWWK......",
+    ".KKKGGGGGGKKK...",
+    "..KKKKKKKKKK....",
+    "..KGKGWWKGKGK...",
+    "KKKGGGGGGGGGWK..",
+    "GGKGGGGWWGGGGWK.",
+    ".KKGGGGGGGGGGKK.",
+    "..KGGGGWWGGKK...",
+    ".KGGK.KKKKK.....",
+    "KGGK............",
+    "KWWK............",
+    "KKKK............",
 ]
 
-# Moon Imp / Shadow Bat (enemy.png, 32x16 RGBA, high contrast magenta + starlight eyes + black outline)
+# Shadow Imp (enemy.png, 32x16, ground walker anchored flush on row 15)
 ENEMY_PAL = {
     ".": T,
     "K": K,
-    "M": (255, 87, 255, 255),   # $24 bright magenta
-    "Y": (232, 233, 144, 255),  # $38 glowing pale gold
+    "R": (199, 46, 0, 255),   # $16 vivid crimson cloak/body (distinct from magenta bat & gold cat)
+    "W": W,                   # $30 horns, glowing eyes, fangs
 }
-MOON_IMP_0 = [
+SHADOW_IMP_0 = [
+    "................",
+    "................",
+    "..KK........KK..",
+    ".KWWK.KKKK.KWWK.",
+    ".KWRKKRRRRKKRWK.",
+    "..KRRRRRRRRRRK..",
+    "..KKKRRRRRRKKK..",
+    "..KRRKWRRWKRRK..",
+    "..KRRWWRRWWRRK..",
+    "..KRRRRRRRRRRK..",
+    "...KRKWWWWKRK...",
+    "...KRRRRRRRRK...",
+    "...KRRRRRRRRK...",
+    "...KRRK..KRRK...",
+    "...KRRK..KRRK...",
+    "...KKKK..KKKK...",
+]
+SHADOW_IMP_1 = [
+    "................",
+    "................",
+    "................",
+    "..KK..KKKK..KK..",
+    ".KWWKKRRRRKKWWK.",
+    ".KWRRRRRRRRRRWK.",
+    "..KKKRRRRRRKKK..",
+    "..KRRKWRRWKRRK..",
+    "..KRRWWRRWWRRK..",
+    "..KRRRRRRRRRRK..",
+    "...KRKWWWWKRK...",
+    "...KRRRRRRRRK...",
+    "..KRRRRRRRRRRK..",
+    "..KRRK....KRRK..",
+    "..KRRK....KRRK..",
+    "..KKKK....KKKK..",
+]
+
+# Moon Bat (flyer.png, 32x16, SPR3 high-contrast magenta wings + pale gold eyes)
+FLYER_PAL = {
+    ".": T,
+    "K": K,
+    "M": (255, 87, 255, 255),   # $24 vivid magenta
+    "Y": (232, 233, 144, 255),  # $38 glowing pale gold eyes
+}
+MOON_BAT_0 = [
     "................",
     ".KK..........KK.",
     "KMMK..KKKK..KMMK",
     "KMMMKMMMMMMKMMMK",
     "KMMMMMMMMMMMMMMK",
+    "KMMMKYKMMKYKMMMK",
     ".KMMKYKMMKYKMMK.",
     "..KMMMMMMMMMMK..",
     "...KMMKYYKMMK...",
     "...KMMMMMMMMK...",
     "....KMMKKMMK....",
     "....KMK..KMK....",
-    ".....K....K.....",
-    "................",
+    ".....KK..KK.....",
     "................",
     "................",
     "................",
 ]
-MOON_IMP_1 = [
+MOON_BAT_1 = [
     "................",
     "................",
     "......KKKK......",
     "....KKMMMMKK....",
     "..KKMMMMMMMMKK..",
     ".KMMKYKMMKYKMMK.",
+    "KMMMKYKMMKYKMMMK",
     "KMMMMMMMMMMMMMMK",
-    "KMMMKMKKKKMKMMMK",
-    "KMMKMMKYYKMMKMMK",
-    ".KK..KMMMMK..KK.",
-    ".....KMK.KMK....",
+    "KMMMKMKYYKMKMMMK",
+    "KMMKKMMMMMMKKMMK",
+    "KMK..KMMMMK..KMK",
+    ".K...KMK.KMK..K.",
     "......K...K.....",
-    "................",
     "................",
     "................",
     "................",
 ]
 
-# Glowing Star Shard (item.png, 16x16 RGBA -> BG2 palette [$01, $20, $28, $0F])
+# Glowing Star Shard (item.png, 16x16 -> BG2 [$bg, $20, $28, $0F])
 ITEM_PAL = {
     ".": T,
     "K": K,
-    "Y": (189, 199, 0, 255),  # $28 gold
-    "W": W,                   # $20 white starlight core
+    "Y": (189, 199, 0, 255),  # $28 warm gold
+    "W": W,                   # $20 bright white starlight core
 }
 STAR_SHARD = [
     ".......KK.......",
     "......KWWK......",
-    "......KYYK......",
+    "......KWWK......",
     ".....KYYYYK.....",
     ".KKKKYYWWYYKKKK.",
-    "KYYYYYWWWWYYYYYK",
+    "KWWWWYWWWWYWWWWK",
     ".KYYYYWWWWYYYYK.",
-    "..KYYWWWWWYYYK..",
+    "..KYYWWWWWWYYK..",
     "...KYYWWWWYYK...",
     "...KYYYYYYYYK...",
     "..KYYYKYYKYYYK..",
@@ -158,79 +232,79 @@ STAR_SHARD = [
     "................",
 ]
 
-# 9-metatile tiles.png (144x16 RGBA): 1=brightest, 2=mid, 3=darkest after luminance sort
+# 9-metatile tiles.png (144x16): 1=brightest highlight, 2=mid tone, 3=dark shadow/mortar
 TILE_PAL = {".": T, "1": W, "2": M, "3": K}
 
-# Slot 0 (MT_GRASS, BG0): Moonlit mossy parapet stone
+# Slot 0 (MT_GRASS, BG0): Moonlit battlement parapet stone (top-left lit lip)
 MT_PARAPET = [
-    "1111113111111131",
-    "1111113111111131",
-    "1211112111211121",
-    "2222222222222222",
+    "1111111311111113",
+    "1111111311111113",
+    "1222222312222223",
     "3333333333333333",
-    "2222222322222223",
+    "2111112321111123",
     "2122222321222223",
     "2222222322222223",
     "3333333333333333",
-    "2223222222232222",
-    "2223212222232122",
-    "2223222222232222",
+    "2223211111222321",
+    "2223212222222321",
+    "2223222222222322",
     "3333333333333333",
-    "2222222322222223",
+    "2111112321111123",
+    "2122222321222223",
     "2222222322222223",
     "3333333333333333",
 ]
 
-# Slot 1 (MT_DIRT, BG0): Carved castle masonry
+# Slot 1 (MT_DIRT, BG0): Carved castle ashlar masonry (top-left bevel bricks)
 MT_MASONRY = [
-    "2222222322222223",
+    "2111112321111123",
     "2122222321222223",
     "2222222322222223",
     "3333333333333333",
-    "2223222222232222",
-    "2223212222232222",
-    "2223222222232222",
+    "2223211111222321",
+    "2223212222222321",
+    "2223222222222322",
     "3333333333333333",
-    "2222222322222223",
+    "2111112321111123",
     "2122222321222223",
     "2222222322222223",
     "3333333333333333",
-    "2223222222232222",
-    "2223222222232122",
-    "2223222222232222",
+    "2223211111222321",
+    "2223212222222321",
+    "2223222222222322",
     "3333333333333333",
 ]
 
-# Slot 2 (MT_BRICK, BG1): Ornate rune brick block
+# Slot 2 (MT_BRICK, BG1): Ornate arcane rune block
 MT_RUNE_BRICK = [
     "3333333333333333",
-    "3111111111111113",
-    "3122222222222213",
-    "3122211111122213",
-    "3122122222212213",
-    "3121221111221213",
-    "3121212222121213",
-    "3121212112121213",
-    "3121212112121213",
-    "3121212222121213",
-    "3121221111221213",
-    "3122122222212213",
-    "3122211111122213",
-    "3122222222222213",
-    "3133333333333313",
+    "3111111111111123",
+    "3122222222222223",
+    "3122221111222223",
+    "3122212222122223",
+    "3122122112212223",
+    "3121221221221223",
+    "3121221221221223",
+    "3121221221221223",
+    "3122122112212223",
+    "3122212222122223",
+    "3122221111222223",
+    "3122222222222223",
+    "3122222222222223",
+    "3222222222222223",
     "3333333333333333",
 ]
 
-# Slot 3 (MT_PLATFORM, BG1): Timber & iron walkway
+# Slot 3 (MT_PLATFORM, BG1): Riveted iron & timber walkway with brackets
 MT_WALKWAY = [
     "1111111111111111",
     "1311111313111131",
     "2222222222222222",
     "3333333333333333",
+    ".3123......3123.",
     ".3223......3223.",
-    ".3..3......3..3.",
-    ".3..3......3..3.",
-    ".3333......3333.",
+    "..33........33..",
+    "................",
     "................",
     "................",
     "................",
@@ -241,58 +315,58 @@ MT_WALKWAY = [
     "................",
 ]
 
-# Slot 4 (MT_SPIKES, BG1): Faceted crystal spikes
+# Slot 4 (MT_SPIKES, BG1): Faceted crystal spikes (left-lit specular edge)
 MT_CRYSTALS = [
     "................",
     "................",
     "................",
     "................",
     "...3........3...",
-    "...3........3...",
     "..313......313..",
     "..313......313..",
-    ".31213....31213.",
+    ".3123......3123.",
     ".31223.33.31223.",
-    ".31223311331223.",
+    ".31223313331223.",
     "3112233123311223",
-    "3122223123312223",
+    "3122233123312223",
+    "3122222222222223",
     "3222222222222223",
     "3333333333333333",
     "3333333333333333",
 ]
 
-# Slot 5 (MT_ITEM, BG2): fully transparent so item.png (Star Shard) stays active
+# Slot 5 (MT_ITEM, BG2): transparent so item.png (Star Shard) stays active
 MT_KEEP_ITEM = ["." * 16 for _ in range(16)]
 
-# Slot 6 (MT_EXIT, BG2): Glowing starlight portal banner
+# Slot 6 (MT_EXIT, BG2): Luminous starlight archway portal
 MT_PORTAL = [
     "...3333333333...",
-    "..322222222223..",
-    ".32111111111123.",
-    ".32122211222123.",
-    ".32122111122123.",
-    ".32121111112123.",
-    ".32111111111123.",
-    ".32121111112123.",
-    ".32122111122123.",
-    ".32122211222123.",
-    ".32111111111123.",
-    ".32111111111123.",
-    ".32222222222223.",
-    ".32211111111223.",
+    "..311111111113..",
+    ".31222211222213.",
+    ".31222111122213.",
+    ".31221122112213.",
+    ".31221211212213.",
+    ".31211111111213.",
+    ".31221211212213.",
+    ".31221122112213.",
+    ".31222111122213.",
+    ".31222211222213.",
+    ".31222211222213.",
+    ".31222222222213.",
+    ".31222222222213.",
     "3222222222222223",
     "3333333333333333",
 ]
 
-# Slot 7 (MT_CLOUD, BG3): Crescent moon & wispy night clouds
+# Slot 7 (MT_CLOUD, BG3): Crescent moon & starlight wisp (no orphan pixels)
 MT_MOON = [
     "................",
     "......1111......",
     "....11122.......",
-    "...1112.........",
-    "...112......1...",
-    "..1112.....111..",
-    "..1112......1...",
+    "...1112.....11..",
+    "...112.....111..",
+    "..1112......11..",
+    "..1112..........",
     "...112..........",
     "...1112.........",
     "....11122.......",
@@ -304,11 +378,11 @@ MT_MOON = [
     "................",
 ]
 
-# Slot 8 (MT_BUSH, BG0): Glowing castle lantern post
+# Slot 8 (MT_BUSH, BG2): Golden wrought-iron castle lantern post flush on row 15
 MT_LANTERN = [
     "................",
-    "................",
-    "......3333......",
+    ".......33.......",
+    "......3223......",
     ".....321123.....",
     "....32111123....",
     "....32111123....",
@@ -327,11 +401,14 @@ MT_LANTERN = [
 
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
-    w, h, px = concat_horiz([WIZARD_CAT_0, WIZARD_CAT_1], PLAYER_PAL)
+    w, h, px = concat_horiz([WIZARD_CAT_0, WIZARD_CAT_1, WIZARD_CAT_JUMP], PLAYER_PAL)
     write_png(os.path.join(OUT_DIR, "player.png"), w, h, px)
 
-    w, h, px = concat_horiz([MOON_IMP_0, MOON_IMP_1], ENEMY_PAL)
+    w, h, px = concat_horiz([SHADOW_IMP_0, SHADOW_IMP_1], ENEMY_PAL)
     write_png(os.path.join(OUT_DIR, "enemy.png"), w, h, px)
+
+    w, h, px = concat_horiz([MOON_BAT_0, MOON_BAT_1], FLYER_PAL)
+    write_png(os.path.join(OUT_DIR, "flyer.png"), w, h, px)
 
     w, h, px = render_grid(STAR_SHARD, ITEM_PAL)
     write_png(os.path.join(OUT_DIR, "item.png"), w, h, px)
@@ -349,7 +426,7 @@ def main() -> None:
     ]
     w, h, px = concat_horiz(tiles, TILE_PAL)
     write_png(os.path.join(OUT_DIR, "tiles.png"), w, h, px)
-    print(f"Wrote assets to {OUT_DIR}")
+    print(f"Wrote upgraded Starlight Paws assets to {OUT_DIR}")
 
 
 if __name__ == "__main__":
