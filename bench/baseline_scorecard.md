@@ -1,6 +1,6 @@
 # makeNES Benchmark Scorecard: makeNES-core-v1
 
-Mode: `planner-baseline` | Passed: **6/6** | Mean Score: **85.7/100**
+Mode: `planner-baseline` | Passed: **8/8** | Mean Score: **85.8/100**
 
 | Task | Pass | Total | Spec | Build | Emu | Replay | Notes |
 |------|------|------:|-----:|------:|----:|-------:|-------|
@@ -10,3 +10,5 @@ Mode: `planner-baseline` | Passed: **6/6** | Mean Score: **85.7/100**
 | `t4_racing_circuit` | PASS | 86 | 16 | 20 | 35 | 15 | missing required story/dialogue fields; missing custom music.json |
 | `t5_fighting_dojo` | PASS | 84 | 14 | 20 | 35 | 15 | mapper mismatch: got 'nrom' want Some("mmc3"); missing required story/dialogue fields; missing custom music.json |
 | `t6_pseudo3d_coast` | PASS | 86 | 16 | 20 | 35 | 15 | missing required story/dialogue fields; missing custom music.json |
+| `t7_football_bowl` | PASS | 86 | 16 | 20 | 35 | 15 | missing required story/dialogue fields; missing custom music.json |
+| `t8_basketball_jam` | PASS | 86 | 16 | 20 | 35 | 15 | missing required story/dialogue fields; missing custom music.json |

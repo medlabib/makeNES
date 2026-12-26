@@ -95,6 +95,26 @@ cargo run -- build \
   --output games/neon_horizon/neon_horizon.nes \
   --validate \
   --replay games/neon_horizon/replay.json
+
+# Gridiron Blitz (3-field MMC3 5v5 football game)
+cargo run -- build \
+  --spec games/gridiron_blitz/spec.json \
+  --assets games/gridiron_blitz/assets \
+  --levels games/gridiron_blitz/levels.txt \
+  --music games/gridiron_blitz/music.json \
+  --output games/gridiron_blitz/gridiron_blitz.nes \
+  --validate \
+  --replay games/gridiron_blitz/replay.json
+
+# Hoop Dynasty (3-court MMC3 3v3 basketball game)
+cargo run -- build \
+  --spec games/hoop_dynasty/spec.json \
+  --assets games/hoop_dynasty/assets \
+  --levels games/hoop_dynasty/levels.txt \
+  --music games/hoop_dynasty/music.json \
+  --output games/hoop_dynasty/hoop_dynasty.nes \
+  --validate \
+  --replay games/hoop_dynasty/replay.json
 ```
 
 ## Playing Generated ROMs

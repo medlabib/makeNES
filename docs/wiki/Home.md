@@ -5,15 +5,15 @@ makeNES (Rust crate and CLI: `nes-forge`) compiles a `GameSpec` JSON, optional p
 ## Pages
 
 - [Getting Started](Getting-Started.md): install dependencies and build your first NES ROM
-- [CLI Reference](CLI-Reference.md): subcommands (`plan`, `build`, `validate`, `preview`, `flash`, `art`, `mcp`)
+- [CLI Reference](CLI-Reference.md): subcommands (`plan`, `build`, `validate`, `preview`, `bench`, `flash`, `art`, `mcp`)
 - [GameSpec Reference](GameSpec-Reference.md): JSON schema, genres, themes, story fields, and music
-- [Level Format](Level-Format.md): ASCII `.txt` and `.json` formats for `platformer`, `top-down`, `shmup`, `racing`, and `fighting`
+- [Level Format](Level-Format.md): ASCII `.txt` and `.json` formats for `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `football`, and `basketball`
 - [Pixel-Art Pipeline](Pixel-Art-Pipeline.md): OKLab quantization, `nes-forge art`, and sprite normalization
 - [Engine Architecture](Engine-Architecture.md): 6502 memory maps, NROM vs UNROM 512 vs MMC3 banking, scanline IRQs, audio/DMC, and streaming
 - [Hardware and Flash Carts](Hardware-and-Flash-Carts.md): EverDrive, INLRetro, NESMaker, PowerPak, CRT rules, and emulator vs. hardware verification boundaries
 - [MCP Server](MCP-Server.md): JSON-RPC 2.0 stdio server for coding agents
 - [AI Agents](AI-Agents.md): setup for Claude, Codex, Grok, Gemini, plugin manifest, and 7 skills
-- [Genre and Story Roadmap](Genre-and-Story-Roadmap.md): completed Stage A/B milestones and Stage C plans
+- [Genre and Story Roadmap](Genre-and-Story-Roadmap.md): completed Stage A, Stage B, and Stage C milestones
 
 ## Example Games
 
@@ -23,3 +23,5 @@ makeNES (Rust crate and CLI: `nes-forge`) compiles a `GameSpec` JSON, optional p
 - Turbo Drift (`games/turbo_drift/`): 4-circuit UNROM 512 (Mapper 30) top-down racer with 2P / CPU AI, Sprite 0 split HUD, 16-angle drift, boosts/oil, cutscenes, custom music, and replay test
 - Iron Fist Dojo (`games/iron_fist_dojo/`): 3-arena MMC3 (Mapper 4) 1v1 fighting game with 2P / CPU AI, frame data, fireballs, live 1 KB CHR swaps, APU DMC SFX, battery SRAM, custom music, and replay test
 - Neon Horizon (`games/neon_horizon/`): 3-highway MMC3 (Mapper 4) pseudo-3D racer with 12-band scanline IRQ curves, 3 depth-scaled car tiers, APU DMC SFX, battery SRAM, custom music, and replay test
+- Gridiron Blitz (`games/gridiron_blitz/`): 3-field MMC3 (Mapper 4) 5v5 football game with Sprite 0 split HUD, play-calling, 2.5D ball arc + shadow, OAM rotation, 2P / CPU AI, APU DMC SFX, battery SRAM, custom music, and replay test
+- Hoop Dynasty (`games/hoop_dynasty/`): 3-court MMC3 (Mapper 4) 3v3 basketball game with Sprite 0 split HUD, golden hardwood courts, shot meter, 2pt/3pt/dunk arc + Bank 15 flash, 2P / CPU AI, APU DMC SFX, battery SRAM, custom music, and replay test

@@ -258,6 +258,42 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
             art::SH_COLLISION,
             art::SH_PALETTE,
         ),
+        "football" => (
+            [
+                art::FB_TURF_ART,
+                art::FB_YARD_ART,
+                art::FB_HASH_ART,
+                art::FB_ENDZONE_ART,
+                art::FB_WALL_ART,
+                art::FB_GOAL_ART,
+                art::FB_MID_ART,
+                art::FB_TURF_ART,
+                art::FB_TURF_ART,
+                art::FB_TURF_ART,
+                art::FB_TURF_ART,
+                art::FB_TURF_ART,
+            ],
+            art::FB_COLLISION,
+            art::FB_PALETTE,
+        ),
+        "basketball" => (
+            [
+                art::BB_WOOD_ART,
+                art::BB_WALL_ART,
+                art::BB_KEY_ART,
+                art::BB_LINE_ART,
+                art::BB_HOOP_ART,
+                art::BB_CROWD_ART,
+                art::BB_WOOD_ART,
+                art::BB_WOOD_ART,
+                art::BB_WOOD_ART,
+                art::BB_WOOD_ART,
+                art::BB_WOOD_ART,
+                art::BB_WOOD_ART,
+            ],
+            art::BB_COLLISION,
+            art::BB_PALETTE,
+        ),
         _ => (
             [
                 art::GRASS,
@@ -286,7 +322,10 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
 
     for (i, art_str) in metatile_art.iter().enumerate() {
         let mt_id = i + 1;
-        let quads = if mt_id == 6 && overrides.and_then(|o| o.item_tiles).is_some() {
+        let quads = if mt_id == 6
+            && !matches!(spec.genre.as_str(), "football" | "basketball")
+            && overrides.and_then(|o| o.item_tiles).is_some()
+        {
             overrides.unwrap().item_tiles.unwrap()
         } else if i < 9 {
             if let Some(ov_mt) = overrides.and_then(|o| o.metatile_overrides[i]) {
@@ -409,6 +448,23 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     }
     spr_used += 8;
 
+    // Dedicated sport sprite tiles ($B8..=$BC) written only for football/basketball.
+    if matches!(spec.genre.as_str(), "football" | "basketball") {
+        for (i, art_str) in [
+            art::SPR_FB_BALL_ART,
+            art::SPR_BB_BALL_ART,
+            art::SPR_SHADOW_ART,
+            art::SPR_SPORT_IND_ART,
+            art::SPR_METER_PIP_ART,
+        ]
+        .iter()
+        .enumerate()
+        {
+            write_tile(&mut chr, 1, 0xB8 + i as u8, &encode_8x8_art(art_str)?);
+        }
+        spr_used += 5;
+    }
+
     Ok(ChrData {
         chr,
         mt_tl,
@@ -426,7 +482,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
 /// Build a 16 KB (2 x 8 KB = 16 x 1 KB) CHR-ROM image for MMC3 (Mapper 4).
 /// Bank 0 ($0000..$1FFF) holds the base BG/SPR sheets; Bank 1 ($2000..$3FFF) holds
 /// pseudo-3D road stripe BG tiles, 3 depth-scaled car tiers (8x8 far, 16x16 mid, 32x16 near),
-/// and alternate 1 KB fighter/cutscene CHR sprite frames for live MMC3 bank swaps.
+/// alternate 1 KB fighter poses (bank 13), and sport dunk/TD celebration flash tiles (bank 15).
 pub fn build_mmc3_chr_rom(base: &ChrData) -> Result<Vec<u8>, String> {
     let mut bank1 = [0u8; 8192];
     // Copy font + base BG into Bank 1 low half so HUD text stays legible across BG swaps
@@ -495,6 +551,18 @@ pub fn build_mmc3_chr_rom(base: &ChrData) -> Result<Vec<u8>, String> {
     )?;
     for (i, tile) in alt_pose.iter().enumerate() {
         write_tile(&mut bank1, 1, 0x44 + i as u8, tile);
+    }
+
+    // Sport celebration / dunk flash bank in 1 KB bank 15 ($1C00-$1FFF in Bank 1 -> $C0..$FF):
+    // mirrors base $C0..$FF so HUD font & base tiles stay intact, adding starburst tiles at $C0..$C3.
+    let burst = split_16x16(
+        "3..3..3..3..3..3 .3.3.3.3.3.3.3.. ..3322222233.... ..2211111122.... \
+         .321133331123... 3.2133333312.3.. ..2133333312.... ..2133333312.... \
+         ..2133333312.... 3.2133333312.3.. .321133331123... ..2211111122.... \
+         ..3322222233.... .3.3.3.3.3.3.3.. 3..3..3..3..3..3 ................",
+    )?;
+    for (i, tile) in burst.iter().enumerate() {
+        write_tile(&mut bank1, 1, 0xC0 + i as u8, tile);
     }
 
     let mut out = Vec::with_capacity(16384);

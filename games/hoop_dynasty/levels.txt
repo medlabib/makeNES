@@ -1,0 +1,52 @@
+; Hoop Dynasty: 3 handcrafted 2-screen (32x15) oblique basketball courts
+; Legend: . hardwood, # crowd stands, W wall/trim, K painted key, | court line, H hoop
+; Court 1: Citadel Hardwood
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+################################
+################################
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+................|...............
+................|...............
+.KKKKK..........|.........KKKKK.
+.HKKKK..........|.........KKKKH.
+.KKKKK..........|.........KKKKK.
+.KKKKK..........|.........KKKKK.
+.KKKKK..........|.........KKKKK.
+................|...............
+................|...............
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+---
+; Court 2: Castle Blacktop
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+################################
+################################
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+................|...............
+.KKKKKK.........|........KKKKKK.
+.KKKKKK.........|........KKKKKK.
+.HKKKKK.........|........KKKKKH.
+.KKKKKK.........|........KKKKKK.
+.KKKKKK.........|........KKKKKK.
+.KKKKKK.........|........KKKKKK.
+................|...............
+................|...............
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+---
+; Court 3: Twilight Rooftop Finals
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+################################
+################################
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+...|............|............|..
+...|............|............|..
+.KKKKK..........|.........KKKKK.
+.HKKKK..........|.........KKKKH.
+.KKKKK..........|.........KKKKK.
+.KKKKK..........|.........KKKKK.
+.KKKKK..........|.........KKKKK.
+...|............|............|..
+...|............|............|..
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW

@@ -14,6 +14,8 @@ const SHMUP_ASM: &str = include_str!("../asm/shmup.s");
 const RACING_ASM: &str = include_str!("../asm/racing.s");
 const FIGHTING_ASM: &str = include_str!("../asm/fighting.s");
 const PSEUDO3D_ASM: &str = include_str!("../asm/pseudo3d.s");
+const FOOTBALL_ASM: &str = include_str!("../asm/football.s");
+const BASKETBALL_ASM: &str = include_str!("../asm/basketball.s");
 const STORY_RUNTIME_INC: &str = include_str!("../asm/story_runtime.inc");
 const STAGE_A_COMMON_INC: &str = include_str!("../asm/stage_a_common.inc");
 const MMC3_RUNTIME_INC: &str = include_str!("../asm/mmc3_runtime.inc");
@@ -341,6 +343,8 @@ pub fn build_rom_with_tools(
         "racing" => RACING_ASM,
         "fighting" => FIGHTING_ASM,
         "pseudo3d" => PSEUDO3D_ASM,
+        "football" => FOOTBALL_ASM,
+        "basketball" => BASKETBALL_ASM,
         _ => PLATFORMER_ASM,
     };
     let is_m30 = spec.mapper == "unrom512";

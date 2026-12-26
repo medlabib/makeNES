@@ -6,7 +6,7 @@ Canonical project instructions for Claude Code, OpenAI Codex, xAI Grok Build, an
 
 makeNES (Rust crate and CLI: `nes-forge`) turns a one-line idea or `GameSpec` JSON into a deterministic, bootable NES ROM (`.nes`) using `ca65`/`ld65` (`cc65`). It validates output statically, checks CRT safety, and runs headless Mesen 2 verification.
 
-- Genres: `platformer` (`asm/platformer.s`), `top-down` (`asm/topdown.s`), `shmup` (`asm/shmup.s`), `racing` (`asm/racing.s`), `fighting` (`asm/fighting.s`), `pseudo3d` (`asm/pseudo3d.s`)
+- Genres: `platformer` (`asm/platformer.s`), `top-down` (`asm/topdown.s`), `shmup` (`asm/shmup.s`), `racing` (`asm/racing.s`), `fighting` (`asm/fighting.s`), `pseudo3d` (`asm/pseudo3d.s`), `football` (`asm/football.s`), `basketball` (`asm/basketball.s`)
 - Mappers: `nrom` (iNES 1.0, Mapper 0, 32 KB PRG + 8 KB CHR-ROM, max 4 levels), `unrom512` (NES 2.0, Mapper 30, CHR-RAM, up to 16 levels), and `mmc3` (iNES Mapper 4 / TxROM, 64 KB PRG + 16 KB CHR-ROM, scanline IRQs, 1 KB/2 KB CHR swaps, battery PRG-RAM, APU DMC)
 - MCP server: `cargo run --quiet -- mcp --root .` (exposes `nes_forge_plan`, `nes_forge_build`, `nes_forge_validate`, `nes_forge_preview`)
 - Claude Code plugin manifest: `.claude-plugin/plugin.json` (bundles `skills/` and `.mcp.json`)

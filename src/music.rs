@@ -151,6 +151,80 @@ fn make_song(tempo: u8, lead: &str, harm: &str, bass: &str, drum: &str) -> SongS
 /// Built-in 64-step A/B 3-song packs (`main`, `alt`, `boss`) per genre.
 pub fn default_music_for_genre(genre: &str) -> MusicSpec {
     match genre {
+        "football" => MusicSpec {
+            main: make_song(
+                6,
+                "C5 - C5 G4 A4 - G4 F4 E4 - F4 G4 A4 - - - D5 - D5 A4 B4 - A4 G4 F4 - G4 A4 G4 - - - \
+                 E5 - D5 C5 G5 - E5 C5 F5 - E5 D5 C5 - - - G4 - A4 B4 C5 - D5 E5 D5 - B4 G4 C5 - - -",
+                "C4 G4 E4 G4 C4 G4 E4 G4 F4 C5 A4 C5 F4 C5 A4 C5 D4 A4 F4 A4 D4 A4 F4 A4 G4 D5 B4 D5 G4 D5 B4 D5 \
+                 C4 G4 E4 G4 C4 G4 E4 G4 F4 C5 A4 C5 C4 G4 E4 G4 G4 D5 B4 D5 C4 G4 E4 G4 G4 D5 B4 D5 C4 G4 E4 G4",
+                "C3 - G3 - C3 - G3 - F3 - C4 - F3 - C4 - D3 - A3 - D3 - A3 - G3 - D4 - G3 - D4 - \
+                 C3 - G3 - E3 - C4 - F3 - C4 - C3 - G3 - G3 - D4 - C3 - G3 - G3 - D4 - C3 - - -",
+                "K H S H K K S H K H S H K S S H K H S H K K S H K H S H K S S S \
+                 K H S H K K S H K H S H K S S H K H S H K K S H K S K S K S S H",
+            ),
+            alt: Some(make_song(
+                6,
+                "F5 - E5 D5 C5 - D5 E5 F5 - C5 A4 F4 - - - Bb4 - C5 D5 F5 - D5 C5 Bb4 - D5 C5 G4 - - - \
+                 C5 - D5 E5 F5 - E5 D5 C5 - A4 F4 G4 - - - C5 - Bb4 A4 Bb4 - C5 D5 C5 - A4 G4 F4 - - -",
+                "F4 C5 A4 C5 F4 C5 A4 C5 F4 C5 A4 C5 F4 C5 A4 C5 Bb3 F4 D4 F4 Bb3 F4 D4 F4 C4 G4 E4 G4 C4 G4 E4 G4 \
+                 F4 C5 A4 C5 F4 C5 A4 C5 F4 C5 A4 C5 C4 G4 E4 G4 F4 C5 A4 C5 Bb3 F4 D4 F4 C4 G4 E4 G4 F4 C5 A4 C5",
+                "F3 - C4 - F3 - C4 - F3 - C4 - F3 - C4 - Bb3 - F3 - Bb3 - F3 - C3 - G3 - C3 - G3 - \
+                 F3 - C4 - F3 - C4 - F3 - C4 - C3 - G3 - F3 - C4 - Bb3 - F3 - C3 - G3 - F3 - - -",
+                "K H S H K K S H K H S H K S S H K H S H K K S H K H S H K S S S \
+                 K H S H K K S H K H S H K S S H K H S H K K S H K S K S K S S H",
+            )),
+            boss: Some(make_song(
+                5,
+                "G4 - B4 D5 G5 - F5 D5 C5 - D5 E5 D5 - - - G4 - B4 D5 G5 - G5 G5 F5 - E5 D5 C5 - - - \
+                 E5 - F5 G5 G5 - G5 F5 E5 - D5 C5 D5 - - - G5 - F5 E5 D5 - C5 B4 C5 - D5 B4 G4 - - -",
+                "G3 D4 B3 D4 G3 D4 B3 D4 C4 G4 E4 G4 G3 D4 B3 D4 G3 D4 B3 D4 G3 D4 B3 D4 F3 C4 A3 C4 C4 G4 E4 G4 \
+                 C4 G4 E4 G4 F3 C4 A3 C4 C4 G4 E4 G4 G3 D4 B3 D4 G3 D4 B3 D4 F3 C4 A3 C4 C4 G4 E4 G4 G3 D4 B3 D4",
+                "G3 G3 D4 G3 G3 G3 D4 G3 C3 C3 G3 C3 G3 - - - G3 G3 D4 G3 G3 G3 D4 G3 F3 F3 C4 F3 C3 - - - \
+                 C3 C3 G3 C3 F3 F3 C4 F3 C3 C3 G3 C3 G3 - - - G3 G3 D4 G3 F3 F3 C4 F3 G3 G3 D4 G3 G3 - - -",
+                "K S K S K H S S K S K S K S S S K S K S K H S S K S K S K S K S \
+                 K K S H K K S H K S K S K S S S K K S H K K S H K S K S K S S S",
+            )),
+            win_jingle: Some(vec_s("C4 E4 G4 C5 G4 C5")),
+            die_jingle: Some(vec_s("G4 F4 E4 C4")),
+        },
+        "basketball" => MusicSpec {
+            main: make_song(
+                6,
+                "E5 - G5 - E5 D5 C5 - A4 - C5 E5 D5 - - - G5 - G5 - G5 E5 D5 - C5 - D5 E5 C5 - - - \
+                 A4 - C5 E5 G5 - E5 C5 D5 - F5 E5 D5 - - - E5 - G5 G5 G5 - E5 D5 C5 - D5 E5 C5 - - -",
+                "C4 E4 G4 E4 C4 E4 G4 E4 A3 C4 E4 C4 G3 B3 D4 B3 C4 E4 G4 E4 C4 E4 G4 E4 F3 A3 C4 A3 G3 B3 D4 B3 \
+                 A3 C4 E4 C4 C4 E4 G4 E4 D4 F4 A4 F4 G3 B3 D4 B3 C4 E4 G4 E4 A3 C4 E4 C4 G3 B3 D4 B3 C4 E4 G4 E4",
+                "C3 C3 - G3 C3 - E3 G3 A3 A3 - E4 G3 - D4 - C3 C3 - G3 C3 - E3 G3 F3 F3 - C4 G3 - D4 - \
+                 A3 A3 - E4 C3 - G3 - D3 D3 - A3 G3 - D4 - C3 C3 - G3 A3 - E4 - G3 - D4 - C3 - - -",
+                "K H S H K H S H K K S H K H S H K H S H K H S H K K S H K S S H \
+                 K H S H K H S H K K S H K H S H K H S H K H S H K S K S K S S H",
+            ),
+            alt: Some(make_song(
+                6,
+                "D5 - F5 - D5 C5 Bb4 - G4 - Bb4 D5 C5 - - - F5 - G5 - F5 D5 C5 - Bb4 - C5 D5 Bb4 - - - \
+                 G4 - Bb4 D5 F5 - D5 Bb4 C5 - Eb5 D5 C5 - - - D5 - F5 G5 F5 - D5 C5 Bb4 - C5 D5 Bb4 - - -",
+                "Bb3 D4 F4 D4 Bb3 D4 F4 D4 G3 Bb3 D4 Bb3 F3 A3 C4 A3 Bb3 D4 F4 D4 Bb3 D4 F4 D4 Eb3 G3 Bb3 G3 F3 A3 C4 A3 \
+                 G3 Bb3 D4 Bb3 Bb3 D4 F4 D4 C4 Eb4 G4 Eb4 F3 A3 C4 A3 Bb3 D4 F4 D4 G3 Bb3 D4 Bb3 F3 A3 C4 A3 Bb3 D4 F4 D4",
+                "Bb3 Bb3 - F3 Bb3 - D3 F3 G3 G3 - D4 F3 - C4 - Bb3 Bb3 - F3 Bb3 - D3 F3 Eb3 Eb3 - Bb3 F3 - C4 - \
+                 G3 G3 - D4 Bb3 - F3 - C3 C3 - G3 F3 - C4 - Bb3 Bb3 - F3 G3 - D4 - F3 - C4 - Bb3 - - -",
+                "K H S H K H S H K K S H K H S H K H S H K H S H K K S H K S S H \
+                 K H S H K H S H K K S H K H S H K H S H K H S H K S K S K S S H",
+            )),
+            boss: Some(make_song(
+                5,
+                "A4 - C5 E5 G5 - G5 E5 D5 - E5 G5 E5 - - - C5 - D5 E5 G5 - E5 D5 C5 - B4 A4 G4 - - - \
+                 A4 - C5 D5 E5 - D5 C5 D5 - E5 G5 G5 - - - E5 - D5 C5 A4 - C5 D5 E5 - D5 B4 A4 - - -",
+                "A3 E4 C4 E4 A3 E4 C4 E4 G3 D4 B3 D4 E4 B4 G4 B4 C4 G4 E4 G4 G3 D4 B3 D4 F3 C4 A3 C4 E4 B4 G4 B4 \
+                 A3 E4 C4 E4 F3 C4 A3 C4 G3 D4 B3 D4 A3 E4 C4 E4 E4 B4 G4 B4 D4 A4 F4 A4 E4 B4 G4 B4 A3 E4 C4 E4",
+                "A3 A3 E4 A3 A3 A3 E4 A3 G3 G3 D4 G3 E3 - - - C3 C3 G3 C3 G3 G3 D4 G3 F3 F3 C4 F3 E3 - - - \
+                 A3 A3 E4 A3 F3 F3 C4 F3 G3 G3 D4 G3 A3 - - - E3 E3 B3 E3 D3 D3 A3 D3 E3 E3 B3 E3 A3 - - -",
+                "K S K S K H S S K S K S K S S S K S K S K H S S K S K S K S K S \
+                 K K S H K K S H K S K S K S S S K K S H K K S H K S K S K S S S",
+            )),
+            win_jingle: Some(vec_s("C4 F4 A4 C5 F5")),
+            die_jingle: Some(vec_s("A4 G4 E4 D4")),
+        },
         "fighting" => MusicSpec {
             main: make_song(
                 6,

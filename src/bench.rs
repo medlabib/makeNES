@@ -13,7 +13,7 @@ use std::fs;
 use std::path::Path;
 
 pub const VALID_BENCH_GENRES: &[&str] =
-    &["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d"];
+    &["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"];
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct BenchTask {

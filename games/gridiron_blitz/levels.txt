@@ -1,0 +1,52 @@
+; Gridiron Blitz: 3 handcrafted 2-screen (32x15) football fields
+; Legend: . turf, | yard line, - hash mark, M midfield crest, Z endzone, G goalpost, W sideline wall
+; Game 1: Daylight Opening Bowl
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ-|---|---|---|---|---|---|ZZZ
+GZZ.|...|...|...M...|...|...|ZZG
+ZZZ.|...|...|...M...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ-|---|---|---|---|---|---|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+---
+; Game 2: Night Lights Semifinal
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ-|---|---|---|---|---|---|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+GZZ.|...|...|...M...|...|...|ZZG
+ZZZ.|...|...|...M...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ-|---|---|---|---|---|---|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+ZZZ.|...|...|...|...|...|...|ZZZ
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+---
+; Game 3: Snow Bowl Championship
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+ZZZZ|...|...|...|...|...|...|ZZZ
+ZZZZ|...|...|...|...|...|...|ZZZ
+ZZZZ|...|...|...|...|...|...|ZZZ
+ZZZZ|---|---|---|---|---|---|ZZZ
+GZZZ|...|...|...M...|...|...|ZZG
+ZZZZ|...|...|...M...|...|...|ZZZ
+ZZZZ|...|...|...|...|...|...|ZZZ
+ZZZZ|---|---|---|---|---|---|ZZZ
+ZZZZ|...|...|...|...|...|...|ZZZ
+ZZZZ|...|...|...|...|...|...|ZZZ
+ZZZZ|...|...|...|...|...|...|ZZZ
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW

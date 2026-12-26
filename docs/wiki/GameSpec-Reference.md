@@ -32,7 +32,7 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | Field | Type | Constraints / Values |
 |---|---|---|
 | `title` | `string` | 1..=28 chars using built-in 43-glyph font (`A-Z`, `0-9`, `!`, `?`, `,`, `-`, `.`, `:`, `'`, space) |
-| `genre` | `string` | `"platformer"`, `"top-down"`, `"shmup"`, `"racing"`, `"fighting"`, `"pseudo3d"` |
+| `genre` | `string` | `"platformer"`, `"top-down"`, `"shmup"`, `"racing"`, `"fighting"`, `"pseudo3d"`, `"football"`, `"basketball"` |
 | `theme` | `string` | `"grass"`, `"cave"`, `"snow"`, `"night"`, `"space"`, `"castle"`, `"twilight"`, `"citadel"` |
 | `level_themes` | `string[]` | Optional per-level theme overrides across all engines via `LVL_PAL_LO/HI` |
 | `mt_palettes` | `u8[]` (10..=13) | Optional BG palette bank (`0..=3`) per metatile slot `0..=12` |
@@ -44,7 +44,7 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `endings` | `EndingVariant[]` | Optional up to 4 conditional endings (`min_score_thousands`, `flag_req`, `text`) |
 | `room_cols` | `u8` | Optional `1..=4` column count for 2D `top-down` room grids (`room_cols x N` rooms) |
 | `music` | `MusicSpec` | Optional 3-song (`main`, `alt`, `boss`) 64-step soundtrack + jingles |
-| `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"`, `"car"`, `"fighter"` (or override via `player.png`) |
+| `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"`, `"car"`, `"fighter"`, `"footballer"`, `"hooper"` (or override via `player.png`) |
 | `enemies` | `string[]` | Up to 3 entries from `"slime"`, `"beetle"`, `"ghost"`, `"ufo"` (override via `enemy.png`, `flyer.png`, `boss.png`) |
 | `collectibles` | `string[]` | 1 item: `"fish"`, `"coin"`, `"gem"`, `"key"` (also sets BG2 palette; override via `item.png`) |
 | `levels` | `u8` | `1..=16` (max `4` on `nrom`, up to `16` on `unrom512` and `mmc3`) |

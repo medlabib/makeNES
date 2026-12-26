@@ -179,8 +179,8 @@ impl Level {
     /// - top-down: `#` wall, `~` water, `D` locked door, `T` tree, `N` NPC, `o` item, `K` key, `C` chest, `F` chaser wisp, `b` decor.
     /// - shmup: `*` star1, `+` star2, `n` nebula, `A` asteroid, `F` dive-bomber.
     pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
-        if !["platformer", "top-down", "shmup", "racing", "fighting"].contains(&genre) {
-            return Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, or fighting)"));
+        if !["platformer", "top-down", "shmup", "racing", "fighting", "football", "basketball"].contains(&genre) {
+            return Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, fighting, football, or basketball)"));
         }
         let lines: Vec<&str> = text
             .lines()
@@ -190,7 +190,7 @@ impl Level {
         if lines.len() > ROWS {
             return Err(format!("level has {} rows, max {ROWS}", lines.len()));
         }
-        let min_cols = if genre == "shmup" { 32 } else { 16 };
+        let min_cols = if ["shmup", "football", "basketball"].contains(&genre) { 32 } else { 16 };
         let cols = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0).max(min_cols);
         if cols > MAX_COLS {
             return Err(format!("level is {cols} columns wide, max {MAX_COLS} (8 screens)"));
@@ -203,6 +203,8 @@ impl Level {
             let row = r + off;
             for (c, ch) in line.chars().enumerate() {
                 let mt = match (genre, ch) {
+                    ("football", '.' | ' ') => FB_TURF,
+                    ("basketball", '.' | ' ') => BB_WOOD,
                     (_, '.' | ' ') => MT_EMPTY,
                     (_, 'P') => {
                         lv.start = (c as u8, row as u8);
@@ -224,6 +226,23 @@ impl Level {
                     ("fighting", '#') => MT_GRASS,
                     ("fighting", 'B') => MT_BRICK,
                     ("fighting", '=') => MT_PLATFORM,
+                    ("football", '|') => FB_YARD,
+                    ("football", '-') => FB_HASH,
+                    ("football", 'Z' | 'X') => {
+                        exit = true;
+                        FB_ENDZONE
+                    }
+                    ("football", 'W' | '#') => FB_WALL,
+                    ("football", 'G') => FB_GOAL,
+                    ("football", 'M') => FB_MID,
+                    ("basketball", '#') => BB_CROWD,
+                    ("basketball", 'W') => BB_WALL,
+                    ("basketball", 'K') => BB_KEY,
+                    ("basketball", '|') => BB_LINE,
+                    ("basketball", 'H' | 'X') => {
+                        exit = true;
+                        BB_HOOP
+                    }
                     (_, 'F') => {
                         lv.ents.push((c as u8, (row as u8) | 0x80));
                         MT_EMPTY
@@ -284,9 +303,14 @@ impl Level {
                 }
             }
         }
-        if genre == "shmup" || genre == "fighting" {
+        if ["shmup", "fighting", "football", "basketball"].contains(&genre) {
             if lv.start.0 == 255 {
-                lv.start = if genre == "fighting" { (4, 11) } else { (2, 7) };
+                lv.start = match genre {
+                    "fighting" => (4, 11),
+                    "football" => (8, 7),
+                    "basketball" => (6, 8),
+                    _ => (2, 7),
+                };
             }
         } else {
             if lv.start.0 == 255 {
@@ -309,8 +333,64 @@ impl Level {
             "shmup" => Self::generate_shmup(seed, idx, screens, enemies),
             "racing" | "pseudo3d" => Self::generate_racing(seed, idx),
             "fighting" => Self::generate_fighting(seed, idx),
+            "football" => Self::generate_football(seed, idx),
+            "basketball" => Self::generate_basketball(seed, idx),
             _ => Self::generate(seed, idx, screens, enemies),
         }
+    }
+
+    /// Generate a 32x15 2-screen horizontal football gridiron with endzones, yard lines, and goalposts.
+    pub fn generate_football(_seed: u64, _idx: usize) -> Level {
+        let mut g = vec![[FB_TURF; ROWS]; 32];
+        for col in &mut g {
+            col[0] = FB_WALL;
+            col[1] = FB_WALL;
+            col[2] = FB_WALL;
+            col[ROWS - 1] = FB_WALL;
+        }
+        for (c, col) in g.iter_mut().enumerate() {
+            for (r, cell) in col.iter_mut().enumerate().take(ROWS - 1).skip(3) {
+                if c <= 2 || c >= 29 {
+                    *cell = FB_ENDZONE;
+                } else if c == 16 && (r == 7 || r == 8) {
+                    *cell = FB_MID;
+                } else if c % 4 == 0 {
+                    *cell = FB_YARD;
+                } else if r == 6 || r == 10 {
+                    *cell = FB_HASH;
+                }
+            }
+        }
+        g[0][7] = FB_GOAL;
+        g[31][7] = FB_GOAL;
+        Level { grid: g, ents: vec![(14, 7)], start: (9, 7) }
+    }
+
+    /// Generate a 32x15 2-screen oblique basketball court with crowd stands, keys, and hoops.
+    pub fn generate_basketball(_seed: u64, _idx: usize) -> Level {
+        let mut g = vec![[BB_WOOD; ROWS]; 32];
+        for col in &mut g {
+            col[0] = BB_WALL;
+            col[1] = BB_WALL;
+            col[2] = BB_CROWD;
+            col[3] = BB_CROWD;
+            col[4] = BB_WALL;
+            col[ROWS - 1] = BB_WALL;
+        }
+        for r in 5..ROWS - 1 {
+            g[16][r] = BB_LINE;
+            if (7..=11).contains(&r) {
+                for col in &mut g[1..=5] {
+                    col[r] = BB_KEY;
+                }
+                for col in &mut g[26..=30] {
+                    col[r] = BB_KEY;
+                }
+            }
+        }
+        g[1][8] = BB_HOOP;
+        g[30][8] = BB_HOOP;
+        Level { grid: g, ents: vec![(20, 8)], start: (11, 8) }
     }
 
     /// Generate a 16x15 single-screen 1v1 fighting arena with decorative pillars and solid floor.

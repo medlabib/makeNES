@@ -7,7 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Added
+- **Stage C Sports Engines (`football`, `basketball`)**: `asm/football.s` (2-screen NT0/NT1 gridiron, 5v5 actors with OAM rotation, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD`, 2.5D ball Z-arc + shadow, 2P/CPU AI, Sprite 0 split HUD, DMC whistle/crowd SFX, SRAM season saves) and `asm/basketball.s` (2-screen oblique 3v3 court, dribble bounce, passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 celebration flash, 24s shot clock, 2P/CPU AI, Sprite 0 split HUD, DMC SFX, SRAM tournament saves).
+- **Two new showcase games**:
+  - Gridiron Blitz (`games/gridiron_blitz/`): 3-field MMC3 football game (`grass`/`night`/`snow`, custom home/away sprites, stadium march music, 540-frame replay, 21/21 PASS, 0 lag, max 7 sprites/scanline).
+  - Hoop Dynasty (`games/hoop_dynasty/`): 3-court MMC3 3v3 basketball game (`citadel`/`castle`/`twilight`, warm hardwood + blue painted key, custom varsity sprites, court funk music, 480-frame replay scoring `5` pts with `min_score: 2`, 21/21 PASS, 0 lag, max 5 sprites/scanline).
+- Expanded `showcase_games_regression` from 6 to 8 games and added `stage_c_sports_coverage` in `tests/coverage_extra.rs`.
+- Expanded benchmark suite `bench/tasks.json` from 6 to 8 tasks (`t7_football_bowl`, `t8_basketball_jam`) and regenerated `bench/baseline_scorecard.md`.
 - Deterministic AI agent benchmark suite (`src/bench.rs`, `nes-forge bench`, `bench/tasks.json`, `bench/README.md`, `bench/baseline_scorecard.md`) scoring planner baseline or external agent submissions on a 100-point rubric.
+
+### Fixed
+- Skipped custom `item.png` override on metatile slot 6 for `football` (`FB_GOAL`) and `basketball` (`BB_CROWD`) in `src/chr.rs`, preventing collectibles from overwriting goalposts and bleacher crowds.
+- Mapped `BB_PALETTE` hardwood/court lines to palette 0 (terrain) and painted keys to palette 1 (brick) in `src/art.rs` so the `citadel` court renders golden hardwood with royal blue keys.
+
 
 ## [0.1.0] - 2026-12-26
 

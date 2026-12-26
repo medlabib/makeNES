@@ -1,0 +1,45 @@
+{
+  "title": "GRIDIRON BLITZ",
+  "genre": "football",
+  "theme": "grass",
+  "level_themes": ["grass", "night", "snow"],
+  "story_line": "WIN THE NES BOWL!",
+  "ending_text": "GRIDIRON CHAMPIONS!",
+  "cutscenes": [
+    {
+      "after_level": 1,
+      "speaker": "COACH",
+      "song": 1,
+      "text": "HUGE WIN! NOW HEAD UNDER THE STADIUM LIGHTS FOR THE NIGHT SEMIFINAL!"
+    },
+    {
+      "after_level": 2,
+      "speaker": "COACH",
+      "song": 2,
+      "text": "ONE GAME LEFT! SNOW IS FALLING ON THE CHAMPIONSHIP TURF. BRING IT HOME!"
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 1,
+      "text": "UNDEFEATED BOWL DYNASTY!"
+    },
+    {
+      "min_score_thousands": 0,
+      "text": "GRIDIRON CHAMPIONS!"
+    }
+  ],
+  "player": {
+    "sprite": "footballer",
+    "abilities": ["run", "pass", "juke", "tackle", "2p"]
+  },
+  "enemies": ["beetle"],
+  "collectibles": ["coin"],
+  "levels": 3,
+  "screens": 2,
+  "mapper": "mmc3",
+  "mirroring": "vertical",
+  "seed": 6010,
+  "tile_budget": 256,
+  "sprite_budget": 64
+}

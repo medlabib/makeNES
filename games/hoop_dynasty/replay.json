@@ -1,0 +1,23 @@
+{
+  "frames": 480,
+  "inputs": [
+    { "from": 15, "to": 20, "buttons": ["start"] },
+    { "from": 35, "to": 120, "buttons": ["right"] },
+    { "from": 125, "to": 135, "buttons": ["b"] },
+    { "from": 148, "to": 215, "buttons": ["right", "up"] },
+    { "from": 225, "to": 238, "buttons": ["a"] },
+    { "from": 265, "to": 340, "buttons": ["right"] },
+    { "from": 345, "to": 362, "buttons": ["a"] },
+    { "from": 395, "to": 455, "buttons": ["right"] }
+  ],
+  "expect": {
+    "max_lag": 0,
+    "max_sprites": 8,
+    "min_apu_writes": 10,
+    "visual_change": true,
+    "min_unique_frames": 4,
+    "min_distinct_colors": 4,
+    "min_score": 2,
+    "state_in": [1]
+  }
+}

@@ -1,6 +1,6 @@
 # Genre and Story Roadmap
 
-makeNES compiles `platformer`, `top-down`, `shmup`, `racing`, `fighting`, and `pseudo3d` games across NROM-256 (Mapper 0), UNROM 512 (Mapper 30), and MMC3 (Mapper 4 / TxROM). For the full technical breakdown of classic NES football, basketball, racing, 1v1 fighting, and storytelling, read [GENRE_AND_STORY_ANALYSIS.md](../GENRE_AND_STORY_ANALYSIS.md).
+makeNES compiles `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`, `football`, and `basketball` games across NROM-256 (Mapper 0), UNROM 512 (Mapper 30), and MMC3 (Mapper 4 / TxROM). For the full technical breakdown of classic NES football, basketball, racing, 1v1 fighting, and storytelling, read [GENRE_AND_STORY_ANALYSIS.md](../GENRE_AND_STORY_ANALYSIS.md).
 
 ## Completed Stages
 
@@ -14,12 +14,9 @@ makeNES compiles `platformer`, `top-down`, `shmup`, `racing`, `fighting`, and `p
 - **MMC3 hardware runtime** (`asm/mmc3_runtime.inc`, `src/chr.rs::build_mmc3_chr_rom`, `src/build.rs`): 64 KB PRG + 16 KB CHR-ROM, `$8000/$8001` 8 KB PRG and 1 KB/2 KB CHR bank switching, `$C000-$E001` scanline IRQs, checksummed battery-backed PRG-RAM (`$6000-$7FFF`), and APU DMC (`$4010-$4013`) 1-bit DPCM samples at `$FC00`.
 - **Pseudo-3D highway racing** (`genre = "pseudo3d"`, `asm/pseudo3d.s`): 12-band MMC3 scanline IRQ road bending, NMI grass/rumble palette cycling, 3 depth-scaled car sprite tiers from CHR Bank 1 (8x8 far, 16x16 mid, 32x16 near), DMC audio SFX, and battery PRG-RAM high-score persistence.
 
-## Future Work (Stage C)
-
-| Area | Classics Analyzed | Remaining Pieces |
-|---|---|---|
-| Football | *Tecmo Bowl*, *Tecmo Super Bowl*, *10-Yard Fight* | 10-14 actors with OAM rotation, 2.5D ball Z-arc + shadow, play-calling loop |
-| Basketball | *Double Dribble*, *Arch Rivals*, *Tecmo NBA* | Oblique 2.5D court projection, ball ownership/passing, shot meter and rim bounce, teammate switching |
+### Stage C (Sports Engines on MMC3 / NROM)
+- **Football** (`genre = "football"`, `asm/football.s`): 2-screen NT0/NT1 scrolling gridiron, 5v5 actors with staggered Y lanes and OAM rotation, Sprite 0 split HUD, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD` loop, 2.5D ball Z-arc + shadow, simultaneous 2P / CPU AI, APU DMC whistle/crowd SFX, Bank 15 touchdown flash, and battery PRG-RAM season saves (`games/gridiron_blitz/`).
+- **Basketball** (`genre = "basketball"`, `asm/basketball.s`): 2-screen NT0/NT1 oblique 3v3 court, dribble bounce, teammate passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 celebration flash, 24s shot clock, simultaneous 2P / CPU AI, APU DMC SFX, and battery PRG-RAM tournament saves (`games/hoop_dynasty/`).
 
 ## Related Skills
 

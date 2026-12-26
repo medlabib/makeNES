@@ -47,6 +47,8 @@ pub struct EmuMetrics {
     pub road_dist: Option<u8>,
     pub irq_hits: Option<u8>,
     pub dmc_writes: Option<u32>,
+    pub ball_max_z: Option<u8>,
+    pub shot_meter_max: Option<u8>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -99,6 +101,12 @@ pub fn infer_genre_from_dbg(dbg: &str) -> Option<&'static str> {
     }
     if syms.contains_key("fight_hp1") {
         return Some("fighting");
+    }
+    if syms.contains_key("fb_down") {
+        return Some("football");
+    }
+    if syms.contains_key("bb_owner") {
+        return Some("basketball");
     }
     match (
         syms.contains_key("coyote"),
@@ -379,6 +387,16 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
   if f >= 84 and f <= 88 then inp.right = true; inp.a = true end
   if f >= 106 and f <= 114 then inp.up = true end
   if f >= 145 and f <= 165 then inp.left = true end"#,
+        "football" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 29 and f <= 33 then inp.a = true end
+  if f >= 40 and f <= 95 then inp.right = true end
+  if f >= 98 and f <= 104 then inp.b = true end
+  if f >= 120 and f <= 160 then inp.right = true; inp.up = true end"#,
+        "basketball" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.right = true end
+  if f >= 100 and f <= 118 then inp.a = true end
+  if f >= 135 and f <= 140 then inp.b = true end
+  if f >= 145 and f <= 170 then inp.left = true end"#,
         _ => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 95 then inp.right = true end
   if f >= 105 and f <= 125 then inp.a = true end
@@ -424,12 +442,24 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
         } else {
             let _ = writeln!(lua, "local IRQC=nil");
         }
+        if let Some(&bz) = syms.get("ball_z") {
+            let _ = writeln!(lua, "local BALLZ={bz}");
+        } else {
+            let _ = writeln!(lua, "local BALLZ=nil");
+        }
+        if let Some(&sm) = syms.get("bb_shot_meter") {
+            let _ = writeln!(lua, "local SMETER={sm}");
+        } else {
+            let _ = writeln!(lua, "local SMETER=nil");
+        }
 
         let _ = write!(
             lua,
             r#"
 local state_play, x0, y0, cam0, x_right, cam_right, x_left, y_down, y_up, min_y, shots, interact, frame_cnt, lag_cnt, fhits, rdist, irqc
 local joy2_seen = 0
+local ball_max_z = 0
+local smeter_max = 0
 local function rb(a) return emu.read(a, emu.memType.nesInternalRam) end
 local function rpx() return rb(PX_LO) + rb(PX_HI) * 256 end
 local function rcam() return rb(CAM_LO) + rb(CAM_HI) * 256 end
@@ -522,6 +552,8 @@ local function write_metrics()
   if fhits ~= nil then out:write("fhits=" .. tostring(fhits) .. "\n") end
   if rdist ~= nil then out:write("rdist=" .. tostring(rdist) .. "\n") end
   if irqc ~= nil then out:write("irqc=" .. tostring(irqc) .. "\n") end
+  if BALLZ ~= nil then out:write("ball_max_z=" .. tostring(ball_max_z) .. "\n") end
+  if SMETER ~= nil then out:write("shot_meter_max=" .. tostring(smeter_max) .. "\n") end
 "#,
         );
     }
@@ -558,6 +590,14 @@ emu.addEventCallback(function()
   if JOY2_RAM ~= nil and f >= 45 and f <= 65 then
     local j2 = rb(JOY2_RAM)
     if j2 ~= 0 then joy2_seen = j2 end
+  end
+  if BALLZ ~= nil and f >= 30 and f <= 175 then
+    local bz = rb(BALLZ)
+    if bz > ball_max_z then ball_max_z = bz end
+  end
+  if SMETER ~= nil and f >= 30 and f <= 175 then
+    local sm = rb(SMETER)
+    if sm > smeter_max then smeter_max = sm end
   end
   if f == 95 then
     x_right = rpx()
@@ -635,6 +675,8 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
             "rdist" => m.road_dist = v.parse().ok(),
             "irqc" => m.irq_hits = v.parse().ok(),
             "dmc_writes" => m.dmc_writes = v.parse().ok(),
+            "ball_max_z" => m.ball_max_z = v.parse().ok(),
+            "shot_meter_max" => m.shot_meter_max = v.parse().ok(),
             _ => {}
         }
     }
@@ -832,6 +874,48 @@ pub fn validate_rom_with_mesen(
                 if p2_ok { "pass" } else { "fail" },
                 format!("joy2_seen={:?}", m.joy2_seen),
             ));
+        } else if genre == "football" {
+            let flight = m.ball_max_z.unwrap_or(0) > 0;
+            checks.push(check(
+                "emu_ball_flight",
+                if flight { "pass" } else { "fail" },
+                format!("ball_max_z={:?}", m.ball_max_z),
+            ));
+            let p2_ok = m.joy2_seen.unwrap_or(0) != 0;
+            checks.push(check(
+                "emu_2p_input",
+                if p2_ok { "pass" } else { "fail" },
+                format!("joy2_seen={:?}", m.joy2_seen),
+            ));
+            if syms.contains_key("play_dmc") {
+                let dmc_ok = m.dmc_writes.unwrap_or(0) > 0;
+                checks.push(check(
+                    "emu_dmc_audio",
+                    if dmc_ok { "pass" } else { "fail" },
+                    format!("dmc_writes={:?}", m.dmc_writes),
+                ));
+            }
+        } else if genre == "basketball" {
+            let arc = m.ball_max_z.unwrap_or(0) > 0 && m.shot_meter_max.unwrap_or(0) > 0;
+            checks.push(check(
+                "emu_shot_arc",
+                if arc { "pass" } else { "fail" },
+                format!("ball_max_z={:?} shot_meter_max={:?}", m.ball_max_z, m.shot_meter_max),
+            ));
+            let p2_ok = m.joy2_seen.unwrap_or(0) != 0;
+            checks.push(check(
+                "emu_2p_input",
+                if p2_ok { "pass" } else { "fail" },
+                format!("joy2_seen={:?}", m.joy2_seen),
+            ));
+            if syms.contains_key("play_dmc") {
+                let dmc_ok = m.dmc_writes.unwrap_or(0) > 0;
+                checks.push(check(
+                    "emu_dmc_audio",
+                    if dmc_ok { "pass" } else { "fail" },
+                    format!("dmc_writes={:?}", m.dmc_writes),
+                ));
+            }
         } else {
             let scrolled = matches!((m.cam0, m.cam_right), (Some(a), Some(b)) if b > a);
             checks.push(check(

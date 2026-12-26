@@ -5,7 +5,7 @@ description: Design 6502, PPU, OAM, APU, and MMC3 architectures for classic NES 
 
 # NES Arcade and Sports Genres
 
-This skill covers four classic NES genres outside the built-in `platformer`, `top-down`, and `shmup` engines: Football, Basketball, Racing, and 1v1 Fighting. See `docs/GENRE_AND_STORY_ANALYSIS.md` for the full gap table against current makeNES internals.
+This skill covers five classic NES arcade and sports genres built into makeNES: Racing (`asm/racing.s`, `asm/pseudo3d.s`), 1v1 Fighting (`asm/fighting.s`), Football (`asm/football.s`), and Basketball (`asm/basketball.s`). See `docs/GENRE_AND_STORY_ANALYSIS.md` for the original gap analysis and `docs/wiki/Genre-and-Story-Roadmap.md` for completed Stage A/B/C milestones.
 
 ---
 

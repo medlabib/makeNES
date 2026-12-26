@@ -3,7 +3,7 @@
 Supply levels as ASCII `.txt` files (separate multiple levels with a line containing `---`) or JSON `.json` files (single object or array).
 
 - Height: up to `15` rows of 16x16 metatiles (`15 x 16 = 240` px NTSC height).
-- Width: `16..=128` columns (`32..=128` for `shmup`).
+- Width: `16..=128` columns (`32..=128` for `shmup`, `football`, and `basketball`).
 - Entities: max `64` spawns per level; comment lines starting with `;` are ignored in `.txt` files.
 
 ## ASCII Legends
@@ -38,6 +38,23 @@ Supply levels as ASCII `.txt` files (separate multiple levels with a line contai
 | `*` / `+` | — | — | Star layer 1 / 2 | — | — |
 | `n` | — | — | Nebula metatile | — | — |
 | `A` | — | — | Asteroid (collidable and destructible) | — | — |
+
+### Sports Legends (`football` & `basketball`, 32x15)
+
+Omit `P` and `E` on sports grids so empty field/court tiles stay textured turf/hardwood (engines spawn 5v5 and 3v3 actors directly and default `start` to `(8, 7)` / `(6, 8)`).
+
+| Char | `football` | `basketball` |
+|---|---|---|
+| `.` / space | Turf | Hardwood court |
+| `|` | Yard line | Half-court / 3pt line |
+| `-` | Hash mark | — |
+| `Z` / `X` | Endzone (marks exit) | `X` = Hoop (marks exit) |
+| `G` | Goalpost | — |
+| `M` | Midfield crest | — |
+| `W` | Sideline wall | Wall / baseline trim |
+| `#` | Sideline wall | Crowd bleachers |
+| `K` | — | Painted key |
+| `H` | — | Hoop (marks exit) |
 
 
 ## JSON Format

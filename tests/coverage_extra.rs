@@ -1033,6 +1033,8 @@ fn showcase_games_regression() {
         ("turbo_drift", true),
         ("iron_fist_dojo", true),
         ("neon_horizon", false),
+        ("gridiron_blitz", true),
+        ("hoop_dynasty", true),
     ];
     for (name, has_levels) in games {
         let base = Path::new("games").join(name);
@@ -1298,4 +1300,104 @@ fn milestone3_bench_coverage() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn stage_c_sports_coverage() {
+    let dir = tmp_dir("stage_c_sports");
+
+    // 1. Planner keyword detection & mirroring validation for football and basketball.
+    let fb_sp = spec::plan("arcade football touchdown game", Some(21));
+    assert_eq!(fb_sp.genre, "football");
+    assert_eq!(fb_sp.mapper, "mmc3");
+    assert_eq!(fb_sp.player.sprite, "footballer");
+    assert!(fb_sp.validate().is_ok());
+    let mut bad_fb = fb_sp.clone();
+    bad_fb.mirroring = "horizontal".into();
+    assert!(bad_fb.validate().is_err());
+
+    let bb_sp = spec::plan("arcade basketball dunk game", Some(22));
+    assert_eq!(bb_sp.genre, "basketball");
+    assert_eq!(bb_sp.mapper, "mmc3");
+    assert_eq!(bb_sp.player.sprite, "hooper");
+    assert!(bb_sp.validate().is_ok());
+    let mut bad_bb = bb_sp.clone();
+    bad_bb.mirroring = "horizontal".into();
+    assert!(bad_bb.validate().is_err());
+
+    // 2. ASCII parsers (every token + default player starts) and procedural generators.
+    let fb_ascii = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\n\
+                    #Z.|.-.G.M.X....................\n\
+                    WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\n";
+    let fb_lvl = level::Level::parse_for_genre(fb_ascii, "football").unwrap();
+    assert_eq!(fb_lvl.start, (8, 7));
+    let _ = level::Level::generate_for_genre("football", 7, 0, 2, true);
+
+    let bb_ascii = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\n\
+                    #.K.|.H.X.......................\n\
+                    WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\n";
+    let bb_lvl = level::Level::parse_for_genre(bb_ascii, "basketball").unwrap();
+    assert_eq!(bb_lvl.start, (6, 8));
+    let _ = level::Level::generate_for_genre("basketball", 8, 0, 2, true);
+    let fg_def = level::Level::parse_for_genre("................\n################\n", "fighting").unwrap();
+    assert_eq!(fg_def.start, (4, 11));
+
+    // 3. Football MMC3: build, infer genre, validate (ball flight + 2P + DMC), preview PNG.
+    let fb_out = build::build_rom(&fb_sp, None, None).unwrap();
+    assert_eq!(fb_out.rom.len(), 81936);
+    let fb_path = dir.join("football.nes");
+    fs::write(&fb_path, &fb_out.rom).unwrap();
+    assert_eq!(validate::infer_genre_from_dbg(&fb_out.dbg), Some("football"));
+    let fb_rep = validate::validate_rom(&fb_path, Some(&fb_out.dbg), Some(&fb_sp), Some(fb_out.bg_tiles), None).unwrap();
+    assert!(fb_rep.passed, "football validation failed: {:?}", fb_rep.checks);
+    assert!(fb_rep.checks.iter().any(|c| c.name == "emu_ball_flight" && c.status == "pass"));
+    assert!(fb_rep.checks.iter().any(|c| c.name == "emu_2p_input" && c.status == "pass"));
+    assert!(fb_rep.checks.iter().any(|c| c.name == "emu_dmc_audio" && c.status == "pass"));
+    let fb_prev = dir.join("football.png");
+    preview::capture_preview(&fb_path, &fb_prev, preview::PreviewFormat::Png, "football", 1, None).unwrap();
+    assert!(fb_prev.is_file());
+
+    // 4. Basketball MMC3: build, infer genre, validate (shot arc + 2P + DMC), preview PNG.
+    let bb_out = build::build_rom(&bb_sp, None, None).unwrap();
+    assert_eq!(bb_out.rom.len(), 81936);
+    let bb_path = dir.join("basketball.nes");
+    fs::write(&bb_path, &bb_out.rom).unwrap();
+    assert_eq!(validate::infer_genre_from_dbg(&bb_out.dbg), Some("basketball"));
+    let bb_rep = validate::validate_rom(&bb_path, Some(&bb_out.dbg), Some(&bb_sp), Some(bb_out.bg_tiles), None).unwrap();
+    assert!(bb_rep.passed, "basketball validation failed: {:?}", bb_rep.checks);
+    assert!(bb_rep.checks.iter().any(|c| c.name == "emu_shot_arc" && c.status == "pass"));
+    assert!(bb_rep.checks.iter().any(|c| c.name == "emu_2p_input" && c.status == "pass"));
+    assert!(bb_rep.checks.iter().any(|c| c.name == "emu_dmc_audio" && c.status == "pass"));
+    let bb_prev = dir.join("basketball.png");
+    preview::capture_preview(&bb_path, &bb_prev, preview::PreviewFormat::Png, "basketball", 1, None).unwrap();
+    assert!(bb_prev.is_file());
+
+    // 5. NROM builds for football & basketball (exercises non-DMC branches in validate.rs).
+    for (name, mut sp) in [("football_nrom", fb_sp), ("basketball_nrom", bb_sp)] {
+        sp.mapper = "nrom".into();
+        let out = build::build_rom(&sp, None, None).unwrap();
+        assert_eq!(out.rom.len(), 40976);
+        let p = dir.join(format!("{name}.nes"));
+        fs::write(&p, &out.rom).unwrap();
+        let rep = validate::validate_rom(&p, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), None).unwrap();
+        assert!(rep.passed, "{name} validation failed: {:?}", rep.checks);
+        assert!(!rep.checks.iter().any(|c| c.name == "emu_dmc_audio"));
+    }
+
+    // 6. MCP preview tool accepts football and basketball genres.
+    let mcp_fb = mcp::handle_line_in_root(
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"football.nes","output":"mcp_fb.png","format":"png","genre":"football","frames":1}}}"#,
+        &dir,
+    )
+    .unwrap();
+    assert!(mcp_fb.contains("\"isError\":false"), "{mcp_fb}");
+    let mcp_bb = mcp::handle_line_in_root(
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"basketball.nes","output":"mcp_bb.png","format":"png","genre":"basketball","frames":1}}}"#,
+        &dir,
+    )
+    .unwrap();
+    assert!(mcp_bb.contains("\"isError\":false"), "{mcp_bb}");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
 

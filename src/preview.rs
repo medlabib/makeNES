@@ -55,6 +55,8 @@ fn build_preview_lua(out_dir: &Path, genre: &str, count: usize, replay: Option<&
             "racing" => "if f >= 30 then inp.a = true end\n  if f >= 60 and f <= 74 then inp.left = true end",
             "pseudo3d" => "if f >= 30 then inp.a = true end\n  if f >= 45 and f <= 65 then inp.right = true end",
             "fighting" => "if f >= 32 and f <= 52 then inp.right = true end\n  if f >= 54 and f <= 60 then inp.b = true end\n  if f >= 68 and f <= 74 then inp.a = true end",
+            "football" => "if f >= 28 and f <= 33 then inp.a = true end\n  if f >= 40 and f <= 70 then inp.right = true end\n  if f >= 72 and f <= 76 then inp.b = true end",
+            "basketball" => "if f >= 32 and f <= 65 then inp.right = true end\n  if f >= 68 and f <= 85 then inp.a = true end",
             _ => "if f >= 32 then inp.right = true end\n  if f >= 46 and f <= 62 then inp.a = true end",
         };
         let body = format!("  if f >= 15 and f <= 20 then inp.start = true end\n  {move_input}\n");

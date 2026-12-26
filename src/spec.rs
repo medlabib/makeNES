@@ -102,8 +102,8 @@ fn validate_font_text(text: &str, field: &str) -> Result<(), String> {
 impl GameSpec {
     pub fn validate(&self) -> Result<(), String> {
         validate_font_text(&self.title, "title")?;
-        if !["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d"].contains(&self.genre.as_str()) {
-            return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup, racing, fighting, pseudo3d)", self.genre));
+        if !["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"].contains(&self.genre.as_str()) {
+            return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball)", self.genre));
         }
         if !["nrom", "unrom512", "mmc3"].contains(&self.mapper.as_str()) {
             return Err(format!("unknown mapper '{}' (supported: nrom, unrom512, mmc3)", self.mapper));
@@ -227,7 +227,27 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         ..Default::default()
     };
 
-    if words.iter().any(|w| ["pseudo3d", "outrun", "highway", "horizon", "radracer"].contains(&w.as_str()))
+    if words.iter().any(|w| ["football", "gridiron", "tecmo", "touchdown", "quarterback", "nfl"].contains(&w.as_str())) {
+        s.genre = "football".into();
+        s.mapper = "mmc3".into();
+        s.theme = "grass".into();
+        s.player.sprite = "footballer".into();
+        s.player.abilities = vec!["run".into(), "pass".into(), "playcall".into(), "2p".into(), "dmc".into()];
+        s.enemies = vec!["beetle".into()];
+        s.collectibles = vec!["coin".into()];
+        s.screens = 2;
+        s.notes.push("selected MMC3 (mapper 4) for DMC whistle/crowd SFX and SRAM season saves".into());
+    } else if words.iter().any(|w| ["basketball", "hoops", "hoop", "dunk", "court", "nba", "dribble"].contains(&w.as_str())) {
+        s.genre = "basketball".into();
+        s.mapper = "mmc3".into();
+        s.theme = "citadel".into();
+        s.player.sprite = "hooper".into();
+        s.player.abilities = vec!["dribble".into(), "pass".into(), "shoot".into(), "dunk".into(), "2p".into(), "dmc".into()];
+        s.enemies = vec!["ghost".into()];
+        s.collectibles = vec!["gem".into()];
+        s.screens = 2;
+        s.notes.push("selected MMC3 (mapper 4) for dunk CHR swaps, DMC SFX, and SRAM tournament saves".into());
+    } else if words.iter().any(|w| ["pseudo3d", "outrun", "highway", "horizon", "radracer"].contains(&w.as_str()))
         || lower.contains("pseudo-3d")
         || lower.contains("rad racer")
         || lower.contains("3d racing")

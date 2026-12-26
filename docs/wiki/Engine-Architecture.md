@@ -1,6 +1,6 @@
 # Engine Architecture
 
-All six game engines and shared runtime includes are 6502 assembly (`ca65`/`ld65`) embedded into the Rust binary via `include_str!`.
+All eight game engines and shared runtime includes are 6502 assembly (`ca65`/`ld65`) embedded into the Rust binary via `include_str!`.
 
 ## Rust Pipeline Modules (`src/`)
 
@@ -8,19 +8,20 @@ All six game engines and shared runtime includes are 6502 assembly (`ca65`/`ld65
 |---|---|
 | `spec.rs` | `GameSpec` schema, validation (`story_line`, `npc_text`, `ending_text`, `dialogues`, `cutscenes`, `endings`, `room_cols`, `music`, `mmc3`), and starter `plan` |
 | `story.rs` | Word-wrapped `26x3` multi-page dialog encoder (`$FE`/`$FD`/`$00`), narrative spec validation, and `story_flags`/`NPC_TEXT_LO/HI`/`CUTSCENE_*`/`ENDING_*` emitter |
-| `music.rs` | NTSC 2A03 note/drum compiler emitting 3-song 64-step `data.inc` tables and jingles for all 6 genres |
-| `art.rs` | Built-in 43-glyph 5x7 font (with `?` and `,`), 13-slot metatiles (incl. racing surfaces), actors (`car`, `fighter`, etc.), flyer, boss, VFX, icons, and 8 themes |
+| `music.rs` | NTSC 2A03 note/drum compiler emitting 3-song 64-step `data.inc` tables and jingles for all 8 genres |
+| `art.rs` | Built-in 43-glyph 5x7 font (with `?` and `,`), 13-slot metatiles (incl. racing, football, basketball surfaces + `$B8..$BC` sport sprites), actors (`car`, `fighter`, `footballer`, `hooper`, etc.), flyer, boss, VFX, icons, and 8 themes |
 | `palette.rs` | NTSC 2C02 master palette, OKLab conversion/distance, saliency-aware extraction |
 | `art_gen.rs` | Chroma stripping, shared-scale normalization, Bayer dither, sprite checks, checkerboard previews |
 | `png_import.rs` | Bounded PNG decoder (`MAX_PNG_DIM = 2048`) and sprite/boss/tilesheet slicer |
-| `chr.rs` | 2bpp CHR tile encoder, deduplication, BG/SPR packing, per-level palettes, and 16 KB MMC3 CHR-ROM builder (`build_mmc3_chr_rom`) |
-| `level.rs` | ASCII/JSON parsers (`platformer`, `top-down`, `shmup`, `racing`, `fighting`), procedural generators, `lint_platformer`, `lint_topdown_with_rooms` |
+| `chr.rs` | 2bpp CHR tile encoder, deduplication, BG/SPR packing, per-level palettes, and 16 KB MMC3 CHR-ROM builder (`build_mmc3_chr_rom`, Bank 15 celebration flash) |
+| `level.rs` | ASCII/JSON parsers (`platformer`, `top-down`, `shmup`, `racing`, `fighting`, `football`, `basketball`), procedural generators, `lint_platformer`, `lint_topdown_with_rooms` |
 | `build.rs` | Linker config generator (`nrom`, `unrom512`, `mmc3`), `data.inc`/`config.inc` emitter, `ca65`/`ld65` runner, SHA-256 hashing |
-| `validate.rs` | Static iNES/NES 2.0/MMC3 checks, `.dbg` parser, headless Mesen 2 harness (Port 1 + Port 2, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_dmc_audio`), `ReplaySpec`/`validate_replay` |
-| `preview.rs` | Mesen 2 PNG/GIF frame capture and GIF encoder across all 6 genres |
+| `validate.rs` | Static iNES/NES 2.0/MMC3 checks, `.dbg` parser, headless Mesen 2 harness (Port 1 + Port 2, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_ball_flight`, `emu_shot_arc`, `emu_dmc_audio`), `ReplaySpec`/`validate_replay` |
+| `preview.rs` | Mesen 2 PNG/GIF/strip frame capture and encoder across all 8 genres |
+| `bench.rs` | Deterministic 100-point AI agent benchmark runner (`nes-forge bench`) |
 | `hardware.rs` | Flash-cart guides (`everdrive`, `inlretro`, `nesmaker`, `powerpak`) for Mappers 0, 4, and 30, plus CRT checks |
-| `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server (`music`, `replay`, all 6 genres) |
-| `cli.rs` | `clap` CLI subcommand parser and dispatcher (`--music`, `--replay`) |
+| `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server (`music`, `replay`, `strip`, all 8 genres) |
+| `cli.rs` | `clap` CLI subcommand parser and dispatcher (`--music`, `--replay`, `--commit`, `bench`) |
 
 ## Mappers and Memory Layout
 
@@ -36,10 +37,12 @@ Shared includes:
 - `stage_a_common.inc`: simultaneous 2P controller polling (`JOY1`/`JOY2`), Sprite 0 hit split HUD, variable metasprite renderer (`draw_metasprite`) + OAM rotation, and 16-angle `COS_16`/`SIN_16` LUTs.
 - `mmc3_runtime.inc`: `$8000/$8001` PRG/CHR banking, `$C000-$E001` scanline IRQs, checksummed `$6000-$7FFF` battery PRG-RAM save/load, and APU DMC (`$4010-$4013`) 1-bit DPCM samples at `$FC00`.
 
-Six engines:
+Eight engines:
 - `platformer.s`: momentum and B-sprint, Star Bolt, coyote time and jump buffer, variable jump height, 2 px ceiling corner nudge, `?` blocks, breakable bricks, checkpoints, moving platforms, walkers/flyers/jumpers/bosses with HP pips, per-level biome palettes, cutscenes/multi-endings, skyline backdrop.
 - `topdown.s`: 4/8-way movement with diagonal normalization, 2D multi-room grids (`ROOM_COLS`), directional sword slash, multi-page `26x3` NPC dialogue (`NPC_TEXT_LO/HI` + `story_flags`), treasure chests (`C`) and heart drops, keys and locked doors, patrollers/wisps/armored guards/bosses, cutscenes/multi-endings.
 - `shmup.s`: 8-way flight with diagonal normalization, `A`/`B` fire, destructible asteroids, weapon upgrades (rapid/3-way spread) and shield orb, sine drones/dive-bombers/heavy cruisers/bosses with HP pips, cutscenes/multi-endings, starfield backdrop.
 - `racing.s`: top-down circuit racing with simultaneous 2P / CPU waypoint AI, Sprite 0 split HUD, variable metasprite cars + OAM rotation, 16-angle `COS_16`/`SIN_16` steering/drift, 6 surface classes (road, grass, wall, boost, oil, finish/curb), ordered waypoints, and 3-lap races.
 - `fighting.s`: 1v1 fighting with simultaneous 2P + CPU ladder AI, 16x32 variable metasprites, ROM frame-data tables, separate pushbox/hurtbox/hitbox AABBs, 8-frame input buffer (quarter-circle fireball), hitstop + sparks, BG nametable life bars + 99s BCD timer, best-of-3 round loop, and live 1 KB CHR pose swaps + DMC SFX on MMC3.
 - `pseudo3d.s`: MMC3 pseudo-3D highway racer using 12-band scanline IRQs (`$C000-$E001`) for per-band `PPUSCROLL` X curve bending, NMI grass/rumble palette cycling, 3 depth-scaled car tiers from CHR Bank 1 (8x8 far, 16x16 mid, 32x16 near), APU DMC horn/bump/finish SFX, and battery PRG-RAM save/load.
+- `football.s`: 2-screen NT0/NT1 gridiron with 5v5 actors and OAM rotation across staggered Y lanes, Sprite 0 split HUD, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD` loop, 2.5D ball Z-arc + shadow, simultaneous 2P / CPU AI, APU DMC whistle/crowd SFX, Bank 15 touchdown flash, and battery PRG-RAM season saves.
+- `basketball.s`: 2-screen NT0/NT1 oblique 3v3 court with Sprite 0 split HUD, dribble bounce, teammate passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 starburst flash, 24s shot clock, simultaneous 2P / CPU AI, APU DMC SFX, and battery PRG-RAM tournament saves.
