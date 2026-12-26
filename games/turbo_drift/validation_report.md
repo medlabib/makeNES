@@ -23,6 +23,6 @@ Result: **PASS**
 | emu_palette_ram | PASS | all palette RAM entries valid |
 | emu_screen_rendered | PASS | sampled 4 distinct colors on frame 10 |
 | emu_visual_response | PASS | title->start=true start->play=true play->end=true |
-| emu_replay | PASS | frames=240 score=Some(0) level=Some(0) state=Some(1) lag=Some(0) max_spr=4 apu=427 |
+| emu_replay | PASS | frames=480 score=Some(0) level=Some(0) state=Some(1) lag=Some(0) max_spr=2 apu=1062 unique_frames=17 colors=10 |
 
 Screenshot: `games/turbo_drift/screenshot.png`

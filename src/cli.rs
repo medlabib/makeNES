@@ -56,6 +56,8 @@ enum Commands {
         screenshot: Option<PathBuf>,
         #[arg(long)]
         report: Option<PathBuf>,
+        #[arg(long)]
+        commit: Option<String>,
     },
     /// Validate an existing .nes ROM (static checks, CRT checks, headless Mesen 2)
     Validate {
@@ -70,8 +72,10 @@ enum Commands {
         screenshot: Option<PathBuf>,
         #[arg(long)]
         report: Option<PathBuf>,
+        #[arg(long)]
+        commit: Option<String>,
     },
-    /// Capture a PNG screenshot or animated GIF preview from a ROM via Mesen 2
+    /// Capture a PNG screenshot, animated GIF, or contact-sheet strip from a ROM via Mesen 2
     Preview {
         rom: PathBuf,
         #[arg(long, short)]
@@ -80,6 +84,8 @@ enum Commands {
         format: Option<String>,
         #[arg(long, default_value = "platformer")]
         genre: String,
+        #[arg(long)]
+        replay: Option<PathBuf>,
         #[arg(long, default_value_t = 12)]
         frames: usize,
     },
@@ -171,7 +177,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(true)
         }
-        Commands::Build { idea, spec: spec_path, assets, levels, music, replay, output, dbg, genre, mapper, seed, source, validate: do_val, screenshot, report } => {
+        Commands::Build { idea, spec: spec_path, assets, levels, music, replay, output, dbg, genre, mapper, seed, source, validate: do_val, screenshot, report, commit } => {
             let mut sp = match (idea, spec_path) {
                 (Some(ref i), None) => spec::plan(i, seed),
                 (None, Some(ref p)) => {
@@ -236,6 +242,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
 
             if do_val || replay.is_some() || screenshot.is_some() || report.is_some() {
                 let mut rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
+                rep.commit = commit;
                 if sp.genre == "platformer" || sp.genre == "top-down" {
                     validate::append_level_lint(&mut rep, &out.level_issues);
                 }
@@ -255,7 +262,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(true)
         }
-        Commands::Validate { rom, dbg, genre, replay, screenshot, report } => {
+        Commands::Validate { rom, dbg, genre, replay, screenshot, report, commit } => {
             let dbg_text = match dbg {
                 Some(ref p) => Some(read_text(p)?),
                 None => crate::dbg_path_for(&rom).and_then(|p| read_text(&p).ok()),
@@ -269,6 +276,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 screenshot.as_deref(),
                 validate::find_mesen().as_deref(),
             )?;
+            rep.commit = commit;
             if let Some(ref rp_path) = replay {
                 let rspec = validate::parse_replay(&read_text(rp_path)?)?;
                 let rchk = validate::validate_replay(&rom, dbg_text.as_deref(), &rspec)?;
@@ -283,9 +291,21 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(rep.passed)
         }
-        Commands::Preview { rom, output, format, genre, frames } => {
+        Commands::Preview { rom, output, format, genre, replay, frames } => {
             let fmt = preview::PreviewFormat::from_arg(format.as_deref(), &output)?;
-            let prev = preview::capture_preview(&rom, &output, fmt, &genre, frames, None)?;
+            let rspec = match replay {
+                Some(ref rp) => Some(validate::parse_replay(&read_text(rp)?)?),
+                None => None,
+            };
+            let prev = preview::capture_preview_with_replay(
+                &rom,
+                &output,
+                fmt,
+                &genre,
+                frames,
+                rspec.as_ref(),
+                validate::find_mesen().as_deref(),
+            )?;
             println!("Wrote preview {} ({} frame(s), {} bytes)", prev.path.display(), prev.frames, prev.bytes);
             Ok(true)
         }

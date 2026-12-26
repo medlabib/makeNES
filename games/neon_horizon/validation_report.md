@@ -24,6 +24,6 @@ Result: **PASS**
 | emu_palette_ram | PASS | all palette RAM entries valid |
 | emu_screen_rendered | PASS | sampled 4 distinct colors on frame 10 |
 | emu_visual_response | PASS | title->start=true start->play=true play->end=true |
-| emu_replay | PASS | frames=560 score=Some(31) level=Some(0) state=Some(1) lag=Some(0) max_spr=8 apu=1136 |
+| emu_replay | PASS | frames=560 score=Some(31) level=Some(0) state=Some(1) lag=Some(0) max_spr=8 apu=1136 unique_frames=21 colors=9 |
 
 Screenshot: `games/neon_horizon/screenshot.png`

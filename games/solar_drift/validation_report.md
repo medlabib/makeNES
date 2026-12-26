@@ -5,7 +5,7 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | iNES NROM-256, 32K PRG, 8K CHR, mapper 0, mirroring=1 |
-| rom_sha256 | PASS | caa863c6a436d6b7af3022cfd7aff39a5e046eac95c41cc6765538a5714d08f7 |
+| rom_sha256 | PASS | 72ad10b55250528202cf64e665ab9d63b3e82d079f64a3fde351d1da12a117b3 |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
 | vectors | PASS | NMI=$80F9 RESET=$8000 IRQ=$8170 |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
@@ -23,6 +23,6 @@ Result: **PASS**
 | emu_palette_ram | PASS | all palette RAM entries valid |
 | emu_screen_rendered | PASS | sampled 6 distinct colors on frame 10 |
 | emu_visual_response | PASS | title->start=true start->play=true play->end=true |
-| emu_replay | PASS | frames=240 score=Some(60) level=Some(0) state=Some(1) lag=Some(0) max_spr=8 apu=541 |
+| emu_replay | PASS | frames=480 score=Some(100) level=Some(0) state=Some(1) lag=Some(0) max_spr=8 apu=1078 unique_frames=17 colors=12 |
 
 Screenshot: `games/solar_drift/screenshot.png`

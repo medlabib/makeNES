@@ -1,12 +1,16 @@
 {
-  "frames": 240,
+  "frames": 450,
   "inputs": [
     { "from": 15, "to": 20, "buttons": ["start"] },
-    { "from": 35, "to": 95, "buttons": ["right"] },
-    { "from": 100, "to": 120, "buttons": ["down"] },
-    { "from": 125, "to": 185, "buttons": ["left"] },
-    { "from": 190, "to": 215, "buttons": ["up"] },
-    { "from": 220, "to": 225, "buttons": ["a"] }
+    { "from": 35, "to": 48, "buttons": ["up"] },
+    { "from": 54, "to": 58, "buttons": ["a"] },
+    { "from": 95, "to": 99, "buttons": ["start"] },
+    { "from": 120, "to": 195, "buttons": ["right"] },
+    { "from": 200, "to": 250, "buttons": ["down"] },
+    { "from": 255, "to": 325, "buttons": ["left"] },
+    { "from": 330, "to": 385, "buttons": ["up"] },
+    { "from": 390, "to": 395, "buttons": ["a"] },
+    { "from": 410, "to": 430, "buttons": ["down"] }
   ],
   "expect": {
     "min_score": 10,
@@ -14,6 +18,8 @@
     "max_sprites": 8,
     "min_apu_writes": 10,
     "visual_change": true,
+    "min_unique_frames": 4,
+    "min_distinct_colors": 4,
     "state_in": [1, 5]
   }
 }

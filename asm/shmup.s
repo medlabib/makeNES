@@ -1647,6 +1647,18 @@ build_column:
     tax
     lda mtA,x
     beq @sp_mt
+    cmp #4
+    bcs @use_mt
+    cpy #3
+    bne @use_mt
+    lda next_col
+    and #$0F
+    cmp #10
+    beq @sp_mt
+    cmp #11
+    beq @sp_mt
+    lda mtA,x
+@use_mt:
     tax
     sty tmp+1
     tya

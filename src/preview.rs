@@ -1,6 +1,6 @@
 //! PNG screenshot and animated GIF preview capture via headless Mesen 2.
 use crate::png_import::load_png_rgba;
-use crate::validate::{find_mesen, mesen_command};
+use crate::validate::{find_mesen, mesen_command, ReplaySpec};
 use gif::{Encoder, Frame, Repeat};
 use std::fmt::Write as _;
 use std::fs::{self, File};
@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 pub enum PreviewFormat {
     Png,
     Gif,
+    Strip,
 }
 
 impl PreviewFormat {
@@ -21,7 +22,8 @@ impl PreviewFormat {
         match key.as_str() {
             "png" => Ok(Self::Png),
             "gif" => Ok(Self::Gif),
-            other => Err(format!("unsupported preview format '{other}' (supported: png, gif)")),
+            "strip" => Ok(Self::Strip),
+            other => Err(format!("unsupported preview format '{other}' (supported: png, gif, strip)")),
         }
     }
 }
@@ -34,17 +36,29 @@ pub struct PreviewOutput {
     pub bytes: usize,
 }
 
-fn build_preview_lua(out_dir: &Path, genre: &str, count: usize) -> String {
+fn build_preview_lua(out_dir: &Path, genre: &str, count: usize, replay: Option<&ReplaySpec>) -> String {
     let start_cap = 36usize;
-    let step = 4usize;
-    let end_frame = start_cap + count * step + 2;
-    let move_input = match genre {
-        "top-down" => "if f >= 32 and f <= 60 then inp.right = true end\n  if f >= 61 then inp.down = true end",
-        "shmup" => "if f >= 32 then inp.right = true; inp.a = true end",
-        "racing" => "if f >= 30 then inp.a = true end\n  if f >= 60 and f <= 74 then inp.left = true end",
-        "pseudo3d" => "if f >= 30 then inp.a = true end\n  if f >= 45 and f <= 65 then inp.right = true end",
-        "fighting" => "if f >= 32 and f <= 52 then inp.right = true end\n  if f >= 54 and f <= 60 then inp.b = true end\n  if f >= 68 and f <= 74 then inp.a = true end",
-        _ => "if f >= 32 then inp.right = true end\n  if f >= 46 and f <= 62 then inp.a = true end",
+    let (step, end_frame, input_body) = if let Some(rep) = replay {
+        let total = rep.frames as usize;
+        let span = total.saturating_sub(start_cap);
+        let st = (span / count.max(1)).max(1);
+        let mut inp = String::new();
+        for seg in &rep.inputs {
+            let sets: String = seg.buttons.iter().map(|b| format!("inp.{b}=true;")).collect();
+            let _ = writeln!(inp, "  if f >= {} and f <= {} then {sets} end", seg.from, seg.to);
+        }
+        (st, total.max(start_cap + 1), inp)
+    } else {
+        let move_input = match genre {
+            "top-down" => "if f >= 32 and f <= 60 then inp.right = true end\n  if f >= 61 then inp.down = true end",
+            "shmup" => "if f >= 32 then inp.right = true; inp.a = true end",
+            "racing" => "if f >= 30 then inp.a = true end\n  if f >= 60 and f <= 74 then inp.left = true end",
+            "pseudo3d" => "if f >= 30 then inp.a = true end\n  if f >= 45 and f <= 65 then inp.right = true end",
+            "fighting" => "if f >= 32 and f <= 52 then inp.right = true end\n  if f >= 54 and f <= 60 then inp.b = true end\n  if f >= 68 and f <= 74 then inp.a = true end",
+            _ => "if f >= 32 then inp.right = true end\n  if f >= 46 and f <= 62 then inp.a = true end",
+        };
+        let body = format!("  if f >= 15 and f <= 20 then inp.start = true end\n  {move_input}\n");
+        (4usize, start_cap + count * 4 + 2, body)
     };
     let mut lua = String::new();
     let _ = writeln!(lua, "local f = 0");
@@ -54,9 +68,7 @@ fn build_preview_lua(out_dir: &Path, genre: &str, count: usize) -> String {
         lua,
         r#"emu.addEventCallback(function()
   local inp = {{}}
-  if f >= 15 and f <= 20 then inp.start = true end
-  {move_input}
-  emu.setInput(inp, 0)
+{input_body}  emu.setInput(inp, 0, 0)
 end, emu.eventType.inputPolled)
 
 emu.addEventCallback(function()
@@ -94,6 +106,34 @@ pub fn encode_gif_to(frame_paths: &[PathBuf], writer: &mut dyn std::io::Write) -
     Ok(())
 }
 
+/// Pack captured frames into a 4-column nearest-neighbor 2x downscaled PNG contact sheet.
+pub fn encode_strip_to(frame_paths: &[PathBuf], output_path: &Path) -> Result<(), String> {
+    let (w, h, _) = load_png_rgba(&frame_paths[0])?;
+    let cw = (w / 2).max(1) as usize;
+    let ch = (h / 2).max(1) as usize;
+    let border = 2usize;
+    let cols = frame_paths.len().min(4);
+    let rows = frame_paths.len().div_ceil(4);
+    let out_w = cols * cw + (cols + 1) * border;
+    let out_h = rows * ch + (rows + 1) * border;
+    let mut canvas = vec![[16u8, 16, 24, 255]; out_w * out_h];
+    for (idx, fp) in frame_paths.iter().enumerate() {
+        let (_, _, rgba) = load_png_rgba(fp)?;
+        let col = idx % 4;
+        let row = idx / 4;
+        let ox = border + col * (cw + border);
+        let oy = border + row * (ch + border);
+        for sy in 0..ch {
+            let src_y = (sy * 2).min(h as usize - 1);
+            for sx in 0..cw {
+                let src_x = (sx * 2).min(w as usize - 1);
+                canvas[(oy + sy) * out_w + (ox + sx)] = rgba[src_y * w as usize + src_x];
+            }
+        }
+    }
+    crate::art_gen::write_rgba_png(output_path, out_w as u32, out_h as u32, &canvas)
+}
+
 pub fn capture_preview(
     rom_path: &Path,
     output_path: &Path,
@@ -103,7 +143,7 @@ pub fn capture_preview(
     mesen_override: Option<&Path>,
 ) -> Result<PreviewOutput, String> {
     let mesen = mesen_override.map(Path::to_path_buf).or_else(find_mesen);
-    capture_preview_with(rom_path, output_path, format, genre, frames, mesen.as_deref())
+    capture_preview_with_replay(rom_path, output_path, format, genre, frames, None, mesen.as_deref())
 }
 
 pub fn capture_preview_with(
@@ -114,10 +154,23 @@ pub fn capture_preview_with(
     frames: usize,
     mesen: Option<&Path>,
 ) -> Result<PreviewOutput, String> {
+    capture_preview_with_replay(rom_path, output_path, format, genre, frames, None, mesen)
+}
+
+pub fn capture_preview_with_replay(
+    rom_path: &Path,
+    output_path: &Path,
+    format: PreviewFormat,
+    genre: &str,
+    frames: usize,
+    replay: Option<&ReplaySpec>,
+    mesen: Option<&Path>,
+) -> Result<PreviewOutput, String> {
     let mesen = mesen.ok_or_else(|| "Mesen 2 not found (set MESEN_BIN or install to ~/tools/mesen/Mesen)".to_string())?;
     let count = match format {
         PreviewFormat::Png => 1,
         PreviewFormat::Gif => frames.clamp(2, 60),
+        PreviewFormat::Strip => frames.clamp(2, 16),
     };
     let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
     crate::ensure_parent(output_path)?;
@@ -125,7 +178,7 @@ pub fn capture_preview_with(
     let tmpdir = crate::make_private_temp_dir("nes_forge_prev")?;
     let lua_path = tmpdir.join("preview.lua");
     let xdg_dir = tmpdir.join("xdg");
-    fs::write(&lua_path, build_preview_lua(&tmpdir, genre, count)).map_err(crate::io_err)?;
+    fs::write(&lua_path, build_preview_lua(&tmpdir, genre, count, replay)).map_err(crate::io_err)?;
 
     let run = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
         .output()
@@ -154,6 +207,9 @@ pub fn capture_preview_with(
             PreviewFormat::Gif => {
                 let mut file = File::create(output_path).map_err(crate::io_err)?;
                 encode_gif_to(&frame_paths, &mut file)?;
+            }
+            PreviewFormat::Strip => {
+                encode_strip_to(&frame_paths, output_path)?;
             }
         }
         let bytes = fs::metadata(output_path).map_err(crate::io_err)?.len() as usize;

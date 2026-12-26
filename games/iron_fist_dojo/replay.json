@@ -1,21 +1,27 @@
 {
-  "frames": 240,
+  "frames": 450,
   "inputs": [
     { "from": 15, "to": 20, "buttons": ["start"] },
-    { "from": 35, "to": 58, "buttons": ["right"] },
-    { "from": 62, "to": 66, "buttons": ["b"] },
+    { "from": 35, "to": 60, "buttons": ["right"] },
+    { "from": 64, "to": 69, "buttons": ["b"] },
     { "from": 80, "to": 83, "buttons": ["down"] },
     { "from": 84, "to": 88, "buttons": ["right", "a"] },
     { "from": 108, "to": 116, "buttons": ["up"] },
-    { "from": 145, "to": 165, "buttons": ["left"] },
-    { "from": 180, "to": 195, "buttons": ["right"] },
-    { "from": 198, "to": 203, "buttons": ["b"] }
+    { "from": 145, "to": 180, "buttons": ["right"] },
+    { "from": 184, "to": 190, "buttons": ["b"] },
+    { "from": 215, "to": 245, "buttons": ["left"] },
+    { "from": 265, "to": 295, "buttons": ["right"] },
+    { "from": 300, "to": 306, "buttons": ["a"] },
+    { "from": 335, "to": 360, "buttons": ["down", "right", "a"] },
+    { "from": 385, "to": 420, "buttons": ["right", "b"] }
   ],
   "expect": {
     "max_lag": 0,
     "max_sprites": 8,
     "min_apu_writes": 10,
     "visual_change": true,
+    "min_unique_frames": 4,
+    "min_distinct_colors": 4,
     "state_in": [1]
   }
 }

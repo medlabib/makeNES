@@ -144,6 +144,7 @@ drop_y:       .res 1
 drop_room:    .res 1
 boss_idx:     .res 1
 dlg_opened:   .res 1
+npc_scored:   .res 1
 dlg_ptr:      .res 2
 dlg_more:     .res 1
 cut_idx:      .res 1
@@ -1333,6 +1334,7 @@ start_pressed:
     sta keys
     sta interact_cnt
     sta kill_cnt
+    sta npc_scored
     jsr clear_story_flags
 @continue:
     lda #3
@@ -1346,6 +1348,8 @@ start_pressed:
     jmp start_level
 
 start_level:
+    lda #0
+    sta npc_scored
     jsr ppu_off
     lda level
     jsr load_level_palette
@@ -2493,8 +2497,13 @@ try_interact:
     lda #1
     sta dlg_opened
     inc interact_cnt
+    lda npc_scored
+    bne @talk_no_sc
+    lda #1
+    sta npc_scored
     ldx #2
     jsr add_score
+@talk_no_sc:
     lda #SFX_TALK
     jsr play_sfx
     jmp open_dialog
@@ -2566,18 +2575,40 @@ open_dialog:
     sta dlg_ptr+1
 render_dialog_page:
     jsr ppu_off
-    ; Attribute rows 5..6 ($23E8..$23F7) -> palette 3 (white text on dark)
+    ; Preserve metatile row 10 attributes (low nibble of $23E8..$23EF); set rows 22..27 to palette 3
     lda PPUSTATUS
     lda #$23
     sta PPUADDR
     lda #$E8
     sta PPUADDR
-    ldx #16
+    lda PPUDATA                 ; dummy buffered read
+    ldx #0
+@dr:
+    lda PPUDATA
+    and #$0F
+    ora #$F0
+    sta col_l,x
+    inx
+    cpx #8
+    bne @dr
+    lda PPUSTATUS
+    lda #$23
+    sta PPUADDR
+    lda #$E8
+    sta PPUADDR
+    ldx #0
+@da1:
+    lda col_l,x
+    sta PPUDATA
+    inx
+    cpx #8
+    bne @da1
+    ldx #8
     lda #$FF
-@da:
+@da2:
     sta PPUDATA
     dex
-    bne @da
+    bne @da2
     ; Clear rows 22..27 ($22C0..$237F, 192 bytes)
     lda #$22
     sta PPUADDR

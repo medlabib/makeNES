@@ -24,6 +24,6 @@ Result: **PASS**
 | emu_palette_ram | PASS | all palette RAM entries valid |
 | emu_screen_rendered | PASS | sampled 4 distinct colors on frame 10 |
 | emu_visual_response | PASS | title->start=true start->play=true play->end=true |
-| emu_replay | PASS | frames=240 score=Some(0) level=Some(0) state=Some(1) lag=Some(0) max_spr=6 apu=403 |
+| emu_replay | PASS | frames=450 score=Some(0) level=Some(0) state=Some(1) lag=Some(0) max_spr=7 apu=689 unique_frames=15 colors=8 |
 
 Screenshot: `games/iron_fist_dojo/screenshot.png`

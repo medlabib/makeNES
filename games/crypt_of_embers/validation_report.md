@@ -5,7 +5,7 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | NES 2.0 UNROM 512, 64K PRG, CHR-RAM (9), mapper 30, mirroring=0 |
-| rom_sha256 | PASS | 03124fdd6875c6f8bf03eb42a34f9b822d6a0574164e71465cf75a19b2a694ac |
+| rom_sha256 | PASS | 331013acb5b76c34aec45d035daaf8cedc0183896d56ec0f6553f4bec3f11ccb |
 | mirroring | PASS | ROM mirroring=0 matches spec (horizontal) |
 | vectors | PASS | NMI=$C150 RESET=$C000 IRQ=$C1BB |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
@@ -26,6 +26,6 @@ Result: **PASS**
 | emu_screen_rendered | PASS | sampled 4 distinct colors on frame 10 |
 | emu_visual_response | PASS | title->start=true start->play=true play->end=true |
 | level_lint | PASS | all levels pass reachability and placement checks |
-| emu_replay | PASS | frames=240 score=Some(20) level=Some(0) state=Some(5) lag=Some(0) max_spr=6 apu=404 |
+| emu_replay | PASS | frames=450 score=Some(20) level=Some(0) state=Some(1) lag=Some(0) max_spr=6 apu=759 unique_frames=14 colors=9 |
 
 Screenshot: `games/crypt_of_embers/screenshot.png`

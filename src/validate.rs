@@ -57,6 +57,8 @@ pub struct ValidationReport {
     pub metrics: Option<EmuMetrics>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screenshot: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
 }
 
 fn check(name: &str, status: &str, detail: impl Into<String>) -> CheckResult {
@@ -669,7 +671,7 @@ pub fn validate_rom_with_mesen(
             "Mesen 2 not found (set MESEN_BIN or install to ~/tools/mesen/Mesen); skipped dynamic checks",
         ));
         let passed = checks.iter().all(|c| c.status != "fail");
-        return Ok(ValidationReport { passed, checks, metrics: None, screenshot: None });
+        return Ok(ValidationReport { passed, checks, metrics: None, screenshot: None, commit: None });
     };
 
     let syms = dbg.map(parse_dbg_symbols).unwrap_or_default();
@@ -714,7 +716,7 @@ pub fn validate_rom_with_mesen(
             "fail",
             format!("Mesen 2 exited with {:?} without writing metrics; stdout={stdout} stderr={stderr}", out.status.code()),
         ));
-        return Ok(ValidationReport { passed: false, checks, metrics: None, screenshot: None });
+        return Ok(ValidationReport { passed: false, checks, metrics: None, screenshot: None, commit: None });
     };
 
     let m = parse_metrics(&text);
@@ -880,7 +882,7 @@ pub fn validate_rom_with_mesen(
     let shot_str = screenshot
         .filter(|_| abs_shot.as_ref().is_some_and(|p| p.is_file()))
         .map(|p| p.to_string_lossy().into_owned());
-    Ok(ValidationReport { passed, checks, metrics: Some(m), screenshot: shot_str })
+    Ok(ValidationReport { passed, checks, metrics: Some(m), screenshot: shot_str, commit: None })
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
@@ -899,6 +901,8 @@ pub struct ReplayExpect {
     pub max_sprites: Option<u8>,
     pub min_apu_writes: Option<u32>,
     pub visual_change: Option<bool>,
+    pub min_unique_frames: Option<u32>,
+    pub min_distinct_colors: Option<u32>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
@@ -941,6 +945,9 @@ fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metric
     let _ = writeln!(lua, "local bad_pal = false");
     let _ = writeln!(lua, "local apu_writes = 0");
     let _ = writeln!(lua, "local sig_first, sig_last");
+    let _ = writeln!(lua, "local seen_sigs = {{}}");
+    let _ = writeln!(lua, "local unique_frames = 0");
+    let _ = writeln!(lua, "local max_colors = 0");
     let _ = writeln!(lua, "local metrics_file = \"{}\"", crate::lua_escape(&metrics_path.to_string_lossy()));
     let _ = writeln!(
         lua,
@@ -952,11 +959,14 @@ fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metric
         r#"local function frame_sig()
   local buf = emu.getScreenBuffer()
   local h = 2166136261
+  local seen = {{}}
+  local u = 0
   for i = 1, #buf, 17 do
     local p = buf[i] & 0xFFFFFF
+    if not seen[p] then seen[p] = true; u = u + 1 end
     h = ((h ~ p) * 16777619) & 0xFFFFFFFF
   end
-  return h
+  return h, u
 end
 emu.addEventCallback(function()
   local inp = {{}}
@@ -972,7 +982,7 @@ emu.addEventCallback(function()
     };
     let _ = write!(
         lua,
-        r#"  emu.setInput(inp, 0)
+        r#"  emu.setInput(inp, 0, 0)
 end, emu.eventType.inputPolled)
 emu.addEventCallback(function()
   f = f + 1
@@ -996,14 +1006,24 @@ emu.addEventCallback(function()
       if v == 0x0D or v > 0x3F then bad_pal = true end
     end
   end
-  if f == {first_frame} then sig_first = frame_sig() end
+  if f == {first_frame} or (f % 30 == 0) then
+    local sig, u = frame_sig()
+    if f == {first_frame} then sig_first = sig end
+    if u > max_colors then max_colors = u end
+    if not seen_sigs[sig] then seen_sigs[sig] = true; unique_frames = unique_frames + 1 end
+  end
   if f >= {} then
-    sig_last = frame_sig()
+    local sig, u = frame_sig()
+    sig_last = sig
+    if u > max_colors then max_colors = u end
+    if not seen_sigs[sig] then seen_sigs[sig] = true; unique_frames = unique_frames + 1 end
     local out = io.open(metrics_file, "w")
     if out then
       out:write("max_spr=" .. tostring(max_spr) .. "\n")
       out:write("bad_pal=" .. tostring(bad_pal) .. "\n")
       out:write("apu_writes=" .. tostring(apu_writes) .. "\n")
+      out:write("unique_frames=" .. tostring(unique_frames) .. "\n")
+      out:write("max_colors=" .. tostring(max_colors) .. "\n")
       if sig_first ~= nil then out:write("sig_first=" .. tostring(sig_first) .. "\n") end
       if sig_last ~= nil then out:write("sig_last=" .. tostring(sig_last) .. "\n") end
 "#,
@@ -1070,6 +1090,8 @@ pub fn validate_replay_with_mesen(
     let mut max_spr = 0u8;
     let mut bad_pal = false;
     let mut apu = 0u32;
+    let mut unique_frames = 0u32;
+    let mut max_colors = 0u32;
     let mut sig_first = None::<u32>;
     let mut sig_last = None::<u32>;
     let mut score = None::<u32>;
@@ -1082,6 +1104,8 @@ pub fn validate_replay_with_mesen(
             "max_spr" => max_spr = v.parse().unwrap_or(0),
             "bad_pal" => bad_pal = v == "true",
             "apu_writes" => apu = v.parse().unwrap_or(0),
+            "unique_frames" => unique_frames = v.parse().unwrap_or(0),
+            "max_colors" => max_colors = v.parse().unwrap_or(0),
             "sig_first" => sig_first = v.parse().ok(),
             "sig_last" => sig_last = v.parse().ok(),
             "score" => score = v.parse().ok(),
@@ -1133,12 +1157,25 @@ pub fn validate_replay_with_mesen(
             fails.push(format!("visual_change={changed} != {want}"));
         }
     }
+    if let Some(min_u) = ex.min_unique_frames {
+        if unique_frames < min_u {
+            fails.push(format!("unique_frames={unique_frames} < min_unique_frames={min_u}"));
+        }
+    }
+    if let Some(min_c) = ex.min_distinct_colors {
+        if max_colors < min_c {
+            fails.push(format!("max_colors={max_colors} < min_distinct_colors={min_c}"));
+        }
+    }
 
     if fails.is_empty() {
         Ok(check(
             "emu_replay",
             "pass",
-            format!("frames={} score={score:?} level={level:?} state={state:?} lag={lag:?} max_spr={max_spr} apu={apu}", replay.frames),
+            format!(
+                "frames={} score={score:?} level={level:?} state={state:?} lag={lag:?} max_spr={max_spr} apu={apu} unique_frames={unique_frames} colors={max_colors}",
+                replay.frames
+            ),
         ))
     } else {
         Ok(check("emu_replay", "fail", fails.join("; ")))
@@ -1158,6 +1195,9 @@ pub fn append_level_lint(rep: &mut ValidationReport, issues: &[String]) {
 pub fn format_markdown(report: &ValidationReport) -> String {
     let mut s = String::new();
     let _ = writeln!(s, "# NES Forge Validation Report\n\nResult: **{}**\n", if report.passed { "PASS" } else { "FAIL" });
+    if let Some(ref c) = report.commit {
+        let _ = writeln!(s, "Commit: `{c}`\n");
+    }
     s.push_str("| Check | Status | Detail |\n|-------|--------|--------|\n");
     for c in &report.checks {
         let _ = writeln!(s, "| {} | {} | {} |", c.name, c.status.to_uppercase(), c.detail);

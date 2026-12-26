@@ -24,6 +24,6 @@ Result: **PASS**
 | emu_screen_rendered | PASS | sampled 9 distinct colors on frame 10 |
 | emu_visual_response | PASS | title->start=true start->play=true play->end=true |
 | level_lint | PASS | all levels pass reachability and placement checks |
-| emu_replay | PASS | frames=240 score=Some(0) level=Some(0) state=Some(1) lag=Some(0) max_spr=6 apu=450 |
+| emu_replay | PASS | frames=480 score=Some(10) level=Some(0) state=Some(2) lag=Some(0) max_spr=6 apu=654 unique_frames=14 colors=13 |
 
 Screenshot: `games/starlight_paws/screenshot.png`

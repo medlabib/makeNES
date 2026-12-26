@@ -135,7 +135,7 @@ fn validate_helpers_and_edge_cases() {
     let _ = validate::validate_static(&out.rom, Some("sym\tname=\"OTHER\",val=0x8000\n"), None, None);
     assert!(validate::extract_rom_palettes(&out.rom, "sym\tname=\"PALETTES\",val=0x1000\n").is_none());
     let _ = validate::parse_metrics("unknown_key=123\n");
-    let fail_rep = validate::ValidationReport { passed: false, checks: vec![], metrics: None, screenshot: None };
+    let fail_rep = validate::ValidationReport { passed: false, checks: vec![], metrics: None, screenshot: None, commit: None };
     assert!(validate::format_markdown(&fail_rep).contains("FAIL"));
 
     // Launching nonexistent Mesen binary errors cleanly.
@@ -674,6 +674,8 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
             max_sprites: Some(8),
             min_apu_writes: Some(10),
             visual_change: Some(true),
+            min_unique_frames: None,
+            min_distinct_colors: None,
         },
     };
     let fail_chk = validate::validate_replay_with_mesen(&rom_path, Some(&built.dbg), &strict_rep, Some(&fake_fail)).unwrap();
@@ -1066,5 +1068,107 @@ fn showcase_games_regression() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn milestone1_qa_strip_and_commit_coverage() {
+    let dir = tmp_dir("m1_qa");
+    let rom = dir.join("p.nes");
+    let dbg = dir.join("p.dbg");
+    let sp = spec::plan("platformer cat coin", Some(3));
+    let out = build::build_rom(&sp, None, None).unwrap();
+    fs::write(&rom, &out.rom).unwrap();
+    fs::write(&dbg, &out.dbg).unwrap();
 
+    // Commit field in format_markdown.
+    let rep_c = validate::ValidationReport {
+        passed: true,
+        checks: vec![],
+        metrics: None,
+        screenshot: None,
+        commit: Some("abc1234".into()),
+    };
+    assert!(validate::format_markdown(&rep_c).contains("Commit: `abc1234`"));
 
+    // Replay min_unique_frames & min_distinct_colors pass + fail.
+    let rp_ok = validate::parse_replay(
+        r#"{"frames":90,"inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":35,"to":80,"buttons":["right"]}],"expect":{"min_unique_frames":2,"min_distinct_colors":2}}"#,
+    )
+    .unwrap();
+    let chk_ok = validate::validate_replay(&rom, Some(&out.dbg), &rp_ok).unwrap();
+    assert_eq!(chk_ok.status, "pass", "{}", chk_ok.detail);
+
+    let rp_bad = validate::parse_replay(
+        r#"{"frames":60,"inputs":[{"from":15,"to":20,"buttons":["start"]}],"expect":{"min_unique_frames":999,"min_distinct_colors":999}}"#,
+    )
+    .unwrap();
+    let chk_bad = validate::validate_replay(&rom, Some(&out.dbg), &rp_bad).unwrap();
+    assert_eq!(chk_bad.status, "fail");
+    assert!(chk_bad.detail.contains("unique_frames="));
+    assert!(chk_bad.detail.contains("max_colors="));
+
+    // PreviewFormat::Strip + replay preview capture (CLI + library).
+    assert_eq!(preview::PreviewFormat::from_arg(Some("strip"), Path::new("s.png")).unwrap(), preview::PreviewFormat::Strip);
+    let rp_path = dir.join("rp.json");
+    fs::write(&rp_path, serde_json::to_string(&rp_ok).unwrap()).unwrap();
+    let strip_path = dir.join("strip.png");
+    let cli_ok = cli::run_args(&[
+        OsString::from("nes-forge"),
+        OsString::from("preview"),
+        rom.clone().into_os_string(),
+        OsString::from("-o"),
+        strip_path.clone().into_os_string(),
+        OsString::from("--format"),
+        OsString::from("strip"),
+        OsString::from("--genre"),
+        OsString::from("platformer"),
+        OsString::from("--replay"),
+        rp_path.clone().into_os_string(),
+        OsString::from("--frames"),
+        OsString::from("6"),
+    ])
+    .unwrap();
+    assert!(cli_ok && strip_path.is_file());
+
+    // CLI validate --commit + MCP nes_forge_preview with strip & replay (ok + bad replay).
+    let rep_path = dir.join("val.md");
+    let val_ok = cli::run_args(&[
+        OsString::from("nes-forge"),
+        OsString::from("validate"),
+        rom.clone().into_os_string(),
+        OsString::from("--genre"),
+        OsString::from("platformer"),
+        OsString::from("--commit"),
+        OsString::from("deadbeef"),
+        OsString::from("--report"),
+        rep_path.clone().into_os_string(),
+    ])
+    .unwrap();
+    assert!(val_ok);
+    assert!(fs::read_to_string(&rep_path).unwrap().contains("Commit: `deadbeef`"));
+
+    let mcp_ok = mcp::handle_line_in_root(
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"p.nes","output":"mcp_strip.png","format":"strip","replay":"rp.json","frames":4}}}"#,
+        &dir,
+    )
+    .unwrap();
+    assert!(mcp_ok.contains("\"isError\":false"), "{mcp_ok}");
+    let mcp_bad = mcp::handle_line_in_root(
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"p.nes","output":"bad.png","format":"strip","replay":"missing.json"}}}"#,
+        &dir,
+    )
+    .unwrap();
+    assert!(mcp_bad.contains("\"isError\":true"), "{mcp_bad}");
+
+    // Bad replay file error in CLI preview.
+    assert!(cli::run_args(&[
+        OsString::from("nes-forge"),
+        OsString::from("preview"),
+        rom.into_os_string(),
+        OsString::from("-o"),
+        dir.join("x.png").into_os_string(),
+        OsString::from("--replay"),
+        dir.join("missing.json").into_os_string(),
+    ])
+    .is_err());
+
+    let _ = fs::remove_dir_all(&dir);
+}

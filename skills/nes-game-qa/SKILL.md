@@ -19,7 +19,8 @@ cargo run -- build \
   --validate \
   --replay games/<name>/replay.json \
   --screenshot games/<name>/screenshot.png \
-  --report games/<name>/validation_report.md
+  --report games/<name>/validation_report.md \
+  --commit "$(git rev-parse --short HEAD)"
 ```
 
 Verify every check reports `PASS`:
@@ -27,22 +28,26 @@ Verify every check reports `PASS`:
 - `crt_palette` (no `$0D` "blacker than black", all bytes `<= $3F`), `crt_contrast`, `crt_overscan`
 - `level_lint` (reachability, pit spawns, enemy support, key/door softlocks)
 - `emu_boot`, `emu_start`, directional movement, genre-specific checks (`emu_jump`/`emu_fire`/`emu_interact`/`emu_steer`/`emu_attack`/`emu_2p_input`/`emu_road_advance`/`emu_mmc3_irq`/`emu_dmc_audio`)
-- `emu_audio` (`apu_writes > 0`), `emu_replay` (when `--replay` is given)
+- `emu_audio` (`apu_writes > 0`), `emu_replay` (supports `min_unique_frames` softlock detection and `min_distinct_colors` screen sanity)
 - `emu_screen_rendered` (non-blank frame 10) and `emu_visual_response` (title -> start -> play -> end all change visually, independent of RAM symbols)
 - `emu_lag_frames == 0`, `emu_sprite_limit <= 8`, `emu_palette_ram`
 
 ## 2. Token-Light Playtest and Visual Review
 
-Automated 180-frame smoke checks confirm boot and basic responsiveness, not full-loop playability. Always pair them with a lightweight replay + visual inspection:
+Automated 180-frame smoke checks confirm boot and basic responsiveness, not full-loop playability. Use the single-image contact-sheet strip capture (`--format strip --replay`) as the default token-light visual audit, and capture a GIF for showcases:
 
 ```bash
+cargo run -- preview games/<name>/<name>.nes \
+  -o strip.png --format strip --replay games/<name>/replay.json \
+  --genre <platformer|top-down|shmup|racing|fighting|pseudo3d> --frames 8
+
 cargo run -- preview games/<name>/<name>.nes \
   -o games/<name>/preview.gif --genre <platformer|top-down|shmup|racing|fighting|pseudo3d> --frames 24
 ```
 
-Inspect `screenshot.png` and `preview.gif` (and extend `replay.json` across a real gameplay beat) to verify:
-1. **Gameplay loop**: can both player and CPU complete a lap / escape hazards (`racing`), score hits/KO (`fighting`), or navigate both left and right curves (`pseudo3d`) without softlocks?
-2. **Nametable & attributes**: no scrambled 32x32 attribute stripes, no blank nametable wrap during mid-frame IRQ scrolling, and clear background/actor contrast.
+Inspect `strip.png` (and `screenshot.png` / `preview.gif`) to verify:
+1. **Gameplay loop**: can both player and CPU complete a lap / escape hazards (`racing`), score hits/KO (`fighting`), navigate both left and right curves (`pseudo3d`), or talk/collect/transition rooms (`top-down`) without softlocks or score exploits?
+2. **Nametable & attributes**: no scrambled 32x32 attribute stripes (especially directly above dialog boxes), no blank nametable wrap during mid-frame IRQ scrolling, and intact backdrop landmarks.
 3. **Sprite & VFX alignment**: run `nes-forge art <png> --audit-only` on custom PNGs; confirm characters sit flush on floors and projectiles/sparks spawn at torso height.
 4. **HUD & text**: decimal counters (no hex artifacts), title-safe CRT bounds, and clean `26x3` wrapping with no 1-word orphan pages.
 

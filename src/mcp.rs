@@ -129,17 +129,18 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "nes_forge_preview",
-                "description": "Capture a PNG screenshot or animated GIF preview from a NES ROM via headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
+                "description": "Capture a PNG screenshot, animated GIF, or token-light contact-sheet strip from a NES ROM via headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "rom": { "type": "string" },
                         "output": { "type": "string" },
-                        "format": { "type": "string", "enum": ["png", "gif"] },
+                        "format": { "type": "string", "enum": ["png", "gif", "strip"] },
                         "genre": {
                             "type": "string",
                             "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d"]
                         },
+                        "replay": { "type": "string" },
                         "frames": { "type": "integer" }
                     },
                     "required": ["rom", "output"]
@@ -346,8 +347,26 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Ok(g) => g,
                 Err(e) => return err_text(e),
             };
+            let replay_spec = match args.get("replay").and_then(|v| v.as_str()) {
+                Some(p) => match resolve_in_root(root, p, true)
+                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
+                    .and_then(|raw| validate::parse_replay(&raw))
+                {
+                    Ok(r) => Some(r),
+                    Err(e) => return err_text(e),
+                },
+                None => None,
+            };
             let frames = args.get("frames").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
-            match preview::capture_preview(&rom_path, &out_path, fmt, &genre, frames, None) {
+            match preview::capture_preview_with_replay(
+                &rom_path,
+                &out_path,
+                fmt,
+                &genre,
+                frames,
+                replay_spec.as_ref(),
+                validate::find_mesen().as_deref(),
+            ) {
                 Ok(prev) => {
                     let mime = if fmt == preview::PreviewFormat::Gif { "image/gif" } else { "image/png" };
                     let b64 = fs::read(&prev.path).map(|b| base64_encode(&b)).unwrap_or_default();

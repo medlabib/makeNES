@@ -11,6 +11,8 @@
     "max_sprites": 8,
     "min_apu_writes": 10,
     "visual_change": true,
+    "min_unique_frames": 4,
+    "min_distinct_colors": 4,
     "state_in": [1]
   }
 }
