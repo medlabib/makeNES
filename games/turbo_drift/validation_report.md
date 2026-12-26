@@ -5,7 +5,7 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | NES 2.0 UNROM 512, 64K PRG, CHR-RAM (9), mapper 30, mirroring=1 |
-| rom_sha256 | PASS | ba76138392cce846db248b8c2c845e0e235a8a4589f4307c540e7cbd1e2ba739 |
+| rom_sha256 | PASS | cf90a240fdb9b1f2be37c317edad03aa3074fd8024555680957ae1cf90174e04 |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
 | vectors | PASS | NMI=$C0F6 RESET=$C000 IRQ=$C136 |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
@@ -18,11 +18,11 @@ Result: **PASS**
 | emu_steer | PASS | y: Some(192) -> Some(132) |
 | emu_2p_input | PASS | joy2_seen=Some(129) |
 | emu_lag_frames | PASS | 0 lag frames |
-| emu_audio | PASS | apu_writes=310 |
+| emu_audio | PASS | apu_writes=311 |
 | emu_sprite_limit | PASS | max sprites on any scanline = 4 |
 | emu_palette_ram | PASS | all palette RAM entries valid |
 | emu_screen_rendered | PASS | sampled 4 distinct colors on frame 10 |
 | emu_visual_response | PASS | title->start=true start->play=true play->end=true |
-| emu_replay | PASS | frames=480 score=Some(0) level=Some(0) state=Some(1) lag=Some(0) max_spr=2 apu=1062 unique_frames=17 colors=10 |
+| emu_replay | PASS | frames=480 score=Some(0) level=Some(0) state=Some(1) lag=Some(0) max_spr=2 apu=1093 unique_frames=17 colors=10 |
 
 Screenshot: `games/turbo_drift/screenshot.png`

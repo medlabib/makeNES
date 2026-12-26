@@ -56,7 +56,7 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 
 All eight example games below are regression-tested in CI (`showcase_games_regression`) with custom assets, custom music, deterministic controller replays, and portable SHA-256 validation reports.
 
-**Download prebuilt ROMs:** grab individual `.nes` files or `makeNES_showcase_roms.zip` (with `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest). ROM binaries are attached to releases rather than committed to git.
+Prebuilt ROMs: download individual `.nes` files or `makeNES_showcase_roms.zip` (with `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest). ROM binaries are attached to releases rather than committed to git.
 
 <table>
   <tr>
@@ -138,12 +138,12 @@ All eight example games below are regression-tested in CI (`showcase_games_regre
 - Hardware guides (`src/hardware.rs`): flash-cart instructions for EverDrive N8 / Pro, INLRetro, NESMaker, and PowerPak across Mappers 0, 4 (MMC3), and 30 (UNROM 512).
 - Agent tooling (`src/mcp.rs`, `skills/`, `.claude-plugin/plugin.json`): sandboxed MCP server (protocol `2026-07-28` plus legacy clients) and 7 skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-qa`, `nes-storytelling` (with `story_check.py`), and `nes-arcade-genres`.
 - Verification scope:
-  - **Rust compiler & validator (`src/`)**: 100.00% line and function coverage enforced in CI via `llvm-cov`, plus `cargo clippy --all-targets -- -D warnings`.
-  - **6502 engines & example games (`asm/`, `games/`)**: verified via static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage percentages apply to Rust code in `src/`, not 6502 instruction coverage.
-  - **Interactive playtests**: scripted Mesen 2 play sessions and a visual frame audit (attribute tables, nametable seams, sprite alignment, AI lap progress, HUD readability) are documented in [skills/nes-game-qa/SKILL.md](skills/nes-game-qa/SKILL.md). These passes caught and fixed 7 engine bugs in `racing`, `pseudo3d`, and `fighting`, 3 in `top-down` and `shmup`, and the `mt_id == 6` collectible overwrite + court palette bug in `football`/`basketball`.
-  - **Physical NES hardware**: emulator validation confirms ROM format, timing budgets, and mapper behavior in Mesen 2, which is distinct from physical console testing; see [docs/HARDWARE.md](docs/HARDWARE.md) for the hardware verification checklist.
+  - Rust compiler and validator (`src/`): 100.00% line and function coverage enforced in CI via `llvm-cov`, plus `cargo clippy --all-targets -- -D warnings`.
+  - 6502 engines and example games (`asm/`, `games/`): checked with static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage numbers apply to Rust code in `src/`, not 6502 instructions.
+  - Playtests: scripted Mesen 2 play sessions and frame audits (attribute tables, nametable seams, sprite alignment, AI lap progress, HUD readability) are covered in [skills/nes-game-qa/SKILL.md](skills/nes-game-qa/SKILL.md). Those passes caught and fixed 7 bugs in `racing`, `pseudo3d`, and `fighting`, 3 in `top-down` and `shmup`, and the `mt_id == 6` collectible overwrite plus court palette bugs in `football` and `basketball`.
+  - Physical NES hardware: Mesen 2 checks ROM format, timing budgets, and mapper behavior, which is separate from running on a real console. See [docs/HARDWARE.md](docs/HARDWARE.md) for the hardware checklist.
 
-For the full roadmap and architectural breakdown, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md) and [docs/wiki/Genre-and-Story-Roadmap.md](docs/wiki/Genre-and-Story-Roadmap.md).
+For the roadmap and engine notes, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md) and [docs/wiki/Genre-and-Story-Roadmap.md](docs/wiki/Genre-and-Story-Roadmap.md).
 
 ## Quick Start
 
@@ -192,31 +192,40 @@ See [CLI Reference](docs/wiki/CLI-Reference.md) and [Level Format](docs/wiki/Lev
 ```text
 makeNES/
 ├── .claude-plugin/           # Claude Code plugin manifest (bundles skills/ and .mcp.json)
+├── .claudeignore             # Keeps build artifacts and binaries out of agent context
 ├── .codex/config.toml        # OpenAI Codex CLI MCP config
 ├── .gemini/settings.json     # Gemini CLI MCP config
-├── .github/                  # CI workflow, issue forms, PR template
+├── .geminiignore             # Keeps build artifacts and binaries out of agent context
+├── .github/                  # CI and release workflows, issue forms, PR template
 ├── .grok/config.toml         # xAI Grok Build CLI MCP config
 ├── .mcp.json                 # Claude Code and Grok Build MCP config
-├── AGENTS.md                 # Canonical instructions (Codex, Grok Build, shared)
+├── AGENTS.md                 # Shared agent instructions (Codex, Grok Build, others)
 ├── CLAUDE.md                 # Claude Code context (imports @AGENTS.md)
 ├── GEMINI.md                 # Gemini CLI context (imports @AGENTS.md)
 ├── gemini-extension.json     # Gemini CLI extension manifest
-├── asm/                      # 6502 engine templates (platformer, top-down, shmup) + nrom.cfg
+├── asm/                      # 8 6502 engines (platformer, topdown, shmup, racing, fighting,
+│                             #   pseudo3d, football, basketball), runtimes, linker cfgs
 ├── docs/
-│   ├── assets/logo.png       # Project logo
+│   ├── assets/               # Project logo and Codex badge SVG
 │   ├── wiki/                 # Version-controlled wiki pages and sidebar
-│   ├── GENRE_AND_STORY_ANALYSIS.md # Football, basketball, racing, fighting, and story gaps
+│   ├── GENRE_AND_STORY_ANALYSIS.md # Original genre and storytelling gap analysis
 │   ├── HARDWARE.md           # Flash-cart and CRT safety guide
 │   ├── PRD.md                # Product requirements document
 │   └── REVIEW_AND_PLAN.md    # Architecture review and plan
 ├── examples/                 # Minimal GameSpec, sprite PNG, ASCII/JSON level samples
 ├── games/
 │   ├── crypt_of_embers/      # 3-dungeon 2x2 UNROM 512 top-down example
+│   ├── gridiron_blitz/       # 3-field MMC3 5v5 football example
+│   ├── hoop_dynasty/         # 3-court MMC3 3v3 basketball example
+│   ├── iron_fist_dojo/       # 3-arena MMC3 1v1 fighting example
+│   ├── neon_horizon/         # 3-highway MMC3 pseudo-3D racer example
 │   ├── solar_drift/          # 3-stage NROM-256 horizontal shmup example
-│   └── starlight_paws/       # 5-level UNROM 512 platformer example
+│   ├── starlight_paws/       # 5-level UNROM 512 platformer example
+│   └── turbo_drift/          # 4-circuit UNROM 512 top-down racer example
 ├── scripts/setup.sh          # Ubuntu setup script (cc65 + Mesen 2.1.1)
-├── skills/                   # 7 agent skills (pixel-art, music, level-design, 6502-physics, game-qa, storytelling, arcade-genres)
-├── src/                      # Rust CLI, music compiler, OKLab art pipeline, builder, validator, MCP server
+├── skills/                   # 7 agent skills (pixel-art, music, level-design, 6502-physics,
+│                             #   game-qa, storytelling, arcade-genres)
+├── src/                      # Rust CLI, music/story compilers, OKLab art pipeline, validator, MCP
 └── tests/                    # Integration tests (incl. live Mesen 2) and coverage suite
 ```
 

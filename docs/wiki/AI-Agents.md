@@ -5,13 +5,13 @@ makeNES includes instruction files, project-scoped MCP server configs, a Claude 
 ## Try it in Your Browser
 
 <p>
-  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Try it on Claude" />
   </a>
-  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
     <img src="../assets/badge-codex.svg" alt="Try it on Codex" />
   </a>
-  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Grok-000000?style=for-the-badge&logo=x&logoColor=white" alt="Try it on Grok" />
   </a>
   <a href="https://gemini.google.com/app">
@@ -66,10 +66,10 @@ Copy or symlink `skills/*` into your agent's skills directory (for example `~/.c
 
 - `nes-pixel-art`: OKLab normalization, 3-color NES palette rules, reserved `$E0..=$EF` backdrop slots, grounding, and 6x visual checks.
 - `nes-music`: 4-channel NES 2A03 APU composition, 3-song 64-step `MusicSpec` JSON, SFX ducking, and `scripts/compose_nes.py --json`.
-- `nes-level-design`: platformer jump envelopes, layered backgrounds, top-down dungeon softlock prevention, and shmup wave pacing.
+- `nes-level-design`: platformer jump envelopes, layered backgrounds, top-down dungeon softlock prevention, shmup wave pacing, and racing/sports layouts.
 - `nes-6502-physics`: fixed-point movement, carry/borrow and wrap guards, ceiling corner nudging, diagonal normalization, and Mapper 30 bus-conflict safety.
 - `nes-game-qa`: build, Mesen 2 validation (`emu_audio`, `emu_replay`), preview inspection, determinism checks, and flash-cart readiness.
-- `nes-storytelling`: 28-char NES narrative craft (`story_line`, `npc_text`, `ending_text`), `scripts/story_check.py`, environmental/musical arcs, and multi-beat cutscene blueprints.
+- `nes-storytelling`: 28-char NES narrative craft (`story_line`, `npc_text`, `ending_text`), multi-page `dialogues`, `cutscenes`, `endings`, `scripts/story_check.py`, and environmental/musical arcs.
 - `nes-arcade-genres`: 6502/PPU/MMC3 design notes for NES football, basketball, racing (top-down and pseudo-3D), and 1v1 fighting.
 
 ## MCP Tools

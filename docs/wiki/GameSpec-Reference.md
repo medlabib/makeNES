@@ -50,7 +50,7 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `levels` | `u8` | `1..=16` (max `4` on `nrom`, up to `16` on `unrom512` and `mmc3`) |
 | `screens` | `u8` | `2..=8` screens per generated level |
 | `mapper` | `string` | `"nrom"` (iNES 1.0, Mapper 0), `"unrom512"` (NES 2.0, Mapper 30, CHR-RAM), or `"mmc3"` (Mapper 4 / TxROM; required by `pseudo3d`) |
-| `mirroring` | `string` | `"vertical"` (required for scrolling genres) or `"horizontal"` (`top-down` allowed) |
+| `mirroring` | `string` | `"vertical"` (required for scrolling genres) or `"horizontal"` (allowed for `top-down`, `racing`, and `fighting`) |
 | `seed` | `u64` | Deterministic PRNG seed |
 | `tile_budget` | `u16` | Max BG CHR tiles (`<= 256`) |
 | `sprite_budget` | `u8` | Hardware OAM budget (default `64`) |

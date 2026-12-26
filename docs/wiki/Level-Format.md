@@ -5,6 +5,7 @@ Supply levels as ASCII `.txt` files (separate multiple levels with a line contai
 - Height: up to `15` rows of 16x16 metatiles (`15 x 16 = 240` px NTSC height).
 - Width: `16..=128` columns (`32..=128` for `shmup`, `football`, and `basketball`).
 - Entities: max `64` spawns per level; comment lines starting with `;` are ignored in `.txt` files.
+- `pseudo3d`: generates road curves procedurally; `parse_for_genre` accepts the `racing` legend if a level file is supplied.
 
 ## ASCII Legends
 
@@ -12,7 +13,7 @@ Supply levels as ASCII `.txt` files (separate multiple levels with a line contai
 |---|---|---|---|---|---|
 | `.` / space | Empty | Floor | Deep space | Asphalt road | Open air |
 | `P` | Player start (required) | Player start (required) | Player start (optional) | P1 car start | P1 fighter start |
-| `X` | Exit portal (required) | Exit stairs (required) | Optional | — | — |
+| `X` | Exit portal (required) | Exit stairs (required) | Optional | Finish / start line (same as `F`) | — |
 | `E` | Ground walker enemy | Enemy spawn | Enemy wave spawn | P2 / CPU rival car | P2 / CPU opponent |
 | `F` | Flying enemy (Moon Bat) | Chaser wisp | Dive-bomber enemy | Finish / start line | — |
 | `J` | Jumper enemy (2 HP) | Armored guard (3 HP) | Heavy cruiser (3 HP, drop) | — | — |

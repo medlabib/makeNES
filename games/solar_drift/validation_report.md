@@ -5,7 +5,7 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | iNES NROM-256, 32K PRG, 8K CHR, mapper 0, mirroring=1 |
-| rom_sha256 | PASS | 979bf8b197a84b9b694623fa8d06e7856c13c6a91616e9bb2da626364679a861 |
+| rom_sha256 | PASS | 2662c99f39a48747cf2c0a80a695f9b9973f55e4eedef9ac3ea22e5ae074f2ca |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
 | vectors | PASS | NMI=$80F9 RESET=$8000 IRQ=$8170 |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |

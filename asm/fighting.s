@@ -172,6 +172,7 @@ db_y:       .res 1
 db_w:       .res 1
 db_h:       .res 1
 ai_cd:      .res 1
+ai_pad:     .res 1
 hud_row1:   .res 32
 hud_row2:   .res 32
 str_buf:    .res 16
@@ -1363,7 +1364,13 @@ update_cpu_ai:
     cmp #1
     beq @ai_kick
     ; Hold away (block)
+    lda f_facing+1
+    beq @blk_l
     lda #PAD_R
+    jmp @set_blk
+@blk_l:
+    lda #PAD_L
+@set_blk:
     sta tmp+2
     jmp @run
 @ai_punch:
@@ -1391,6 +1398,7 @@ update_cpu_ai:
     sta tmp+2
 @run:
     lda tmp+2
+    sta ai_pad
     ldy tmp+3
     jmp update_fighter
 
@@ -1618,8 +1626,11 @@ apply_hit:
     jmp @chk_blk
 @def_p2:
     lda two_player
-    beq @no_blk
+    beq @def_cpu
     lda joy2_cur
+    jmp @chk_blk
+@def_cpu:
+    lda ai_pad
 @chk_blk:
     sta tmp+3
     lda f_facing,x
@@ -1782,6 +1793,26 @@ add_score:
     dex
     bpl add_score
 @ok:
+    ; Sync hiscore if score > hiscore
+    ldx #0
+@hchk:
+    lda score,x
+    cmp hiscore,x
+    bcc @hd
+    bne @hcp
+    inx
+    cpx #4
+    bne @hchk
+    rts
+@hcp:
+    ldx #0
+@hl:
+    lda score,x
+    sta hiscore,x
+    inx
+    cpx #4
+    bne @hl
+@hd:
     rts
 
 reach_exit:
@@ -1946,9 +1977,6 @@ silence_apu:
 
 play_sfx:
     sta sfx_t
-    lda #8
-    sta sfx_p2_t
-    lda sfx_t
     asl
     asl
     clc
@@ -1956,6 +1984,19 @@ play_sfx:
     tax
     lda SFX_TABLE,x
     tay
+    lda #8
+    cpy #$00
+    bne @ch_p2
+    sta sfx_p1_t
+    jmp @ch_w
+@ch_p2:
+    cpy #$04
+    bne @ch_n
+    sta sfx_p2_t
+    jmp @ch_w
+@ch_n:
+    sta sfx_noise_t
+@ch_w:
     lda SFX_TABLE+1,x
     sta $4000,y
     lda SFX_TABLE+2,x
@@ -2101,7 +2142,7 @@ MV_HW:       .byte 12, 14, 16,  8
 MV_HH:       .byte  8, 10,  8,  8
 
 ; Compact fighter variable metasprite tables: (dx, dy, tile, attr), terminated by $80
-; Grounded cleanly on arena floor (GROUND_Y + 32 = 208) with <= 3 sprites/scanline per fighter.
+; Grounded on arena floor (FLOOR_Y + 32 = 208) with <= 3 sprites/scanline per fighter.
 META_F_IDLE:
     .byte 0, 16, $80, 0
     .byte 8, 16, $81, 0

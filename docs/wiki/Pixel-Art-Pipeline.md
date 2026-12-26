@@ -10,9 +10,9 @@ Pass `--assets <dir>` (or a single PNG file) to `nes-forge build`:
 |---|---|---|
 | `player.png` | `16x16`, `32x16`, or `48x16` | Walk 0, walk 1, optional jump/cast frame 3 (`SPR0`) |
 | `enemy.png` | `16x16` or `32x16` | Ground walker 2 frames (`SPR1`) |
-| `flyer.png` | `16x16` or `32x16` | Flying/wisp enemy 2 frames (`SPR3`, platformer and top-down) |
+| `flyer.png` | `16x16` or `32x16` | Flying/wisp/dive-bomber enemy 2 frames (`SPR3`, platformer, top-down, and shmup) |
 | `boss.png` | `16x16` or `32x16` | Stage boss 2 frames (`$B0..=$B7`, shared by the platformer, top-down, and shmup engines) |
-| `item.png` | `16x16` | Collectible tile; also defines `BG2` subpalette |
+| `item.png` | `16x16` | Collectible tile (`BG2` subpalette; overrides metatile slot 6 on `platformer` and `top-down` only) |
 | `tiles.png` | `144x16` (or multiples of 8) | 9 horizontal 16x16 metatiles (slot 5 transparent preserves `item.png`) |
 
 ## AI-to-NES Normalization Workflow

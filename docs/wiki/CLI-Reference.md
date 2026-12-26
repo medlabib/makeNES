@@ -46,6 +46,7 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 | `--validate` | Run static, CRT, `level_lint`, `emu_audio`, and headless Mesen 2 checks |
 | `--screenshot <PATH>` | Capture gameplay screenshot via Mesen 2 |
 | `--report <PATH>` | Write validation report (`.md` or `.json`) |
+| `--commit <SHA>` | Record a git commit SHA in the validation report |
 
 ## `validate`
 
@@ -55,22 +56,45 @@ Validate an existing `.nes` ROM statically and in headless Mesen 2.
 cargo run -- validate out.nes --genre platformer --replay replay.json --screenshot shot.png --report report.md
 ```
 
+| Flag | Description |
+|---|---|
+| `--dbg <PATH>` | Sibling `.dbg` symbol file (auto-detected if omitted) |
+| `--genre <NAME>` | Genre profile (default `platformer`) |
+| `--replay <PATH>` | Deterministic Mesen 2 input replay JSON |
+| `--screenshot <PATH>` | Save gameplay screenshot via Mesen 2 |
+| `--report <PATH>` | Write validation report (`.md` or `.json`) |
+| `--commit <SHA>` | Record a git commit SHA in the report |
+
 ## `preview`
 
-Capture a PNG screenshot, animated GIF, or token-light 4-column contact-sheet strip from headless Mesen 2.
+Capture a PNG screenshot, animated GIF, or 4-column contact-sheet strip from headless Mesen 2.
 
 ```bash
 cargo run -- preview out.nes -o strip.png --format strip --replay replay.json --genre shmup --frames 8
 cargo run -- preview out.nes -o preview.gif --genre shmup --frames 24
 ```
 
+| Flag | Description |
+|---|---|
+| `-o, --output <PATH>` | Output PNG or GIF path |
+| `--format <FMT>` | `png`, `gif`, or `strip` (inferred from extension if omitted) |
+| `--genre <NAME>` | Genre profile (default `platformer`) |
+| `--replay <PATH>` | Optional replay JSON to drive preview frames |
+| `--frames <N>` | Number of captured frames (default `12`) |
+
 ## `flash`
 
 Print flash-cart instructions and CRT checks (`everdrive`, `inlretro`, `nesmaker`, `powerpak`).
 
 ```bash
-cargo run -- flash out.nes --target everdrive [--json]
+cargo run -- flash out.nes --target everdrive [--dbg out.dbg] [--json]
 ```
+
+| Flag | Description |
+|---|---|
+| `--target <NAME>` | `everdrive`, `inlretro`, `nesmaker`, or `powerpak` (default `everdrive`) |
+| `--dbg <PATH>` | Optional `.dbg` symbol file for CRT palette checks |
+| `--json` | Emit JSON instead of formatted text |
 
 ## `art`
 

@@ -5,7 +5,7 @@ description: Compose 4-channel NES 2A03 APU chiptune music (Pulse 1 lead, Pulse 
 
 # NES 2A03 Music and SFX Workflow
 
-Use this skill when composing, converting, tuning, or debugging background music (BGM), jingles, and SFX in `asm/platformer.s`, `asm/topdown.s`, and `asm/shmup.s`.
+Use this skill when composing, converting, tuning, or debugging background music (BGM), jingles, and SFX across all 8 engines in `asm/*.s`.
 
 ## 1. Hardware Channels (NTSC 2A03)
 
@@ -15,8 +15,9 @@ Use this skill when composing, converting, tuning, or debugging background music
 | Pulse 2 | `$4004-$4007` | Harmony / fast arpeggios (`12.5%` duty, `$52`) and jingles | `sfx_p2_t` (collect, talk, win) |
 | Triangle | `$4008-$400B` | Bassline (`$81` linear counter) | None (silenced during jingles) |
 | Noise | `$400C-$400F` | Drum groove (`1`=kick, `2`=snare, `3`=hi-hat) | `sfx_noise_t` (stomp, hit, attack) |
+| DMC (MMC3) | `$4010-$4013` | 1-bit DPCM samples at `$FC00` (`fighting`, `pseudo3d`, `football`, `basketball`) | None |
 
-Keep `$4015 = $0F` (enable P1, P2, Tri, Noise) and `$4017 = $40` (disable APU frame IRQ).
+Keep `$4015 = $0F` (enable P1, P2, Tri, Noise; bit 4 `$10` added on DMC writes) and `$4017 = $40` (disable APU frame IRQ).
 
 ## 2. NTSC Period Math and Helper Script
 
@@ -40,7 +41,7 @@ python3 skills/nes-music/scripts/compose_nes.py --json --preset top-down --tempo
 
 ## 3. Data-Driven `MusicSpec` JSON (`--music`)
 
-All three engines support 3 songs x 64 steps (`main`, optional `alt`, optional `boss` with A/B sections; 32-step tracks auto-tile to 64 steps), `tempo` (`3..=24` frames/step), `win_jingle`/`die_jingle` (`1..=16` notes), software decay envelopes (`ENV_LEAD`/`ENV_HARM`), and a built-in `JINGLE_1UP`. Pass `--music music.json` on the CLI, `"music": "music.json"` over MCP, or embed `"music": { ... }` inside `spec.json`.
+All 8 engines support 3 songs x 64 steps (`main`, optional `alt`, optional `boss` with A/B sections; 32-step tracks auto-tile to 64 steps), `tempo` (`3..=24` frames/step), `win_jingle`/`die_jingle` (`1..=16` notes), software decay envelopes (`ENV_LEAD`/`ENV_HARM`), and a built-in `JINGLE_1UP`. Pass `--music music.json` on the CLI, `"music": "music.json"` over MCP, or embed `"music": { ... }` inside `spec.json`.
 
 ## 4. Genre Composition Recipes
 

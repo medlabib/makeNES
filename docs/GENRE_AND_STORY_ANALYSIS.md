@@ -151,18 +151,18 @@ Do not add all four genres at once. Keep existing engines passing deterministic 
 
 ### Stage A: UNROM 512 (Mapper 30, No Mapper Change)
 
-1. **Simultaneous 2-player input:** Poll `JOY1` and `JOY2` every frame and store `joy1_new`/`joy2_new`.
-2. **Sprite 0 split HUD:** Reserve one top or bottom band for sports/racing counters without stealing scanline sprites from action.
-3. **Variable-size metasprite renderer:** Replace fixed 16x16 draw calls with ROM pointer tables `(dx, dy, tile, attr)` plus rotating OAM draw order (`ent_rot`).
-4. **Expanded narrative system:** Add multi-page word-wrapped 26-char dialog boxes, `NPC_TEXT_LO/HI` pointer tables, `story_flags[8]`, and between-stage `ST_CUTSCENE` (plus optional `?` and `,` glyphs in `art::FONT`).
-5. **First new arcade engines on Mapper 30:**
+1. Simultaneous 2-player input: poll `JOY1` and `JOY2` every frame and store `joy1_new`/`joy2_new`.
+2. Sprite 0 split HUD: reserve one top or bottom band for sports/racing counters without stealing scanline sprites from action.
+3. Variable-size metasprite renderer: replace fixed 16x16 draw calls with ROM pointer tables `(dx, dy, tile, attr)` plus rotating OAM draw order (`ent_rot`).
+4. Expanded narrative system: add multi-page word-wrapped 26-char dialog boxes, `NPC_TEXT_LO/HI` pointer tables, `story_flags[8]`, and between-stage `ST_CUTSCENE` (plus `?` and `,` glyphs in `art::FONT`).
+5. First new arcade engines on Mapper 30:
    - Top-down racing (`COS_16`/`SIN_16`, surface friction classes, ordered waypoints).
    - Compact 16x32 1v1 fighting prototype (frame-data tables, pushbox/hurtbox/hitbox, 8-frame ring buffer, best-of-3 round state machine).
 
 ### Stage B: Add MMC3 (Mapper 4)
 
-1. **Mapper 4 config and IRQ handler:** Add `ld65` layout, bank-switching macros, and real scanline IRQ handlers (`$C000-$E001`) replacing the bare `rti`.
-2. **Pseudo-3D racing:** Raster-bent roads via IRQ `PPUSCROLL` writes, NMI palette cycling, and 3 depth-scaled car sprite tiers.
-3. **Expanded 1v1 fighter and sports cutscenes:** 1 KB/2 KB CHR-ROM bank swapping for 20+ animation poses per fighter and full-screen dunk/cinema frames.
-4. **Battery-backed PRG-RAM (`$6000-$7FFF`):** Checksummed save slots for RPG flags, sports seasons, and high scores.
-5. **APU DMC channel (`$4010-$4013`):** Short 1-bit delta-modulated samples for whistles, buzzers, hits, and announcer cues.
+1. Mapper 4 config and IRQ handler: add `ld65` layout, bank-switching macros, and real scanline IRQ handlers (`$C000-$E001`) replacing the bare `rti`.
+2. Pseudo-3D racing: raster-bent roads via IRQ `PPUSCROLL` writes, NMI palette cycling, and 3 depth-scaled car sprite tiers.
+3. Expanded 1v1 fighter and sports cutscenes: 1 KB/2 KB CHR-ROM bank swapping for 20+ animation poses per fighter and full-screen dunk/cinema frames.
+4. Battery-backed PRG-RAM (`$6000-$7FFF`): checksummed save slots for RPG flags, sports seasons, and high scores.
+5. APU DMC channel (`$4010-$4013`): short 1-bit delta-modulated samples for whistles, buzzers, hits, and announcer cues.

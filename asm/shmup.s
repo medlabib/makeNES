@@ -2621,6 +2621,12 @@ hurt_player:
     lda #SFX_DIE
     jmp play_sfx
 @die:
+    lda two_player
+    beq @d_st
+    lda cur_player
+    eor #1
+    sta cur_player
+@d_st:
     lda #ST_DYING
     sta state
     lda #60
@@ -2693,11 +2699,14 @@ add_score:
     rts
 
 reach_exit:
-    lda #1
-    jsr start_jingle
     ldx #0
     jsr add_score
+    lda #1
+    jsr start_jingle
     inc level
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     jsr try_start_cutscene
     bcc @no_cut
     rts

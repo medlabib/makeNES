@@ -55,7 +55,7 @@ Ask for these constraints explicitly:
 | `enemy.png` | `16x16` or `32x16` | Ground walker (2 frames), flush on row 15; Sprite palette 1 |
 | `flyer.png` | `16x16` or `32x16` | Flying or wisp enemy (2 frames); Sprite palette 3 |
 | `boss.png` | `16x16` or `32x16` | Stage boss (2 frames, slots `$B0..=$B7`) |
-| `item.png` | `16x16` | Collectible tile; also sets BG palette 2 |
+| `item.png` | `16x16` | Collectible tile (sets BG palette 2; overrides metatile slot 6 on `platformer` and `top-down` only) |
 | `tiles.png` | `144x16` | 9 horizontal 16x16 metatiles (slot 5 transparent preserves `item.png`) |
 
 Set per-level palettes with `level_themes` (e.g. `["castle", "twilight", "cave", "snow", "citadel"]`) and per-metatile palette banks with `mt_palettes` (10 to 13 entries, `0..=3`) in `spec.json`. Keep `mt_palettes[0] = 3` so reserved backdrop tiles (`$E0..=$EF` in Pattern Table 0) render in the muted `BG3` sky palette.

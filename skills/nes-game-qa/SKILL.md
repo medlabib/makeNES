@@ -10,7 +10,7 @@ Run these checks after building or changing a game to confirm it boots, plays cl
 ## 1. Automated Build and Checks
 
 ```bash
-cargo run -- build \
+cargo run -q -- build \
   --spec games/<name>/spec.json \
   --assets games/<name>/assets \
   --levels games/<name>/levels.txt \
@@ -23,48 +23,49 @@ cargo run -- build \
   --commit "$(git rev-parse --short HEAD)"
 ```
 
-Verify every check reports `PASS`:
+Confirm every check reports `PASS`:
 - `ines_header`, `rom_sha256`, `mirroring`, `vectors`, `tile_budget`
 - `crt_palette` (no `$0D` "blacker than black", all bytes `<= $3F`), `crt_contrast`, `crt_overscan`
 - `level_lint` (reachability, pit spawns, enemy support, key/door softlocks)
-- `emu_boot`, `emu_start`, directional movement, genre-specific checks (`emu_jump`/`emu_fire`/`emu_interact`/`emu_steer`/`emu_attack`/`emu_2p_input`/`emu_road_advance`/`emu_mmc3_irq`/`emu_dmc_audio`)
-- `emu_audio` (`apu_writes > 0`), `emu_replay` (supports `min_unique_frames` softlock detection and `min_distinct_colors` screen sanity)
-- `emu_screen_rendered` (non-blank frame 10) and `emu_visual_response` (title -> start -> play -> end all change visually, independent of RAM symbols)
+- `emu_boot`, `emu_start`, directional movement, genre checks (`emu_jump`, `emu_fire`, `emu_interact`, `emu_steer`, `emu_attack`, `emu_2p_input`, `emu_road_advance`, `emu_mmc3_irq`, `emu_ball_flight`, `emu_shot_arc`, `emu_dmc_audio`)
+- `emu_audio` (`apu_writes > 0`), `emu_replay` (supports `min_unique_frames` softlock checks and `min_distinct_colors` screen checks)
+- `emu_screen_rendered` (non-blank frame 10) and `emu_visual_response` (title -> start -> play -> end all change visually)
 - `emu_lag_frames == 0`, `emu_sprite_limit <= 8`, `emu_palette_ram`
 
 ## 2. Token-Light Playtest and Visual Review
 
-Automated 180-frame smoke checks confirm boot and basic responsiveness, not full-loop playability. Use the single-image contact-sheet strip capture (`--format strip --replay`) as the default token-light visual audit, and capture a GIF for showcases:
+180-frame smoke checks confirm boot and basic input response, not full-loop playability. Use the single-image contact-sheet strip (`--format strip --replay`) as the default low-token visual audit, and capture a GIF for example-game READMEs:
 
 ```bash
-cargo run -- preview games/<name>/<name>.nes \
+cargo run -q -- preview games/<name>/<name>.nes \
   -o strip.png --format strip --replay games/<name>/replay.json \
-  --genre <platformer|top-down|shmup|racing|fighting|pseudo3d> --frames 8
+  --genre <platformer|top-down|shmup|racing|fighting|pseudo3d|football|basketball> --frames 8
 
-cargo run -- preview games/<name>/<name>.nes \
-  -o games/<name>/preview.gif --genre <platformer|top-down|shmup|racing|fighting|pseudo3d> --frames 24
+cargo run -q -- preview games/<name>/<name>.nes \
+  -o games/<name>/preview.gif \
+  --genre <platformer|top-down|shmup|racing|fighting|pseudo3d|football|basketball> --frames 24
 ```
 
-Inspect `strip.png` (and `screenshot.png` / `preview.gif`) to verify:
-1. **Gameplay loop**: can both player and CPU complete a lap / escape hazards (`racing`), score hits/KO (`fighting`), navigate both left and right curves (`pseudo3d`), or talk/collect/transition rooms (`top-down`) without softlocks or score exploits?
-2. **Nametable & attributes**: no scrambled 32x32 attribute stripes (especially directly above dialog boxes), no blank nametable wrap during mid-frame IRQ scrolling, and intact backdrop landmarks.
-3. **Sprite & VFX alignment**: run `nes-forge art <png> --audit-only` on custom PNGs; confirm characters sit flush on floors and projectiles/sparks spawn at torso height.
-4. **HUD & text**: decimal counters (no hex artifacts), title-safe CRT bounds, and clean `26x3` wrapping with no 1-word orphan pages.
+Inspect `strip.png` (and `screenshot.png` / `preview.gif`) for:
+1. Gameplay loop: can P1 and CPU finish a lap (`racing`), score hits/KO (`fighting`), steer left and right curves (`pseudo3d`), complete passes/downs/shots (`football`, `basketball`), or talk/collect/transition rooms (`top-down`) without softlocks or exploits?
+2. Nametable and attributes: no scrambled 32x32 attribute stripes (especially above dialog boxes), no blank nametable wrap during mid-frame IRQ scrolling, and intact backdrop landmarks.
+3. Sprite and VFX alignment: run `cargo run -q -- art <png> --audit-only` on custom PNGs; characters sit flush on floors and projectiles/sparks spawn at torso height.
+4. HUD and text: decimal counters (no hex artifacts), title-safe CRT bounds, and clean `26x3` wrapping with no 1-word orphan pages.
 
 ## 3. Determinism and Flash-Cart Check
 
 - Rebuild into two clean directories and verify identical bytes and SHA-256 hashes.
 - Check flash-cart guidance:
   ```bash
-  cargo run -- flash games/<name>/<name>.nes --target everdrive
+  cargo run -q -- flash games/<name>/<name>.nes --target everdrive
   ```
 - Reference toolchain: `rustc 1.100.0` (stable), `cc65 V2.18 (Ubuntu 2.19-1)`, and Mesen 2.1.1.
 
 ## 4. Repository Quality Gates (when editing `src/` or `asm/`)
 
 ```bash
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy --locked --all-targets -- -D warnings
+cargo test -q --locked
 ```
 
 Keep 100.00% Rust line and function coverage via `llvm-cov` (see `.github/workflows/ci.yml`), and never commit `*.nes` or `*.dbg` binaries.

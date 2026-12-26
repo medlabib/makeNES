@@ -5,11 +5,11 @@ description: Design readable, fair NES levels for makeNES (platformer, top-down,
 
 # NES Level Design and Pacing
 
-Use this skill when designing, reviewing, or balancing levels in `levels.txt` or `.json` for `platformer`, `top-down`, and `shmup`.
+Use this skill when designing, reviewing, or balancing levels in `levels.txt` or `.json` for `platformer`, `top-down`, and `shmup`. For `racing`, `fighting`, `football`, and `basketball` legends (`pseudo3d` roads are procedural), see `docs/wiki/Level-Format.md` and `skills/nes-arcade-genres/SKILL.md`.
 
 ## 1. Visual Layering and Readability
 
-All three makeNES engines fill empty metatile cells (`0`) with 16 low-contrast backdrop tiles (`$E0..=$EF`) on attribute bank `BG3`:
+The `platformer`, `top-down`, and `shmup` engines fill empty metatile cells (`0`) with 16 low-contrast backdrop tiles (`$E0..=$EF`) on attribute bank `BG3`:
 - Platformer: starry sky, clouds, mountain peaks, castle battlements and lit windows, and hills across rows `0..=11`. Rows `12..=14` stay open sky so pits read as drops.
 - Top-down: stone flagstones with cracks and pebbles in muted `BG3` shading so walls (`BG1`), collectibles/keys/doors (`BG2`), and actors (`SPR0/1`) stand out.
 - Shmup: framing girders (rows `0` and `14`), nebula bands, multi-depth stars, and a ringed gas giant.

@@ -17,7 +17,7 @@ Run `nes-forge flash <rom.nes> --target <target>` for ROM-specific flashing comm
 
 1. No `$0D` ("blacker than black"): can trigger sync loss on consumer CRTs. Checked statically, at runtime in Mesen 2, and by `nes-forge flash`.
 2. Sprite outline contrast: player and enemy palettes are checked against backdrop luminance (`delta luma >= 40`).
-3. Overscan title-safe HUD: HUD sprites render at `Y = 11`, `X = 16..=218`, inside the NTSC title-safe rectangle (`Y: 8..=224`, `X: 8..=240`).
+3. Overscan title-safe HUD: sprite HUDs render at `Y = 11`, `X = 16..=218`, and BG / Sprite 0 HUDs sit on nametable row 1 (`Y = 8..=16`), inside the NTSC title-safe rectangle (`Y: 8..=224`, `X: 8..=240`).
 4. Bus-conflict safety (UNROM 512): PRG bank switches use `tax; sta BANK_TABLE,x` against an identity lookup table in the fixed bank (`$C000-$FFFF`).
 5. Scanline IRQ and CHR stability (MMC3): `PPUCTRL` keeps BG at `$0000` and sprites at `$1000` for clean PA12 clocking, and battery PRG-RAM (`$6000-$7FFF`) writes a magic header + checksum.
 

@@ -7,35 +7,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Added
-- **Stage C Sports Engines (`football`, `basketball`)**: `asm/football.s` (2-screen NT0/NT1 gridiron, 5v5 actors with OAM rotation, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD`, 2.5D ball Z-arc + shadow, 2P/CPU AI, Sprite 0 split HUD, DMC whistle/crowd SFX, SRAM season saves) and `asm/basketball.s` (2-screen oblique 3v3 court, dribble bounce, passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 celebration flash, 24s shot clock, 2P/CPU AI, Sprite 0 split HUD, DMC SFX, SRAM tournament saves).
-- **Two new example games**:
+- Stage C sports engines (`football`, `basketball`): `asm/football.s` (2-screen NT0/NT1 gridiron, 5v5 actors with OAM rotation, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD`, 2.5D ball Z-arc + shadow, 2P/CPU AI, Sprite 0 split HUD, DMC whistle/crowd SFX, SRAM season saves) and `asm/basketball.s` (2-screen oblique 3v3 court, dribble bounce, passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 celebration flash, 24s shot clock, 2P/CPU AI, Sprite 0 split HUD, DMC SFX, SRAM tournament saves).
+- Two new example games:
   - Gridiron Blitz (`games/gridiron_blitz/`): 3-field MMC3 football game (`grass`/`night`/`snow`, custom home/away sprites, stadium march music, 540-frame replay, 21/21 PASS, 0 lag, max 7 sprites/scanline).
   - Hoop Dynasty (`games/hoop_dynasty/`): 3-court MMC3 3v3 basketball game (`citadel`/`castle`/`twilight`, warm hardwood + blue painted key, custom varsity sprites, court funk music, 480-frame replay scoring `5` pts with `min_score: 2`, 21/21 PASS, 0 lag, max 5 sprites/scanline).
 - Expanded `showcase_games_regression` from 6 to 8 games and added `stage_c_sports_coverage` in `tests/coverage_extra.rs`.
 
-### Fixed
-- Skipped custom `item.png` override on metatile slot 6 for `football` (`FB_GOAL`) and `basketball` (`BB_CROWD`) in `src/chr.rs`, preventing collectibles from overwriting goalposts and bleacher crowds.
-- Mapped `BB_PALETTE` hardwood/court lines to palette 0 (terrain) and painted keys to palette 1 (brick) in `src/art.rs` so the `citadel` court renders golden hardwood with royal blue keys.
-
 ### Security
-- `resolve_in_root` now rejects write paths with a trailing `/` or `\`, and refuses to write to the sandbox root. This closes a symlink write escape.
-- `nes_forge_build` checks each PNG inside an `assets` directory against the sandbox, which closes a symlink read escape.
+- `resolve_in_root` rejects write paths with a trailing `/` or `\`, and refuses to write to the sandbox root, closing a symlink write escape.
+- `nes_forge_build` checks each PNG inside an `assets` directory against the sandbox, closing a symlink read escape.
 - ROM and `.dbg` reads are capped at 8 MiB (`MAX_ROM_FILE_BYTES`). Replay button names are validated, and ROM magic is checked before Mesen 2 starts.
 - CI workflows pin `actions/checkout` and `dtolnay/rust-toolchain` to commit SHAs, use read-only token permissions, and build with `--locked`.
 
 ### Changed
 - Removed the LLM benchmark (`nes-forge bench`, `bench/`).
 - `nes_forge_preview` accepts `inline_image` and omits images over 32 KB by default. MCP tool results use compact JSON, and unset `EmuMetrics` fields are skipped. Strip PNGs shrank by about 92%.
-- OKLab palette lookups are cached, which makes PNG import much faster.
-- Rewrote documentation and code comments in plainer language and corrected facts (cutscene and ending limits, font size, theme names, Codex badge).
+- Cached OKLab palette lookups in `src/palette.rs`, speeding up PNG import.
+- Slimmed `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md`, rewrote docs, skills, and comments in plain language, and fixed stale numbers (cutscene/ending limits, font glyphs, theme names, Codex badge, CLI flags, mapper notes).
 
 ### Fixed
-- Football: first downs now work, touchdowns and tackles are correct across the 255/256 pixel seam, and scores reset per level.
-- Platformer, top-down, shmup: scoring happens before the win jingle, and MMC3 builds save progress on level exit. Boss defeat no longer draws gameplay over the ending.
-- Platformer: the pause text now renders, and checkpoint respawns scroll to the right column.
-- Top-down: moving up at the top edge no longer wraps.
-- Shared HUD and `play_sfx` fixes for football and basketball, and `hiscore` now syncs before saves.
-- `pseudo3d` levels keep `mmc3` when `levels > 4`. Racing and shmup level art is no longer overwritten by the `item.png` slot.
+- Skipped custom `item.png` override on metatile slot 6 for non-collectible engines (`racing`, `shmup`, `football`, `basketball`) in `src/chr.rs`.
+- Mapped `BB_PALETTE` hardwood/court lines to palette 0 (terrain) and painted keys to palette 1 (brick) in `src/art.rs`.
+- Football: fixed first-down checks, 16-bit touchdowns and tackles across the 255/256 seam, and per-level score resets.
+- Platformer, top-down, shmup: score before the win jingle, save SRAM on MMC3 level exit, guard post-boss-defeat draws, render pause text and checkpoint camera scroll in `platformer`, clamp upward Y underflow in `topdown`, and switch `cur_player` on 2P death in `shmup`.
+- Racing: only P1 finishing lap 3 advances the level (CPU/P2 finishing first triggers retry), synced `hiscore`, saved SRAM on MMC3 win, and fixed channel-aware `play_sfx` ducking.
+- Fighting: allowed the CPU fighter to block when holding away from P1, synced `hiscore`, fixed channel-aware `play_sfx` ducking, and corrected `FLOOR_Y` comment.
+- Football, basketball, and pseudo3d: moved HUD rebuilds out of NMI (sports), fixed channel-aware `play_sfx` ducking, and synced `hiscore` before saves.
+- `pseudo3d` levels keep `mmc3` when `levels > 4`.
 
 
 ## [0.1.0] - 2026-12-26
@@ -43,15 +41,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ### Added
 - Token-light contact-sheet strip previews (`nes-forge preview --format strip --replay <file>`, MCP `nes_forge_preview`), replay softlock/color checks (`min_unique_frames`, `min_distinct_colors`), and explicit `--commit` report stamping (`src/preview.rs`, `src/validate.rs`, `src/cli.rs`, `src/mcp.rs`).
 - Tag-triggered release workflow (`.github/workflows/release.yml`) that builds, validates, checksums, and attaches example `.nes` ROMs and `makeNES_showcase_roms.zip` to GitHub Releases.
-- Extended all 6 showcase `replay.json` files to 450-560 frames with anti-softlock and color checks.
-- **Three new showcase games** with custom pixel art (`make_assets.py`), 3-song soundtracks (`music.json`), deterministic replays (`replay.json`), animated `preview.gif`, and portable SHA-256 validation reports:
+- Extended all 6 example `replay.json` files to 450-560 frames with anti-softlock and color checks.
+- Three new example games with custom pixel art (`make_assets.py`), 3-song soundtracks (`music.json`), deterministic replays (`replay.json`), animated `preview.gif`, and portable SHA-256 validation reports:
   - Turbo Drift (`games/turbo_drift/`): 4-circuit UNROM 512 top-down racer (20/20 PASS, 0 lag).
   - Iron Fist Dojo (`games/iron_fist_dojo/`): 3-stage MMC3 1v1 fighting game with live 1 KB CHR pose swaps, DMC SFX, and battery SRAM (21/21 PASS, 0 lag).
   - Neon Horizon (`games/neon_horizon/`): 3-highway MMC3 pseudo-3D racer with 12-band scanline IRQ curves, 3 depth-scaled car tiers, DMC SFX, and battery SRAM (21/21 PASS, 0 lag).
-- **6-game showcase regression test** (`showcase_games_regression`) running all 6 showcase titles end-to-end in CI, plus portable validation reports recording `rom_sha256` and repository-relative screenshot paths (`src/validate.rs`).
-- **Stage B MMC3 (Mapper 4 / TxROM) & Pseudo-3D Racing**: `mapper = "mmc3"` toolchain (`src/build.rs`, `src/chr.rs::build_mmc3_chr_rom`, `asm/mmc3_runtime.inc`) with 64 KB PRG + 16 KB CHR-ROM, 1 KB/2 KB live CHR bank swaps, `$C000-$E001` scanline IRQs, checksummed `$6000-$7FFF` battery PRG-RAM save/load, APU DMC (`$4010-$4013`) 1-bit DPCM samples at `$FC00`, and `genre = "pseudo3d"` (`asm/pseudo3d.s`) with 12-band IRQ highway bending, NMI palette cycling, and 3 depth-scaled car tiers.
-- **Stage A Arcade Genres & Shared 6502 Primitives**: `asm/stage_a_common.inc` (simultaneous 2P `JOY1`/`JOY2`, Sprite 0 split HUD, variable metasprite renderer + OAM rotation, 16-angle `COS_16`/`SIN_16` LUTs), `genre = "racing"` (`asm/racing.s`: top-down circuit racing with 6 surface types, waypoints, 3 laps, 2P/CPU AI), and `genre = "fighting"` (`asm/fighting.s`: 1v1 fighting with frame-data tables, pushbox/hurtbox/hitbox AABBs, 8-frame input buffer, nametable life bars, best-of-3 rounds, and MMC3 CHR attack swaps).
-- **Stage A Storytelling Runtime**: `?` and `,` 5x7 font glyphs (43 glyphs total), `src/story.rs` and `asm/story_runtime.inc` for word-wrapped `26x3` multi-page NPC dialogue (`NPC_TEXT_LO/HI`), 64-bit `story_flags[8]`, `ST_CUTSCENE` between-level intermissions, and conditional `endings[]`.
+- 6-game regression test (`showcase_games_regression`) running all 6 example titles end-to-end in CI, plus portable validation reports recording `rom_sha256` and repository-relative screenshot paths (`src/validate.rs`).
+- Stage B MMC3 (Mapper 4 / TxROM) and pseudo-3D racing: `mapper = "mmc3"` toolchain (`src/build.rs`, `src/chr.rs::build_mmc3_chr_rom`, `asm/mmc3_runtime.inc`) with 64 KB PRG + 16 KB CHR-ROM, 1 KB/2 KB live CHR bank swaps, `$C000-$E001` scanline IRQs, checksummed `$6000-$7FFF` battery PRG-RAM save/load, APU DMC (`$4010-$4013`) 1-bit DPCM samples at `$FC00`, and `genre = "pseudo3d"` (`asm/pseudo3d.s`) with 12-band IRQ highway bending, NMI palette cycling, and 3 depth-scaled car tiers.
+- Stage A arcade genres and shared 6502 primitives: `asm/stage_a_common.inc` (simultaneous 2P `JOY1`/`JOY2`, Sprite 0 split HUD, variable metasprite renderer + OAM rotation, 16-angle `COS_16`/`SIN_16` LUTs), `genre = "racing"` (`asm/racing.s`: top-down circuit racing with 6 surface types, waypoints, 3 laps, 2P/CPU AI), and `genre = "fighting"` (`asm/fighting.s`: 1v1 fighting with frame-data tables, pushbox/hurtbox/hitbox AABBs, 8-frame input buffer, nametable life bars, best-of-3 rounds, and MMC3 CHR attack swaps).
+- Stage A storytelling runtime: `?` and `,` 5x7 font glyphs (43 glyphs total), `src/story.rs` and `asm/story_runtime.inc` for word-wrapped `26x3` multi-page NPC dialogue (`NPC_TEXT_LO/HI`), 64-bit `story_flags[8]`, `ST_CUTSCENE` between-level intermissions, and conditional `endings[]`.
 - Local `docs/assets/badge-codex.svg` replacing the removed Simple Icons `openai` badge slug in `README.md`.
 - Classic NES genre and storytelling gap analysis (`docs/GENRE_AND_STORY_ANALYSIS.md`) and wiki summary (`docs/wiki/Genre-and-Story-Roadmap.md`).
 - `skills/nes-arcade-genres/SKILL.md` covering NES football, basketball, racing (top-down and pseudo-3D), and 1v1 fighting architectures.

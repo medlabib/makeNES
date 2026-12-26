@@ -22,4 +22,4 @@ See also [`docs/HARDWARE.md`](../HARDWARE.md) for the short summary table.
 
 ## Verification Boundaries
 
-CI automates **ROM-format/static checks** and **headless Mesen 2.1.1 runtime checks** (including controller replays and scanline IRQ telemetry). Physical console and flash-cart compatibility is tracked separately in [`docs/HARDWARE.md`](../HARDWARE.md) and should be verified on target hardware before cartridge releases.
+CI runs ROM-format/static checks and headless Mesen 2.1.1 runtime checks (including controller replays and scanline IRQ telemetry). Physical console and flash-cart compatibility is tracked separately in [`docs/HARDWARE.md`](../HARDWARE.md) and should be tested on real hardware before cartridge releases.

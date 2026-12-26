@@ -1,4 +1,4 @@
-; makeNES top-down racing engine (NROM or UNROM 512 / mapper 30, ca65)
+; makeNES top-down racing engine (NROM, UNROM 512 / mapper 30, or MMC3 / mapper 4, ca65)
 ; Simultaneous 2P (JOY1/JOY2) or 1P vs CPU AI, Sprite 0 split HUD,
 ; variable metasprite renderer + OAM rotation, 16-angle COS_16/SIN_16 physics,
 ; 6 surface classes (asphalt/grass/wall/boost/oil/finish), ordered waypoints,
@@ -478,7 +478,7 @@ build_hud_buf:
     inx
     cpx #32
     bne @clr
-    ; "P1 Lx/3 Sxx  P2 Lx/3  STx" starting at col 2
+    ; "P1 Lx-3 Sxx  P2 Lx-3  STx" starting at col 2
     lda #'P'
     sta hud_buf+2
     lda #'1'
@@ -797,7 +797,7 @@ start_level:
     sta race_lap
     lda #0
     sta race_spd
-    ; Select song per track (0, 1, 2 cycling)
+    ; Alternate between songs 0 and 1 per track
     lda level
     and #$01
     sta cur_song
@@ -1235,7 +1235,9 @@ step_car_physics:
     bne @chk_boost
     lda car_spd,x
     cmp #16
-    bcc @chk_done
+    bcs @grass_cap
+    jmp @chk_done
+@grass_cap:
     lda #16
     sta car_spd,x
     jmp @chk_done
@@ -1289,6 +1291,16 @@ step_car_physics:
     lda car_lap,x
     cmp #(TOTAL_LAPS + 1)
     bcc @chk_done
+    cpx #0
+    beq @p1_win
+    lda #<STR_LOSE
+    sta msg_ptr
+    lda #>STR_LOSE
+    sta msg_ptr+1
+    lda #1
+    sta next_state
+    jmp show_message
+@p1_win:
     jmp reach_exit
 @chk_done:
     ; Enforce speed cap (40 normal, 56 boosted)
@@ -1421,16 +1433,39 @@ add_score:
     dex
     bpl add_score
 @ok:
+    ; Sync hiscore if score > hiscore
+    ldx #0
+@hchk:
+    lda score,x
+    cmp hiscore,x
+    bcc @hd
+    bne @hcp
+    inx
+    cpx #4
+    bne @hchk
+    rts
+@hcp:
+    ldx #0
+@hl:
+    lda score,x
+    sta hiscore,x
+    inx
+    cpx #4
+    bne @hl
+@hd:
     rts
 
 reach_exit:
+    ldx #0
+    jsr add_score
     lda #1
     sta jingle_mode
     lda #0
     sta jingle_idx
-    ldx #0
-    jsr add_score
     inc level
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     jsr try_start_cutscene
     bcc @no_cut
     rts
@@ -1526,9 +1561,6 @@ silence_apu:
 
 play_sfx:
     sta sfx_t
-    lda #8
-    sta sfx_p2_t
-    lda sfx_t
     asl
     asl
     clc
@@ -1536,6 +1568,19 @@ play_sfx:
     tax
     lda SFX_TABLE,x
     tay
+    lda #8
+    cpy #$00
+    bne @ch_p2
+    sta sfx_p1_t
+    jmp @ch_w
+@ch_p2:
+    cpy #$04
+    bne @ch_n
+    sta sfx_p2_t
+    jmp @ch_w
+@ch_n:
+    sta sfx_noise_t
+@ch_w:
     lda SFX_TABLE+1,x
     sta $4000,y
     lda SFX_TABLE+2,x
@@ -1663,6 +1708,7 @@ update_audio:
 .segment "RODATA"
 STR_PRESS:    .byte "PRESS START", 0
 STR_CLEAR:    .byte "RACE CLEAR!", 0
+STR_LOSE:     .byte "YOU LOSE! RETRY", 0
 STR_1P:       .byte "1P VS CPU", 0
 STR_2P:       .byte "2P VERSUS", 0
 STR_CONGRATS: .byte "GRAND PRIX WINNER!", 0
