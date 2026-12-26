@@ -56,6 +56,8 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 
 All six showcase titles below are regression-tested in CI (`showcase_games_regression`) with custom assets, custom music, deterministic controller replays, and portable SHA-256 validation reports.
 
+**Download prebuilt ROMs:** grab individual `.nes` files or `makeNES_showcase_roms.zip` (with `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest). ROM binaries are attached to releases rather than committed to git.
+
 <table>
   <tr>
     <td align="center" width="33%">

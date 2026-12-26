@@ -6,7 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 ### Added
+- Token-light contact-sheet strip previews (`nes-forge preview --format strip --replay <file>`, MCP `nes_forge_preview`), replay softlock/color checks (`min_unique_frames`, `min_distinct_colors`), and explicit `--commit` report stamping (`src/preview.rs`, `src/validate.rs`, `src/cli.rs`, `src/mcp.rs`).
+- Tag-triggered release workflow (`.github/workflows/release.yml`) that builds, validates, checksums, and attaches showcase `.nes` ROMs and `makeNES_showcase_roms.zip` to GitHub Releases.
+- Extended all 6 showcase `replay.json` files to 450-560 frames with anti-softlock and color checks.
 - **Three new showcase games** with custom pixel art (`make_assets.py`), 3-song soundtracks (`music.json`), deterministic replays (`replay.json`), animated `preview.gif`, and portable SHA-256 validation reports:
   - Turbo Drift (`games/turbo_drift/`): 4-circuit UNROM 512 top-down racer (20/20 PASS, 0 lag).
   - Iron Fist Dojo (`games/iron_fist_dojo/`): 3-stage MMC3 1v1 fighting game with live 1 KB CHR pose swaps, DMC SFX, and battery SRAM (21/21 PASS, 0 lag).
@@ -36,17 +41,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 - Rewrote prose and code/assembly comments across docs, wiki, skills, scripts, Rust source, and 6502 templates to remove AI-style phrasing, stray em dashes, and stale header notes.
 
 ### Fixed
+- Fixed `asm/topdown.s` dialog box attribute clobber (`$23E8..$23EF` now preserves row-10 low nibble so bricks above the dialog stay brown) and infinite NPC talk score farming (`npc_scored` awards score once per level).
+- Fixed `asm/shmup.s` ringed planet clipping where non-asteroid star/nebula metatiles (`mtA < 4`) on row 3 local columns 10-11 overwrote the backdrop planet.
 - Fixed `asm/racing.s` attribute table `tmp` clobber in `draw_track` (eliminated alternating grass/border palette stripes), oil-slick infinite spin softlock (added `car_oil_cd` immunity and minimum spin slide speed), and CPU rival waypoint stall (5-stage waypoint loop so both P1 and CPU complete all 3 laps cleanly).
 - Fixed `asm/pseudo3d.s` left/right IRQ curve scrolling into empty Nametable 1 by centering the highway across the `$2000`/`$2400` horizontal seam (`band_scroll` centered at `128`), converted HUD `DST` from hexadecimal to 3-digit decimal, and aligned rival car screen X with road curvature at depth `riv_z`.
 - Fixed `asm/fighting.s` fireball and hit-spark vertical alignment (`f_y + 20` torso height) and added dedicated P2 metasprites (`$88..$8F`, `enemy.png`) isolated from P1's MMC3 Bank 13 attack pose swap.
 - Fixed 6502 loop-index corruption in `asm/shmup.s` and `asm/topdown.s` where `play_sfx` clobbered `X` inside the enemy-hit loop (shmup lag frames dropped from `110` to `0`).
 - Fixed `draw_sprites` illegal `ldx e_dir,x` addressing mode, `stream:` `tmp` clobber, branch-range errors, and title-screen `BG3` attribute fill in `asm/platformer.s`.
-
-## [0.1.0] - 2026-12-25
-
-### Added
-- Initial makeNES (`nes-forge`) Rust CLI and JSON-RPC 2.0 MCP server with `plan`, `build`, `validate`, `preview`, `flash`, and `mcp`.
-- Deterministic `ca65`/`ld65` build pipeline for NROM-256 (Mapper 0) and UNROM 512 (Mapper 30, NES 2.0, CHR-RAM).
-- Three 6502 game engines: `platformer`, `top-down`, and `shmup`.
-- Headless Mesen 2 runtime validation, PNG/GIF preview capture, CRT checks, and flash-cart guides (`everdrive`, `inlretro`, `nesmaker`, `powerpak`).
-- CI workflow enforcing 100.00% Rust line and function coverage via `llvm-cov`.
+- Initial `nes-forge` Rust CLI and JSON-RPC 2.0 MCP server with `plan`, `build`, `validate`, `preview`, `flash`, and `mcp`, deterministic NROM-256 / UNROM 512 / MMC3 pipeline, headless Mesen 2 validator, and CI 100.00% Rust line & function coverage gate.
