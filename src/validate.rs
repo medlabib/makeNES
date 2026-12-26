@@ -20,6 +20,12 @@ pub struct CheckResult {
 pub struct EmuMetrics {
     pub frames: u32,
     pub hit_main_loop: bool,
+    /// Peak elapsed CPU cycles from main_loop to wait_frame during active play.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_logic_cycles: Option<u32>,
+    /// Peak NMI service time including interrupt entry, OAM DMA and RTI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_nmi_cycles: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_play: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -393,6 +399,37 @@ local max_oam = 0");
         );
     }
 
+    // In Mesen 2.1.1 the NES master clock is the CPU cycle counter. Observe
+    // execution addresses only, keeping the measured ROM byte-for-byte intact.
+    lua.push_str("local logic_peak, nmi_peak\n");
+    if let (Some(main), Some(wait), Some(nmi), Some(ret), Some(state)) = (
+        syms.get("main_loop"), syms.get("wait_frame"), syms.get("nmi"),
+        syms.get("nmi_return"), syms.get("state"),
+    ) {
+        let _ = writeln!(lua, r#"local logic_start, nmi_start
+local function clock() return emu.getState().masterClock end
+local function playing() return emu.read({state}, emu.memType.nesInternalRam) == 1 end
+emu.addMemoryCallback(function()
+  logic_start = playing() and clock() or nil
+end, emu.callbackType.exec, {main})
+emu.addMemoryCallback(function()
+  if logic_start and playing() then
+    logic_peak = math.max(logic_peak or 0, clock() - logic_start)
+  end
+  logic_start = nil
+end, emu.callbackType.exec, {wait})
+emu.addMemoryCallback(function()
+  nmi_start = clock()
+end, emu.callbackType.exec, {nmi})
+emu.addMemoryCallback(function()
+  if nmi_start then
+    -- Callbacks run before the instructions. Count interrupt entry and RTI.
+    nmi_peak = math.max(nmi_peak or 0, clock() - nmi_start + 7 + 6)
+    nmi_start = nil
+  end
+end, emu.callbackType.exec, {ret})"#);
+    }
+
     let input_body = match genre {
         "top-down" => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 60 then inp.right = true end
@@ -554,6 +591,8 @@ local function write_metrics()
   if not out then return end
   out:write("frames=" .. tostring(f) .. "\n")
   out:write("hit_main=" .. tostring(hit_main) .. "\n")
+  if logic_peak then out:write("logic_cycles=" .. tostring(logic_peak) .. "\n") end
+  if nmi_peak then out:write("nmi_cycles=" .. tostring(nmi_peak) .. "\n") end
   out:write("max_spr=" .. tostring(max_spr) .. "\n")
   out:write("max_oam=" .. tostring(max_oam) .. "\n")
   out:write("bad_pal=" .. tostring(bad_pal) .. "\n")
@@ -683,6 +722,8 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
         match k {
             "frames" => m.frames = v.parse().unwrap_or(0),
             "hit_main" => m.hit_main_loop = v == "true",
+            "logic_cycles" => m.max_logic_cycles = v.parse().ok(),
+            "nmi_cycles" => m.max_nmi_cycles = v.parse().ok(),
             "max_spr" => m.max_scanline_sprites = v.parse().unwrap_or(0),
             "max_oam" => m.max_visible_sprites = v.parse().ok(),
             "bad_pal" => m.bad_palette = v == "true",
@@ -975,6 +1016,21 @@ pub fn validate_rom_with_mesen(
                 if fired { "pass" } else { "fail" },
                 format!("shots_fired={:?}", m.shots_fired),
             ));
+        }
+        // NTSC frame and vblank ceilings, rounded down to whole CPU cycles.
+        // https://www.nesdev.org/wiki/Cycle_reference_chart
+        for (name, peak, limit) in [
+            ("emu_logic_cycles", m.max_logic_cycles, 29_780),
+            ("emu_nmi_cycles", m.max_nmi_cycles, 2_273),
+        ] {
+            let measured = peak.unwrap_or(0);
+            let status = if (1..=limit).contains(&measured) { "pass" } else { "warn" };
+            let detail = if measured == 0 {
+                "no samples; rebuild the ROM and matching debug symbols".to_string()
+            } else {
+                format!("peak {measured} CPU cycles, NTSC ceiling {limit}")
+            };
+            checks.push(check(name, status, detail));
         }
         let lag = m.lag_cnt.unwrap_or(0);
         checks.push(check("emu_lag_frames", if lag == 0 { "pass" } else { "warn" }, format!("{lag} lag frames")));

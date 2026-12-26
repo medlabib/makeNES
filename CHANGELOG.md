@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Report measured active-play and NMI CPU cycle peaks across all eight engines during Mesen validation, with strict checks against NTSC timing limits.
 - Derive platformer jump reach from the compiler's jump velocity and gravity settings. Support a GameSpec in CLI and MCP level linting.
 - Give both teams playable possessions in basketball and football. Add CPU drives, contested jumpers, shot-clock turnovers, match losses, team-aware HUDs and controller tests. Preserve airborne football passes across camera updates.
 - Run full three-stage controller campaigns for Hoop Dynasty and Gridiron Blitz alongside the short showcase replays.

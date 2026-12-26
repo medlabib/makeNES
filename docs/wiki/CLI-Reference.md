@@ -67,6 +67,12 @@ cargo run -- validate out.nes --genre platformer --replay replay.json --screensh
 | `--report <PATH>` | Write validation report (`.md` or `.json`) |
 | `--commit <SHA>` | Record a git commit SHA in the report |
 
+### CPU and vblank timing
+
+With a matching debug file, the Mesen smoke test samples the NES CPU clock during execution. `emu_logic_cycles` reports the longest active-play interval from `main_loop` to `wait_frame`, excluding menu transitions and the wait itself. `emu_nmi_cycles` measures the NMI handler through the return instruction, including DMA and 13 CPU cycles for interrupt entry and return. The markers add no instructions to the ROM.
+
+The [NTSC timing reference](https://www.nesdev.org/wiki/Cycle_reference_chart) gives whole-cycle ceilings of 29,780 per frame and 2,273 for vblank. Missing samples or peaks above these ceilings warn, and fail under `--strict`. Rebuild older ROMs and debug symbols to obtain both measurements. These are peak samples from the smoke test. A full campaign or physical console can expose other timing paths.
+
 ### Replay format
 
 A replay has a bounded frame count and inclusive input ranges. Omit `inputs_p2` for a single-controller game. Overlapping ranges on each port combine their pressed buttons.

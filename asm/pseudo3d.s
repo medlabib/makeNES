@@ -308,6 +308,7 @@ nmi:
     pla
     tax
     pla
+nmi_return:
     rti
 
 ; Real MMC3 scanline IRQ handler: bends road horizontally per 8-scanline perspective band

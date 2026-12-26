@@ -169,7 +169,17 @@ fn validate_helpers_and_edge_cases() {
     let report = validate::validate_rom(&rom_path, Some(&out.dbg), Some(&constrained), Some(out.bg_tiles), None).unwrap();
     assert!(!report.passed);
     assert!(report.checks.iter().any(|c| c.name == "emu_oam_budget" && c.status == "fail"));
-    assert!(report.metrics.unwrap().max_visible_sprites.unwrap() > 1);
+    let metrics = report.metrics.unwrap();
+    assert!(metrics.max_visible_sprites.unwrap() > 1);
+    assert!((1..=29_780).contains(&metrics.max_logic_cycles.unwrap()));
+    // At minimum the rendered NMI incurs a full 256-byte OAM DMA.
+    assert!((513..=2_273).contains(&metrics.max_nmi_cycles.unwrap()));
+    let old_symbols = out.dbg.replace("nmi_return", "legacy_return");
+    let mut legacy = validate::validate_rom(&rom_path, Some(&old_symbols), Some(&sp), Some(out.bg_tiles), None).unwrap();
+    assert!(legacy.passed);
+    assert!(legacy.checks.iter().any(|c| c.name == "emu_nmi_cycles" && c.status == "warn"));
+    validate::enforce_strict_validation(&mut legacy);
+    assert!(!legacy.passed);
     for bad in [0, 65] {
         constrained.sprite_budget = bad;
         assert!(constrained.validate().is_err());

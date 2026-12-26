@@ -444,6 +444,7 @@ nmi:
     tax
     pla
 irq:
+nmi_return:
     rti
 
 flush_vram:

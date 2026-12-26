@@ -420,6 +420,7 @@ nmi:
     tax
     pla
 irq:
+nmi_return:
     rti
 
 apply_fade_pal:
