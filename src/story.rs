@@ -1,4 +1,4 @@
-//! Stage A storytelling compiler: multi-page word-wrapped dialogue, NPC pointer tables,
+//! Storytelling compiler: multi-page word-wrapped dialogue, NPC pointer tables,
 //! 64-bit story flags, between-stage cutscenes, and multi-ending variants.
 use crate::art;
 use crate::spec::GameSpec;
@@ -153,7 +153,7 @@ pub fn validate_story_spec(spec: &GameSpec) -> Result<(), String> {
             }
         }
         if let Some(ref spk) = c.speaker {
-            if spk.is_empty() || spk.len() > DIALOG_BOX_WIDTH {
+            if spk.is_empty() || spk.chars().count() > DIALOG_BOX_WIDTH {
                 return Err(format!("cutscene[{i}].speaker must be 1..={DIALOG_BOX_WIDTH} chars"));
             }
             validate_text_chars(spk, &format!("cutscene[{i}].speaker"))?;
@@ -170,7 +170,7 @@ pub fn validate_story_spec(spec: &GameSpec) -> Result<(), String> {
             return Err(format!("ending[{i}].min_score_thousands must be 0..=9, got {}", e.min_score_thousands));
         }
         validate_flag(e.flag_req, &format!("ending[{i}].flag_req"))?;
-        if e.text.is_empty() || e.text.len() > 28 {
+        if e.text.is_empty() || e.text.chars().count() > 28 {
             return Err(format!("ending[{i}].text must be 1..=28 characters"));
         }
         validate_text_chars(&e.text, &format!("ending[{i}].text"))?;

@@ -83,6 +83,49 @@ def run_spec(spec_path):
         elif errors:
             for err in errors:
                 print(f"[ERR] {err}")
+
+    for idx, dlg in enumerate(data.get("dialogues") or []):
+        if not isinstance(dlg, dict) or not isinstance(dlg.get("text"), str) or not dlg["text"]:
+            all_errors.append(f"dialogues[{idx}]: expected object with non-empty string 'text'")
+            continue
+        bad = check_chars(dlg["text"])
+        pages, oversized = wrap_text(dlg["text"], 26, 3)
+        if bad:
+            all_errors.append(f"dialogues[{idx}]: unsupported chars: " + ", ".join(format_issue(i, c, s) for i, c, s in bad))
+        if oversized:
+            all_errors.append(f"dialogues[{idx}]: words wider than 26: {', '.join(oversized)}")
+        if len(dlg["text"].encode("utf-8")) + 1 > 240:
+            all_errors.append(f"dialogues[{idx}]: exceeds 240-byte encoded budget")
+        print(f"[{'ERR' if (bad or oversized) else 'OK '}] dialogue[{idx}] ({len(pages)}p, {len(dlg['text'])}B)")
+
+    for idx, cut in enumerate(data.get("cutscenes") or []):
+        if not isinstance(cut, dict) or not isinstance(cut.get("text"), str) or not cut["text"]:
+            all_errors.append(f"cutscenes[{idx}]: expected object with non-empty string 'text'")
+            continue
+        spk = cut.get("speaker")
+        if spk is not None:
+            if not isinstance(spk, str) or not (1 <= len(spk) <= 26):
+                all_errors.append(f"cutscenes[{idx}].speaker: must be 1..=26 chars")
+            elif check_chars(spk):
+                all_errors.append(f"cutscenes[{idx}].speaker: unsupported chars")
+        bad = check_chars(cut["text"])
+        pages, oversized = wrap_text(cut["text"], 26, 3)
+        if bad:
+            all_errors.append(f"cutscenes[{idx}]: unsupported chars: " + ", ".join(format_issue(i, c, s) for i, c, s in bad))
+        if oversized:
+            all_errors.append(f"cutscenes[{idx}]: words wider than 26: {', '.join(oversized)}")
+        print(f"[{'ERR' if (bad or oversized) else 'OK '}] cutscene[{idx}] ({len(pages)}p, {len(cut['text'])}B)")
+
+    for idx, end in enumerate(data.get("endings") or []):
+        if not isinstance(end, dict):
+            all_errors.append(f"endings[{idx}]: expected object")
+            continue
+        errs, info = check_single_field(f"endings[{idx}]", end.get("text"), required=True)
+        all_errors.extend(errs)
+        if info:
+            fname, length, margin, preview = info
+            print(f"[{'ERR' if errs else 'OK '}] {fname:<12} {length:>2}/{MAX_LINE_LEN} (margin {margin:>2}) |{preview}|")
+
     if all_errors:
         print("\nErrors:")
         for err in all_errors:
@@ -140,14 +183,20 @@ def run_wrap(text, width, lines_per_page):
 
 
 def run_script(script_path, width, lines_per_page):
+    if width < 1 or lines_per_page < 1:
+        print("Error: --width and --lines must be >= 1", file=sys.stderr)
+        return 1
     data = json.loads(Path(script_path).read_text(encoding="utf-8"))
-    beats = data.get("beats")
+    beats = data.get("beats") if isinstance(data, dict) else None
     if not isinstance(beats, list) or not beats:
         print("Error: script JSON must contain a non-empty 'beats' list", file=sys.stderr)
         return 1
     errors = []
     total_bytes = 0
     for idx, beat in enumerate(beats):
+        if not isinstance(beat, dict):
+            errors.append(f"beat_{idx}: expected JSON object")
+            continue
         bid = beat.get("id", f"beat_{idx}")
         speaker = beat.get("speaker")
         text = beat.get("text")

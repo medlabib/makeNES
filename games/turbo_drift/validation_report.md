@@ -5,7 +5,7 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | NES 2.0 UNROM 512, 64K PRG, CHR-RAM (9), mapper 30, mirroring=1 |
-| rom_sha256 | PASS | 795b9e8225e9102e804e3ef343a14098a719d35508a3b92f6a9c32873138cf2f |
+| rom_sha256 | PASS | ba76138392cce846db248b8c2c845e0e235a8a4589f4307c540e7cbd1e2ba739 |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
 | vectors | PASS | NMI=$C0F6 RESET=$C000 IRQ=$C136 |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |

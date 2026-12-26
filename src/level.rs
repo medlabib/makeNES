@@ -178,9 +178,14 @@ impl Level {
     /// - platformer: `#` ground, `B` brick, `=` platform, `^` spikes, `o` item, `F` flyer, `M` moving platform, `?` qblock, `U` used block, `C` checkpoint, `c` cloud, `b` bush.
     /// - top-down: `#` wall, `~` water, `D` locked door, `T` tree, `N` NPC, `o` item, `K` key, `C` chest, `F` chaser wisp, `b` decor.
     /// - shmup: `*` star1, `+` star2, `n` nebula, `A` asteroid, `F` dive-bomber.
+    /// - racing / pseudo3d: `#` grass, `W` wall, `>` boost, `O` oil, `F`/`X` finish, `C` curb.
+    /// - fighting: `#` floor, `B` pillar/brick, `=` beam/platform.
+    /// - football: `.` turf, `|` yard line, `-` hash, `Z`/`X` endzone, `W`/`#` wall, `G` goalpost, `M` midfield.
+    /// - basketball: `.` hardwood, `#` crowd, `W` wall, `K` key, `|` line, `H`/`X` hoop.
     pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
+        let genre = if genre == "pseudo3d" { "racing" } else { genre };
         if !["platformer", "top-down", "shmup", "racing", "fighting", "football", "basketball"].contains(&genre) {
-            return Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, fighting, football, or basketball)"));
+            return Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, fighting, pseudo3d, football, or basketball)"));
         }
         let lines: Vec<&str> = text
             .lines()
@@ -195,24 +200,27 @@ impl Level {
         if cols > MAX_COLS {
             return Err(format!("level is {cols} columns wide, max {MAX_COLS} (8 screens)"));
         }
+        let empty = match genre {
+            "football" => FB_TURF,
+            "basketball" => BB_WOOD,
+            _ => MT_EMPTY,
+        };
         let off = ROWS - lines.len();
-        let mut lv = Level { grid: vec![[0; ROWS]; cols], ents: vec![], start: (255, 0) };
+        let mut lv = Level { grid: vec![[empty; ROWS]; cols], ents: vec![], start: (255, 0) };
         let mut exit = false;
         let mut ground = vec![[false; ROWS]; cols];
         for (r, line) in lines.iter().enumerate() {
             let row = r + off;
             for (c, ch) in line.chars().enumerate() {
                 let mt = match (genre, ch) {
-                    ("football", '.' | ' ') => FB_TURF,
-                    ("basketball", '.' | ' ') => BB_WOOD,
-                    (_, '.' | ' ') => MT_EMPTY,
+                    (_, '.' | ' ') => empty,
                     (_, 'P') => {
                         lv.start = (c as u8, row as u8);
-                        MT_EMPTY
+                        empty
                     }
                     (_, 'E') => {
                         lv.ents.push((c as u8, row as u8));
-                        MT_EMPTY
+                        empty
                     }
                     ("racing", '#') => RC_GRASS,
                     ("racing", 'W') => RC_WALL,
@@ -245,19 +253,19 @@ impl Level {
                     }
                     (_, 'F') => {
                         lv.ents.push((c as u8, (row as u8) | 0x80));
-                        MT_EMPTY
+                        empty
                     }
                     (_, 'J') => {
                         lv.ents.push((c as u8, (row as u8) | 0x40));
-                        MT_EMPTY
+                        empty
                     }
                     (_, 'G') => {
                         lv.ents.push((c as u8, (row as u8) | 0x20));
-                        MT_EMPTY
+                        empty
                     }
                     ("platformer", 'M') => {
                         lv.ents.push((c as u8, (row as u8) | 0x60));
-                        MT_EMPTY
+                        empty
                     }
                     (_, 'X') => {
                         exit = true;
@@ -402,7 +410,7 @@ impl Level {
             col[13] = MT_GRASS;
             col[14] = MT_DIRT;
         }
-        // Decorative arena side pillars (cols 1 and 14, rows 5..12)
+        // Decorative arena side pillars (cols 1 and 14, rows 6..12)
         let pillar_mt = if rng.below(2) == 0 { MT_BRICK } else { MT_PLATFORM };
         for r in 6..13 {
             g[1][r] = pillar_mt;

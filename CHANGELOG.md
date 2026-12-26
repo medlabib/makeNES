@@ -8,23 +8,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ### Added
 - **Stage C Sports Engines (`football`, `basketball`)**: `asm/football.s` (2-screen NT0/NT1 gridiron, 5v5 actors with OAM rotation, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD`, 2.5D ball Z-arc + shadow, 2P/CPU AI, Sprite 0 split HUD, DMC whistle/crowd SFX, SRAM season saves) and `asm/basketball.s` (2-screen oblique 3v3 court, dribble bounce, passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 celebration flash, 24s shot clock, 2P/CPU AI, Sprite 0 split HUD, DMC SFX, SRAM tournament saves).
-- **Two new showcase games**:
+- **Two new example games**:
   - Gridiron Blitz (`games/gridiron_blitz/`): 3-field MMC3 football game (`grass`/`night`/`snow`, custom home/away sprites, stadium march music, 540-frame replay, 21/21 PASS, 0 lag, max 7 sprites/scanline).
   - Hoop Dynasty (`games/hoop_dynasty/`): 3-court MMC3 3v3 basketball game (`citadel`/`castle`/`twilight`, warm hardwood + blue painted key, custom varsity sprites, court funk music, 480-frame replay scoring `5` pts with `min_score: 2`, 21/21 PASS, 0 lag, max 5 sprites/scanline).
 - Expanded `showcase_games_regression` from 6 to 8 games and added `stage_c_sports_coverage` in `tests/coverage_extra.rs`.
-- Expanded benchmark suite `bench/tasks.json` from 6 to 8 tasks (`t7_football_bowl`, `t8_basketball_jam`) and regenerated `bench/baseline_scorecard.md`.
-- Deterministic AI agent benchmark suite (`src/bench.rs`, `nes-forge bench`, `bench/tasks.json`, `bench/README.md`, `bench/baseline_scorecard.md`) scoring planner baseline or external agent submissions on a 100-point rubric.
 
 ### Fixed
 - Skipped custom `item.png` override on metatile slot 6 for `football` (`FB_GOAL`) and `basketball` (`BB_CROWD`) in `src/chr.rs`, preventing collectibles from overwriting goalposts and bleacher crowds.
 - Mapped `BB_PALETTE` hardwood/court lines to palette 0 (terrain) and painted keys to palette 1 (brick) in `src/art.rs` so the `citadel` court renders golden hardwood with royal blue keys.
+
+### Security
+- `resolve_in_root` now rejects write paths with a trailing `/` or `\`, and refuses to write to the sandbox root. This closes a symlink write escape.
+- `nes_forge_build` checks each PNG inside an `assets` directory against the sandbox, which closes a symlink read escape.
+- ROM and `.dbg` reads are capped at 8 MiB (`MAX_ROM_FILE_BYTES`). Replay button names are validated, and ROM magic is checked before Mesen 2 starts.
+- CI workflows pin `actions/checkout` and `dtolnay/rust-toolchain` to commit SHAs, use read-only token permissions, and build with `--locked`.
+
+### Changed
+- Removed the LLM benchmark (`nes-forge bench`, `bench/`).
+- `nes_forge_preview` accepts `inline_image` and omits images over 32 KB by default. MCP tool results use compact JSON, and unset `EmuMetrics` fields are skipped. Strip PNGs shrank by about 92%.
+- OKLab palette lookups are cached, which makes PNG import much faster.
+- Rewrote documentation and code comments in plainer language and corrected facts (cutscene and ending limits, font size, theme names, Codex badge).
+
+### Fixed
+- Football: first downs now work, touchdowns and tackles are correct across the 255/256 pixel seam, and scores reset per level.
+- Platformer, top-down, shmup: scoring happens before the win jingle, and MMC3 builds save progress on level exit. Boss defeat no longer draws gameplay over the ending.
+- Platformer: the pause text now renders, and checkpoint respawns scroll to the right column.
+- Top-down: moving up at the top edge no longer wraps.
+- Shared HUD and `play_sfx` fixes for football and basketball, and `hiscore` now syncs before saves.
+- `pseudo3d` levels keep `mmc3` when `levels > 4`. Racing and shmup level art is no longer overwritten by the `item.png` slot.
 
 
 ## [0.1.0] - 2026-12-26
 
 ### Added
 - Token-light contact-sheet strip previews (`nes-forge preview --format strip --replay <file>`, MCP `nes_forge_preview`), replay softlock/color checks (`min_unique_frames`, `min_distinct_colors`), and explicit `--commit` report stamping (`src/preview.rs`, `src/validate.rs`, `src/cli.rs`, `src/mcp.rs`).
-- Tag-triggered release workflow (`.github/workflows/release.yml`) that builds, validates, checksums, and attaches showcase `.nes` ROMs and `makeNES_showcase_roms.zip` to GitHub Releases.
+- Tag-triggered release workflow (`.github/workflows/release.yml`) that builds, validates, checksums, and attaches example `.nes` ROMs and `makeNES_showcase_roms.zip` to GitHub Releases.
 - Extended all 6 showcase `replay.json` files to 450-560 frames with anti-softlock and color checks.
 - **Three new showcase games** with custom pixel art (`make_assets.py`), 3-song soundtracks (`music.json`), deterministic replays (`replay.json`), animated `preview.gif`, and portable SHA-256 validation reports:
   - Turbo Drift (`games/turbo_drift/`): 4-circuit UNROM 512 top-down racer (20/20 PASS, 0 lag).

@@ -1,4 +1,4 @@
-; makeNES top-down adventure engine (NROM or UNROM 512 / mapper 30, ca65)
+; makeNES top-down adventure engine (NROM, UNROM 512 / mapper 30, or MMC3 / mapper 4, ca65)
 ; 2D multi-room grids (ROOM_COLS), 4/8-way movement with diagonal normalization,
 ; directional sword slash, bordered NPC dialog, chests, keys, locked doors,
 ; patrollers/wisps/guards/boss, alternating 2P, story/ending text, and 3-song 4-channel APU music.
@@ -2141,6 +2141,9 @@ play_frame:
     sta py_sub
     lda py
     sbc #1
+    bcs @py_no_uf
+    lda #0
+@py_no_uf:
     sta py
 .if ROOM_COLS > 0
     lda room
@@ -2245,8 +2248,8 @@ play_frame:
     beq @ents
     jsr check_interact
     lda state
-    cmp #ST_DIALOG
-    beq @dlg_out
+    cmp #ST_PLAY
+    bne @dlg_out
 @ents:
     jsr update_entities
     jsr update_fireballs
@@ -3017,11 +3020,14 @@ add_score:
     rts
 
 reach_exit:
-    lda #1
-    jsr start_jingle
     ldx #0
     jsr add_score
+    lda #1
+    jsr start_jingle
     inc level
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     jsr try_start_cutscene
     bcc @no_cut
     rts

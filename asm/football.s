@@ -1,7 +1,7 @@
-; makeNES Stage C Football engine (NROM / UNROM 512 / MMC3 mapper 4, ca65)
-; Classic Tecmo-style 2-screen horizontal gridiron with Sprite 0 split HUD,
-; play-calling -> snap -> live action -> whistle -> TD loop, 10 staggered actors
-; with OAM rotation, 2.5D parabolic ball arc + shadow, 2P/CPU AI, DMC SFX, and SRAM saves.
+; makeNES Football engine (NROM / UNROM 512 / MMC3 mapper 4, ca65)
+; 2-screen horizontal gridiron with Sprite 0 split HUD, play-calling -> snap -> live action ->
+; whistle -> TD loop, 10 staggered actors with OAM rotation, 2.5D ball arc + shadow,
+; 2P/CPU AI, DMC SFX, and SRAM saves.
 
 .include "config.inc"
 
@@ -306,7 +306,8 @@ nmi:
     lda #>oam
     sta OAMDMA
     lda hud_dirty
-    beq @no_hud
+    cmp #2
+    bne @no_hud
     jsr flush_hud_row
     lda #0
     sta hud_dirty
@@ -331,6 +332,13 @@ irq:
     rti
 
 wait_frame:
+    lda hud_dirty
+    cmp #1
+    bne @wf
+    jsr build_hud_buf
+    lda #2
+    sta hud_dirty
+@wf:
     lda #0
     sta frame_done
 @w:
@@ -638,6 +646,8 @@ start_level:
     lda #0
     sta fb_play
     sta burst_on
+    sta p1_pts
+    sta fb_cpu_pts
     lda #144
     sta los_lo
     lda #0
@@ -751,7 +761,7 @@ draw_field:
     beq @attrs
     jmp @col_loop
 @attrs:
-    ; Write clean attribute tables for NT0 ($23C0) and NT1 ($27C0) using nmi_tmp!
+    ; Write attribute tables for NT0 ($23C0) and NT1 ($27C0) using nmi_tmp
     lda #$23
     ldx #0
     jsr write_field_attrs
@@ -941,7 +951,7 @@ setup_formation:
     cpx #5
     bne @off_set
 
-    ; Place WR1/WR2/OL cleanly at LOS
+    ; Place WR1/WR2/OL at LOS
     lda los_lo
     sta act_x_lo+2
     sta act_x_lo+3
@@ -1082,7 +1092,9 @@ step_live:
     ; Move ball carrier (if offense owns ball)
     lda ball_owner
     cmp #5
-    bcs @air_ball
+    bcc @carrier
+    jmp @air_ball
+@carrier:
     tax
     lda #1
     sta tmp                     ; speed
@@ -1113,6 +1125,19 @@ step_live:
     lda act_x_hi,x
     sbc #0
     sta act_x_hi,x
+    bpl @chk_min_x
+    lda #0
+    sta act_x_hi,x
+    lda #16
+    sta act_x_lo,x
+    jmp @nu
+@chk_min_x:
+    bne @nu
+    lda act_x_lo,x
+    cmp #16
+    bcs @nu
+    lda #16
+    sta act_x_lo,x
 @nu:
     lda joy1_cur
     and #PAD_U
@@ -1168,7 +1193,7 @@ step_live:
 @chk_land:
     lda ball_z
     bpl @routes
-    ; Caught if near WR1/WR2 else incomplete
+    ; Land pass: transfer possession to WR1 (act 2) at landing spot
     lda #0
     sta ball_z
     lda #2
@@ -1210,12 +1235,19 @@ step_live:
     bne @rl
 
 @def_ai:
-    ; Defense (5..9): P2 steers act 5 if JOY2 pressed, else CPU pursues carrier gently
+    ; Defense (5..9): P2 steers act 5 when JOY2 is pressed; otherwise CPU tracks the ball
     lda joy2_cur
     beq @cpu_def
     lda joy2_cur
     and #PAD_R
     beq @p2l
+    lda act_x_hi+5
+    cmp #1
+    bcc @p2r_ok
+    lda act_x_lo+5
+    cmp #224
+    bcs @p2l
+@p2r_ok:
     inc act_x_lo+5
     bne @p2l
     inc act_x_hi+5
@@ -1223,6 +1255,12 @@ step_live:
     lda joy2_cur
     and #PAD_L
     beq @p2u
+    lda act_x_hi+5
+    bne @p2l_ok
+    lda act_x_lo+5
+    cmp #17
+    bcc @p2u
+@p2l_ok:
     lda act_x_lo+5
     bne @p2ld
     dec act_x_hi+5
@@ -1232,12 +1270,19 @@ step_live:
     lda joy2_cur
     and #PAD_U
     beq @p2d
+    lda act_y+5
+    cmp #49
+    bcc @p2d
     dec act_y+5
 @p2d:
     lda joy2_cur
     and #PAD_D
-    beq @chk_td
+    beq @p2_end
+    lda act_y+5
+    cmp #197
+    bcs @p2_end
     inc act_y+5
+@p2_end:
     jmp @chk_td
 
 @cpu_def:
@@ -1268,18 +1313,21 @@ step_live:
 
 @chk_td:
     jsr sync_player_cam
-    ; Touchdown check: ball_owner < 5 and x >= 464 (hi=1, lo>=208)
+    ; Touchdown check: ball_owner < 5 and x >= 464 (hi>=2 or hi==1 && lo>=208)
     lda ball_owner
     cmp #5
     bcc :+
     jmp @chk_end
 :
     lda ball_x_hi
+    cmp #2
+    bcs @is_td
     cmp #1
     bcc @chk_tackle
     lda ball_x_lo
     cmp #208
     bcc @chk_tackle
+@is_td:
     ; TOUCHDOWN!
     lda #PH_TD
     sta fb_phase
@@ -1291,7 +1339,6 @@ step_live:
     clc
     adc #7
     sta p1_pts
-    ldx #2
     jsr add_score_7
 .ifdef MAPPER_4
     lda #15
@@ -1307,22 +1354,27 @@ step_live:
     jmp @chk_end
 
 @chk_tackle:
-    ; Only check tackles after brief snap grace period
+    ; 16-bit signed X delta across the 255/256 seam + Y proximity check
     ldx #5
 @tl:
-    lda act_x_hi,x
-    cmp ball_x_hi
-    bne @tn
     lda act_x_lo,x
     sec
     sbc ball_x_lo
-    bpl @tp
-    eor #$FF
-    clc
-    adc #1
-@tp:
+    sta tmp+0
+    lda act_x_hi,x
+    sbc ball_x_hi
+    beq @dx_pos
+    cmp #$FF
+    bne @tn
+    lda tmp+0
+    cmp #$F6
+    bcc @tn
+    jmp @chk_ty
+@dx_pos:
+    lda tmp+0
     cmp #10
     bcs @tn
+@chk_ty:
     lda act_y,x
     sec
     sbc ball_y
@@ -1375,11 +1427,27 @@ throw_pass:
 step_whistle:
     dec fb_timer
     bne @w_done
-    ; Update LOS to tackled position, advance down
+    ; Update LOS to tackled position; reset down on first down (ball_x >= first_x)
     lda ball_x_lo
     sta los_lo
     lda ball_x_hi
     sta los_hi
+    lda ball_x_lo
+    cmp first_lo
+    lda ball_x_hi
+    sbc first_hi
+    bcc @adv_down
+    lda #1
+    sta fb_down
+    lda los_lo
+    clc
+    adc #80
+    sta first_lo
+    lda los_hi
+    adc #0
+    sta first_hi
+    jmp @next_p
+@adv_down:
     inc fb_down
     lda fb_down
     cmp #5
@@ -1390,6 +1458,10 @@ step_whistle:
     sta los_lo
     lda #0
     sta los_hi
+    lda #224
+    sta first_lo
+    lda #0
+    sta first_hi
     lda fb_cpu_pts
     clc
     adc #3
@@ -1416,7 +1488,13 @@ step_td:
     inc level
     lda level
     cmp #NUM_LEVELS
-    bcs @win_all
+    bcc @next_lvl
+    lda #2
+    sta next_state
+    jsr try_start_cutscene
+    bcc @win_all
+    rts
+@next_lvl:
     lda #1
     sta next_state
     jsr try_start_cutscene
@@ -1433,6 +1511,10 @@ step_td:
     sta los_lo
     lda #0
     sta los_hi
+    lda #224
+    sta first_lo
+    lda #0
+    sta first_hi
     jsr setup_formation
     lda #1
     sta hud_dirty
@@ -1458,9 +1540,29 @@ add_score_7:
 @n:
     dex
     bpl @c
+    ; Update hiscore if score > hiscore
+    ldx #0
+@hs_cmp:
+    lda score,x
+    cmp hiscore,x
+    bcc @hs_done
+    bne @hs_copy
+    inx
+    cpx #4
+    bne @hs_cmp
+    rts
+@hs_copy:
+    ldx #0
+@hs_cl:
+    lda score,x
+    sta hiscore,x
+    inx
+    cpx #4
+    bne @hs_cl
+@hs_done:
     rts
 
-; HUD row 1 ($2020..$203F): "P1 00-00 CPU  Q1 1ST  RUN"
+; HUD row 1 ($2020..$203F): "P1 00-00 CPU  Q1 1D  RUN"
 build_hud_buf:
     ldx #0
     lda #' '
@@ -1535,7 +1637,6 @@ dec2_to_tmp:
     rts
 
 flush_hud_row:
-    jsr build_hud_buf
     lda PPUSTATUS
     lda #$20
     sta PPUADDR
@@ -1705,9 +1806,6 @@ silence_apu:
 
 play_sfx:
     sta sfx_t
-    lda #8
-    sta sfx_p2_t
-    lda sfx_t
     asl
     asl
     clc
@@ -1715,6 +1813,19 @@ play_sfx:
     tax
     lda SFX_TABLE,x
     tay
+    lda #8
+    cpy #$00
+    bne @ch_p2
+    sta sfx_p1_t
+    jmp @ch_w
+@ch_p2:
+    cpy #$04
+    bne @ch_n
+    sta sfx_p2_t
+    jmp @ch_w
+@ch_n:
+    sta sfx_noise_t
+@ch_w:
     lda SFX_TABLE+1,x
     sta $4000,y
     lda SFX_TABLE+2,x

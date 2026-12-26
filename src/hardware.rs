@@ -3,7 +3,6 @@ use crate::palette::{is_legal_color, luminance};
 use crate::validate::CheckResult;
 use serde::Serialize;
 use std::fmt::Write as _;
-use std::fs;
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -95,7 +94,7 @@ pub fn check_crt_safety(palettes: &[u8; 32], hud_y: u8, hud_x_min: u8, hud_x_max
 
 /// Inspect a ROM header and produce flashing steps and hardware compatibility notes.
 pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u8; 32]>) -> Result<FlashGuide, String> {
-    let rom = fs::read(rom_path).map_err(crate::io_err)?;
+    let rom = crate::read_bytes_bounded(rom_path, crate::MAX_ROM_FILE_BYTES)?;
     if rom.len() < 16 || &rom[0..4] != b"NES\x1a" {
         return Err("invalid iNES/NES 2.0 header".into());
     }

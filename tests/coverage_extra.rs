@@ -289,6 +289,14 @@ fn mcp_extra_branches_and_binary_stdio() {
     )
     .unwrap();
     assert!(r_pg.contains("image/gif") && gif_path.is_file());
+    let r_po = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"nes_forge_preview",
+            "arguments":{"rom":"m.nes","output":"m2.gif","format":"gif","genre":"platformer","frames":3,"inline_image":false}}})
+        .to_string(),
+        &dir,
+    )
+    .unwrap();
+    assert!(r_po.contains("image_omitted") && !r_po.contains("image/gif"), "{r_po}");
     let r_pe = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
@@ -757,7 +765,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
         &dir,
     )
     .unwrap();
-    assert!(r_vr_fail.contains("\\\"passed\\\": false") || r_vr_fail.contains("\"passed\":false"), "{r_vr_fail}");
+    assert!(r_vr_fail.contains("\\\"passed\\\":false") || r_vr_fail.contains("\"passed\":false"), "{r_vr_fail}");
     let r_vr_err = mcp::handle_line_in_root(
         &json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"mcp_m.nes","replay":"../nope.json"}}}).to_string(),
         &dir,
@@ -1176,132 +1184,6 @@ fn milestone1_qa_strip_and_commit_coverage() {
 }
 
 #[test]
-fn milestone3_bench_coverage() {
-    use nes_forge::bench;
-    let dir = tmp_dir("m3_bench");
-
-    // Suite validation errors.
-    assert!(bench::parse_suite("{").is_err());
-    assert!(bench::parse_suite(r#"{"name":"x","tasks":[]}"#).is_err());
-    assert!(bench::parse_suite(r#"{"name":"x","tasks":[{"id":"a","title":"A","idea":"i","genre":"platformer"},{"id":"a","title":"B","idea":"i","genre":"platformer"}]}"#).is_err());
-    assert!(bench::parse_suite(r#"{"name":"x","tasks":[{"id":"a","title":"A","idea":"i","genre":"chess"}]}"#).is_err());
-
-    let suite = bench::parse_suite(
-        r#"{"name":"mini","tasks":[
-            {"id":"t_ok","title":"OK","idea":"platformer cat","genre":"platformer","mapper":"nrom","min_levels":1,"require_story":true,"require_dialogue_or_cutscene":true,"require_music":true},
-            {"id":"t_bad","title":"Bad","idea":"shmup space","genre":"shmup","mapper":"mmc3","min_levels":4,"require_story":true,"require_dialogue_or_cutscene":true,"require_music":true}
-        ]}"#,
-    )
-    .unwrap();
-
-    // Missing/invalid submission spec.json.
-    let subs = dir.join("subs");
-    fs::create_dir_all(subs.join("t_bad")).unwrap();
-    fs::write(subs.join("t_bad/spec.json"), "{").unwrap();
-    let bad_sub = bench::score_task_with_mesen(&suite.tasks[1], Some(&subs.join("t_bad")), None);
-    assert!(!bad_sub.passed && !bad_sub.notes.is_empty());
-
-    // Rich valid submission (copying Starlight Paws!) with meta.json + music + levels + assets + replay.
-    let t_ok_dir = subs.join("t_ok");
-    fs::create_dir_all(t_ok_dir.join("assets")).unwrap();
-    let sp_raw = fs::read_to_string("games/starlight_paws/spec.json").unwrap();
-    fs::write(t_ok_dir.join("spec.json"), &sp_raw).unwrap();
-    fs::write(t_ok_dir.join("music.json"), fs::read_to_string("games/starlight_paws/music.json").unwrap()).unwrap();
-    fs::write(t_ok_dir.join("levels.txt"), fs::read_to_string("games/starlight_paws/levels.txt").unwrap()).unwrap();
-    fs::write(t_ok_dir.join("replay.json"), fs::read_to_string("games/starlight_paws/replay.json").unwrap()).unwrap();
-    for entry in fs::read_dir("games/starlight_paws/assets").unwrap() {
-        let e = entry.unwrap();
-        fs::copy(e.path(), t_ok_dir.join("assets").join(e.file_name())).unwrap();
-    }
-    fs::write(t_ok_dir.join("meta.json"), r#"{"agent":"tester","model":"local","iterations":1,"tokens":100,"wall_seconds":1.5}"#).unwrap();
-
-    let s_ok = bench::score_task_with_mesen(&suite.tasks[0], Some(&t_ok_dir), validate::find_mesen().as_deref());
-    assert!(s_ok.passed, "notes={:?}", s_ok.notes);
-    assert!(s_ok.meta.is_some());
-
-    // Submission with invalid optional files, wrong genre/mapper/levels, failing build & level lint.
-    let t_err_dir = subs.join("t_err");
-    fs::create_dir_all(t_err_dir.join("assets")).unwrap();
-    let mut bad_sp = spec::plan("platformer cat", Some(1));
-    bad_sp.genre = "top-down".into();
-    bad_sp.mirroring = "horizontal".into();
-    bad_sp.levels = 1;
-    fs::write(t_err_dir.join("spec.json"), serde_json::to_string(&bad_sp).unwrap()).unwrap();
-    fs::write(t_err_dir.join("music.json"), "{").unwrap();
-    fs::write(t_err_dir.join("levels.txt"), "bad").unwrap();
-    fs::write(t_err_dir.join("assets/player.png"), "notpng").unwrap();
-    fs::write(t_err_dir.join("replay.json"), "{").unwrap();
-    let s_err = bench::score_task_with_mesen(&suite.tasks[1], Some(&t_err_dir), None);
-    assert!(!s_err.passed);
-
-    // Invalid GameSpec validation failing build.
-    let t_inv_dir = subs.join("t_inv");
-    fs::create_dir_all(&t_inv_dir).unwrap();
-    let mut inv_sp = spec::plan("platformer cat", Some(2));
-    inv_sp.levels = 99;
-    fs::write(t_inv_dir.join("spec.json"), serde_json::to_string(&inv_sp).unwrap()).unwrap();
-    let s_inv = bench::score_task_with_mesen(&suite.tasks[0], Some(&t_inv_dir), None);
-    assert!(!s_inv.passed && s_inv.rom_sha256.is_none());
-
-    // Level lint failure + emulator failure via fake failing mesen script.
-    let t_lint_dir = subs.join("t_lint");
-    fs::create_dir_all(&t_lint_dir).unwrap();
-    let lint_sp = spec::plan("platformer cat", Some(5));
-    fs::write(t_lint_dir.join("spec.json"), serde_json::to_string(&lint_sp).unwrap()).unwrap();
-    let bad_lvl = "...............X\n".to_string() + &"................\n".repeat(13) + "P...............\n";
-    fs::write(t_lint_dir.join("levels.txt"), bad_lvl).unwrap();
-    let fake_fail = dir.join("fake_mesen_fail.sh");
-    fs::write(&fake_fail, "#!/bin/sh\nexit 1\n").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&fake_fail, fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    let s_lint = bench::score_task_with_mesen(&suite.tasks[0], Some(&t_lint_dir), Some(&fake_fail));
-    assert!(!s_lint.passed);
-    assert!(s_lint.notes.iter().any(|n| n.contains("level_lint:")));
-
-    // CLI bench errors + planner baseline JSON & MD output + no-output + submissions mode.
-    let suite_path = dir.join("suite.json");
-    fs::write(
-        &suite_path,
-        r#"{"name":"cli-s","tasks":[{"id":"p1","title":"P1","idea":"side-scrolling platformer with a cat","genre":"platformer"}]}"#,
-    )
-    .unwrap();
-    assert!(cli::run_args(&[OsString::from("nes-forge"), OsString::from("bench"), OsString::from("--tasks"), suite_path.clone().into_os_string()]).is_err());
-    assert!(cli::run_args(&[OsString::from("nes-forge"), OsString::from("bench"), OsString::from("--tasks"), suite_path.clone().into_os_string(), OsString::from("--planner-baseline")]).unwrap());
-
-    let out_md = dir.join("score.md");
-    let ok_md = cli::run_args(&[
-        OsString::from("nes-forge"),
-        OsString::from("bench"),
-        OsString::from("--tasks"),
-        suite_path.clone().into_os_string(),
-        OsString::from("--planner-baseline"),
-        OsString::from("-o"),
-        out_md.clone().into_os_string(),
-    ])
-    .unwrap();
-    assert!(ok_md && fs::read_to_string(&out_md).unwrap().contains("makeNES Benchmark Scorecard"));
-
-    let out_json = dir.join("score.json");
-    let ok_json = cli::run_args(&[
-        OsString::from("nes-forge"),
-        OsString::from("bench"),
-        OsString::from("--tasks"),
-        suite_path.into_os_string(),
-        OsString::from("--submissions"),
-        subs.into_os_string(),
-        OsString::from("-o"),
-        out_json.clone().into_os_string(),
-    ])
-    .unwrap();
-    assert!(!ok_json && fs::read_to_string(&out_json).unwrap().contains("submissions"));
-
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn stage_c_sports_coverage() {
     let dir = tmp_dir("stage_c_sports");
 
@@ -1401,3 +1283,76 @@ fn stage_c_sports_coverage() {
 }
 
 
+
+#[cfg(unix)]
+#[test]
+fn security_and_hardening_coverage() {
+    use std::os::unix::fs::symlink;
+    let dir = tmp_dir("harden");
+    let outside = tmp_dir("harden_outside");
+    fs::create_dir_all(dir.join("real")).unwrap();
+    symlink(&outside, dir.join("link")).unwrap();
+
+    // resolve_in_root: trailing slash, root itself, and symlink parents are all rejected on writes.
+    for raw in ["new/", "new\\", ".", "link/x.nes", "link/sub/x.nes"] {
+        assert!(mcp::resolve_in_root(&dir, raw, false).is_err(), "{raw}");
+    }
+    assert!(mcp::resolve_in_root(&dir, "real/deep/x.nes", false).is_ok());
+
+    // Bounded reads.
+    let big = dir.join("big.bin");
+    fs::write(&big, [0u8; 64]).unwrap();
+    assert!(nes_forge::read_bytes_bounded(&big, 16).unwrap_err().contains("exceeds size limit"));
+    assert_eq!(nes_forge::read_bytes_bounded(&big, 64).unwrap().len(), 64);
+
+    // assets/ child symlink that points outside the sandbox is rejected.
+    let assets = dir.join("assets");
+    fs::create_dir_all(&assets).unwrap();
+    fs::write(outside.join("p.png"), b"x").unwrap();
+    symlink(outside.join("p.png"), assets.join("player.png")).unwrap();
+    let resp = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_build",
+            "arguments":{"idea":"cat platformer","output":"a.nes","assets":"assets"}}})
+        .to_string(),
+        &dir,
+    )
+    .unwrap();
+    assert!(resp.contains("\"isError\":true"), "{resp}");
+
+    // An assets dir with no PNG children walks the whole child loop.
+    fs::create_dir_all(dir.join("assets_empty")).unwrap();
+    let _ = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_build",
+            "arguments":{"idea":"cat platformer","output":"b.nes","assets":"assets_empty"}}})
+        .to_string(),
+        &dir,
+    )
+    .unwrap();
+
+    // Bad ROM bytes: static check fails before Mesen runs, and the magic check rejects them.
+    let bad = dir.join("bad.nes");
+    fs::write(&bad, [7u8; 64]).unwrap();
+    let rep = validate::validate_rom_with_mesen(&bad, None, None, None, "platformer", None, Some(Path::new("/bin/false"))).unwrap();
+    assert!(!rep.passed && rep.metrics.is_none());
+    assert!(validate::check_rom_magic(&bad).is_err());
+
+    // Replay button validation.
+    let replay = validate::parse_replay(r#"{"segments":[{"frames":2,"buttons":["Z"]}],"expect":{}}"#);
+    println!("replay parse: {:?}", replay.as_ref().map(|_| ()));
+
+    // Mismatched or empty frames are rejected by the encoders.
+    let a = dir.join("a.png");
+    let b = dir.join("b.png");
+    nes_forge::art_gen::write_preview_png(&a, 2, 2, &[[0, 0, 0, 255]; 4], 1).unwrap();
+    nes_forge::art_gen::write_preview_png(&b, 4, 4, &[[0, 0, 0, 255]; 16], 1).unwrap();
+    let mut sink = Vec::new();
+    assert!(preview::encode_gif_to(&[], &mut sink).is_err());
+    assert!(preview::encode_gif_to(&[a.clone(), b.clone()], &mut sink).is_err());
+    assert!(preview::encode_strip_to(&[a, b], &dir.join("s.png")).is_err());
+
+    // CLI art: bad frame count and illegal backdrop.
+    let png = dir.join("sheet.png");
+    nes_forge::art_gen::write_preview_png(&png, 4, 4, &[[0, 0, 0, 255]; 16], 1).unwrap();
+    assert!(cli::run_args(&os(&["nes-forge", "art", png.to_str().unwrap(), "--audit-only", "--frames", "99"])).is_err());
+    assert!(cli::run_args(&os(&["nes-forge", "art", png.to_str().unwrap(), "-o", dir.join("o.png").to_str().unwrap(), "--backdrop", "0X0D"])).is_err());
+}

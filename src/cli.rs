@@ -1,5 +1,5 @@
 //! CLI command parsing and dispatch (separated from `main.rs` for full test coverage).
-use crate::{art, art_gen, bench, build, hardware, level, mcp, png_import, preview, spec, validate};
+use crate::{art, art_gen, build, hardware, level, mcp, png_import, preview, spec, validate};
 use clap::{Parser, Subcommand};
 use std::ffi::OsString;
 use std::fs;
@@ -131,17 +131,6 @@ enum Commands {
     Mcp {
         #[arg(long)]
         root: Option<PathBuf>,
-    },
-    /// Score starter-planner baseline or agent submissions against a benchmark task suite
-    Bench {
-        #[arg(long)]
-        tasks: PathBuf,
-        #[arg(long, conflicts_with = "planner_baseline")]
-        submissions: Option<PathBuf>,
-        #[arg(long, conflicts_with = "submissions")]
-        planner_baseline: bool,
-        #[arg(long, short)]
-        output: Option<PathBuf>,
     },
 }
 
@@ -323,10 +312,10 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
         Commands::Flash { rom, target, dbg, json } => {
             let tgt = hardware::FlashTarget::parse(&target)?;
             let dbg_text = match dbg {
-                Some(ref p) => read_text(p).ok(),
+                Some(ref p) => Some(read_text(p)?),
                 None => crate::dbg_path_for(&rom).and_then(|p| read_text(&p).ok()),
             };
-            let raw_rom = fs::read(&rom).ok();
+            let raw_rom = crate::read_bytes_bounded(&rom, crate::MAX_ROM_FILE_BYTES).ok();
             let pals = match (raw_rom.as_deref(), dbg_text.as_deref()) {
                 (Some(r), Some(d)) => validate::extract_rom_palettes(r, d),
                 _ => None,
@@ -343,6 +332,9 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             let anchor_val = art_gen::Anchor::parse(&anchor)?;
             if audit_only {
                 let (w, h, rgba) = png_import::load_png_rgba(&input)?;
+                if frames == 0 || (w as usize) < frames {
+                    return Err(format!("invalid frame count {frames} for {w}x{h} image"));
+                }
                 let audit = art_gen::audit_rgba(w, h, frames, &rgba, anchor_val);
                 if let Some(ref p) = preview_path {
                     art_gen::write_preview_png(p, w, h, &rgba, scale)?;
@@ -367,8 +359,17 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             let backdrop_byte = backdrop
                 .as_deref()
                 .map(|s| {
-                    let clean = s.trim().strip_prefix('$').or_else(|| s.trim().strip_prefix("0x")).unwrap_or(s.trim());
-                    u8::from_str_radix(clean, 16).map_err(|_| format!("invalid backdrop hex '{s}'"))
+                    let t = s.trim();
+                    let clean = t
+                        .strip_prefix('$')
+                        .or_else(|| t.strip_prefix("0x"))
+                        .or_else(|| t.strip_prefix("0X"))
+                        .unwrap_or(t);
+                    let v = u8::from_str_radix(clean, 16).map_err(|_| format!("invalid backdrop hex '{s}'"))?;
+                    if !crate::palette::is_legal_color(v) {
+                        return Err(format!("illegal NES backdrop color ${v:02X}"));
+                    }
+                    Ok(v)
                 })
                 .transpose()?;
             let opts = art_gen::ArtOptions {
@@ -413,26 +414,6 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             let stdout = io::stdout();
             mcp::serve_in_root(&mut stdin.lock(), &mut stdout.lock(), &root_dir)?;
             Ok(true)
-        }
-        Commands::Bench { tasks, submissions, planner_baseline, output } => {
-            if !planner_baseline && submissions.is_none() {
-                return Err("provide either --planner-baseline or --submissions <dir>".into());
-            }
-            let suite = bench::parse_suite(&read_text(&tasks)?)?;
-            let rep = bench::run_suite_with_mesen(&suite, submissions.as_deref(), validate::find_mesen().as_deref());
-            println!("Benchmark '{}': {}/{} passed (mean {:.1}/100)", rep.suite_name, rep.tasks_passed, rep.tasks_total, rep.mean_score);
-            for r in &rep.results {
-                println!("  [{}] {}: {}/100 (spec={} build={} emu={} replay={})", if r.passed { "PASS" } else { "FAIL" }, r.task_id, r.total_points, r.spec_points, r.build_points, r.emu_points, r.replay_points);
-            }
-            if let Some(ref p) = output {
-                let text = if p.extension().and_then(|e| e.to_str()) == Some("md") {
-                    bench::format_bench_markdown(&rep)
-                } else {
-                    serde_json::to_string_pretty(&rep).unwrap()
-                };
-                write_bytes(p, text.as_bytes())?;
-            }
-            Ok(rep.tasks_passed == rep.tasks_total)
         }
     }
 }

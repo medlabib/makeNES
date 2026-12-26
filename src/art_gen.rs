@@ -82,7 +82,11 @@ pub fn parse_palette_hex(s: &str) -> Result<[u8; 3], String> {
     }
     let mut out = [0u8; 3];
     for (i, part) in parts.iter().enumerate() {
-        let cleaned = part.strip_prefix('$').or_else(|| part.strip_prefix("0x")).unwrap_or(part);
+        let cleaned = part
+            .strip_prefix('$')
+            .or_else(|| part.strip_prefix("0x"))
+            .or_else(|| part.strip_prefix("0X"))
+            .unwrap_or(part);
         let v = u8::from_str_radix(cleaned, 16).map_err(|_| format!("invalid hex color '{part}'"))?;
         if !is_legal_color(v) {
             return Err(format!("illegal NES palette color ${v:02X}"));
@@ -301,13 +305,14 @@ pub fn normalize_frames(in_w: u32, in_h: u32, rgba: &[[u8; 4]], opts: &ArtOption
 /// Inspect a native-resolution sprite/tile PNG for NES palette discipline, grounding, orphans, and tiling.
 pub fn audit_rgba(width: u32, height: u32, frames: usize, rgba: &[[u8; 4]], anchor: Anchor) -> ArtAudit {
     let (wu, hu) = (width as usize, height as usize);
-    let slot_w = wu / frames.max(1);
+    let frames = frames.clamp(1, wu.max(1));
+    let slot_w = wu / frames;
     let mut colors = BTreeSet::new();
     let mut opaque = 0usize;
     let mut orphan_pixels = 0usize;
     let mut grounded = true;
 
-    for f in 0..frames.max(1) {
+    for f in 0..frames {
         let ox = f * slot_w;
         let mut frame_bottom = false;
         for y in 0..hu {
@@ -338,8 +343,8 @@ pub fn audit_rgba(width: u32, height: u32, frames: usize, rgba: &[[u8; 4]], anch
     let mut seamless_edges = true;
     if anchor == Anchor::Full {
         let mut mismatch = 0usize;
-        let total = frames.max(1) * (hu + slot_w);
-        for f in 0..frames.max(1) {
+        let total = frames * (hu + slot_w);
+        for f in 0..frames {
             let ox = f * slot_w;
             for y in 0..hu {
                 if rgba[y * wu + ox] != rgba[y * wu + ox + slot_w - 1] {
@@ -373,7 +378,7 @@ pub fn audit_rgba(width: u32, height: u32, frames: usize, rgba: &[[u8; 4]], anch
     if anchor == Anchor::Full && !seamless_edges {
         warnings.push("tile edges do not wrap seamlessly".into());
     }
-    ArtAudit { width, height, frames: frames.max(1), nes_colors, fill_ratio, grounded, orphan_pixels, seamless_edges, warnings }
+    ArtAudit { width, height, frames, nes_colors, fill_ratio, grounded, orphan_pixels, seamless_edges, warnings }
 }
 
 /// Load a PNG file and normalize it into NES-ready pixel art.
@@ -393,6 +398,7 @@ pub fn write_rgba_png(path: &Path, width: u32, height: u32, rgba: &[[u8; 4]]) ->
     let mut enc = png::Encoder::new(file, width, height);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);
+    enc.set_compression(png::Compression::Best);
     let mut writer = enc.write_header().map_err(png_enc_err)?;
     let mut raw = Vec::with_capacity(rgba.len() * 4);
     for p in rgba {

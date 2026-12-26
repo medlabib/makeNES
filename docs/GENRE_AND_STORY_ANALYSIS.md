@@ -2,9 +2,11 @@
 
 This document compares four classic NES game genres (football, basketball, racing, and 1v1 fighting) and classic NES storytelling against what makeNES currently supports. It tracks exact 6502, PPU, APU, and mapper constraints and lays out a staged roadmap for extending the engines.
 
-## Current makeNES Baseline
+> **Status:** This is the original gap analysis. The baseline below describes the project before Stages A, B, and C. Those stages have since shipped: the storytelling runtime, the `racing`, `fighting`, and `pseudo3d` engines with MMC3 support, and the `football` and `basketball` engines. All eight genres now build. See `docs/wiki/Genre-and-Story-Roadmap.md` for current status.
 
-makeNES currently targets three genres using two mappers:
+## Original Baseline
+
+At the time of writing, makeNES targeted three genres using two mappers:
 
 | Area | Current State |
 |---|---|
@@ -15,7 +17,7 @@ makeNES currently targets three genres using two mappers:
 | Input | Single active controller (`JOY1`); alternating 2-player mode uses a turn flag rather than simultaneous reads |
 | HUD | Static background row 0 tiles (score, lives, items, stage) |
 | Audio | 4-channel APU engine (Pulse 1, Pulse 2, Triangle, Noise) playing 3 songs (`main`, `alt`, `boss`); no DMC sample channel (`$4010-$4013`) |
-| Narrative | 3 single-line fields (`story_line`, `npc_text`, `ending_text`), each capped at 28 characters using the 41-glyph 5x7 font (`0-9`, `A-Z`, space, `!`, `-`, `.`, `:`, `'`) |
+| Narrative | 3 single-line fields (`story_line`, `npc_text`, `ending_text`), each capped at 28 characters using the 5x7 font (`0-9`, `A-Z`, space, `!`, `-`, `.`, `:`, `'`; `?` and `,` were added later) |
 | Persistence | None; no battery-backed PRG-RAM (`$6000-$7FFF`) and no password system |
 
 ---
@@ -136,7 +138,7 @@ Games from 1986 to 1993 told distinct stories inside strict kilobyte budgets by 
 | Dialogue lookup | One static `npc_text` per ROM | Per-room and per-NPC string pointer table (`NPC_TEXT_LO/HI`) |
 | Progression state | Keys and collected item counters only | 64-bit event-flag bitfield (`story_flags[8]`) gating NPC lines, doors, and bosses |
 | Cutscenes | Title screen, dialog bar, victory screen | Between-stage `ST_CUTSCENE` state with letterbox borders, speaker portrait tiles, and song triggers |
-| Font coverage | 41 uppercase glyphs (`0-9`, `A-Z`, space, `!`, `-`, `.`, `:`, `'`) | Missing `?` and `,` in built-in `art::FONT` (use `!`, `.`, or add 2 glyphs later) |
+| Font coverage | 41 uppercase glyphs (`0-9`, `A-Z`, space, `!`, `-`, `.`, `:`, `'`) | Missing `?` and `,` (added later; the font now has 43 glyphs) |
 | Endings and saves | Single `ending_text` | Multiple endings keyed to clear time, items, or continues; battery SRAM or password save |
 
 For writing tight scripts with the current fields and planning multi-beat cutscenes, see [skills/nes-storytelling/SKILL.md](../skills/nes-storytelling/SKILL.md).

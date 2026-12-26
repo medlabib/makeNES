@@ -64,15 +64,6 @@ cargo run -- preview out.nes -o strip.png --format strip --replay replay.json --
 cargo run -- preview out.nes -o preview.gif --genre shmup --frames 24
 ```
 
-## `bench`
-
-Score the built-in starter-planner baseline or a directory of AI agent submissions against a standardized task suite using a deterministic 100-point rubric.
-
-```bash
-cargo run -- bench --tasks bench/tasks.json --planner-baseline -o bench/baseline_scorecard.md
-cargo run -- bench --tasks bench/tasks.json --submissions path/to/run -o scorecard.json
-```
-
 ## `flash`
 
 Print flash-cart instructions and CRT checks (`everdrive`, `inlretro`, `nesmaker`, `powerpak`).

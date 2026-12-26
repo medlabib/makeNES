@@ -323,7 +323,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     for (i, art_str) in metatile_art.iter().enumerate() {
         let mt_id = i + 1;
         let quads = if mt_id == 6
-            && !matches!(spec.genre.as_str(), "football" | "basketball")
+            && matches!(spec.genre.as_str(), "platformer" | "top-down")
             && overrides.and_then(|o| o.item_tiles).is_some()
         {
             overrides.unwrap().item_tiles.unwrap()

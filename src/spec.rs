@@ -217,7 +217,7 @@ fn parse_number(w: &str) -> Option<u8> {
     }
 }
 
-/// Deterministic idea -> GameSpec across all 3 genres and both mappers.
+/// Deterministic idea -> GameSpec across all 8 genres and 3 mappers.
 pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
     let lower = idea.to_lowercase();
     let words: Vec<String> =
@@ -328,7 +328,11 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
     if words.iter().any(|w| ["mmc3", "mapper4", "txrom"].contains(&w.as_str())) || lower.contains("mapper 4") {
         s.mapper = "mmc3".into();
         s.notes.push("selected MMC3 (mapper 4) with scanline IRQs, CHR banking, and battery PRG-RAM".into());
-    } else if s.levels > 4 || words.iter().any(|w| ["unrom", "unrom512", "mapper30"].contains(&w.as_str())) || lower.contains("mapper 30") {
+    } else if s.genre != "pseudo3d"
+        && ((s.levels > 4 && s.mapper == "nrom")
+            || words.iter().any(|w| ["unrom", "unrom512", "mapper30"].contains(&w.as_str()))
+            || lower.contains("mapper 30"))
+    {
         s.mapper = "unrom512".into();
         s.notes.push("selected UNROM 512 (mapper 30) with CHR-RAM".into());
     }

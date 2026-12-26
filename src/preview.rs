@@ -1,6 +1,6 @@
-//! PNG screenshot and animated GIF preview capture via headless Mesen 2.
+//! PNG screenshot, animated GIF, and contact-sheet strip capture via headless Mesen 2.
 use crate::png_import::load_png_rgba;
-use crate::validate::{find_mesen, mesen_command, ReplaySpec};
+use crate::validate::{check_rom_magic, find_mesen, mesen_command, validate_replay_buttons, ReplaySpec};
 use gif::{Encoder, Frame, Repeat};
 use std::fmt::Write as _;
 use std::fs::{self, File};
@@ -36,9 +36,10 @@ pub struct PreviewOutput {
     pub bytes: usize,
 }
 
-fn build_preview_lua(out_dir: &Path, genre: &str, count: usize, replay: Option<&ReplaySpec>) -> String {
+fn build_preview_lua(out_dir: &Path, genre: &str, count: usize, replay: Option<&ReplaySpec>) -> Result<String, String> {
     let start_cap = 36usize;
     let (step, end_frame, input_body) = if let Some(rep) = replay {
+        validate_replay_buttons(rep)?;
         let total = rep.frames as usize;
         let span = total.saturating_sub(start_cap);
         let st = (span / count.max(1)).max(1);
@@ -87,7 +88,7 @@ emu.addEventCallback(function()
 end, emu.eventType.endFrame)
 "#
     );
-    lua
+    Ok(lua)
 }
 
 fn gif_err(e: gif::EncodingError) -> String {
@@ -95,11 +96,20 @@ fn gif_err(e: gif::EncodingError) -> String {
 }
 
 pub fn encode_gif_to(frame_paths: &[PathBuf], writer: &mut dyn std::io::Write) -> Result<(), String> {
-    let (w, h, _) = load_png_rgba(&frame_paths[0])?;
+    let first = frame_paths.first().ok_or("no frames to encode")?;
+    let (w, h, first_rgba) = load_png_rgba(first)?;
     let mut encoder = Encoder::new(writer, w as u16, h as u16, &[]).map_err(gif_err)?;
     encoder.set_repeat(Repeat::Infinite).map_err(gif_err)?;
-    for fp in frame_paths {
-        let (_, _, rgba) = load_png_rgba(fp)?;
+    for (idx, fp) in frame_paths.iter().enumerate() {
+        let rgba = if idx == 0 {
+            first_rgba.clone()
+        } else {
+            let (fw, fh, px) = load_png_rgba(fp)?;
+            if (fw, fh) != (w, h) {
+                return Err(format!("frame {idx} size {fw}x{fh} does not match {w}x{h}"));
+            }
+            px
+        };
         let mut flat: Vec<u8> = rgba.into_iter().flatten().collect();
         let mut frame = Frame::from_rgba_speed(w as u16, h as u16, &mut flat, 10);
         frame.delay = 7; // ~70ms per frame (~14 fps)
@@ -110,7 +120,8 @@ pub fn encode_gif_to(frame_paths: &[PathBuf], writer: &mut dyn std::io::Write) -
 
 /// Pack captured frames into a 4-column nearest-neighbor 2x downscaled PNG contact sheet.
 pub fn encode_strip_to(frame_paths: &[PathBuf], output_path: &Path) -> Result<(), String> {
-    let (w, h, _) = load_png_rgba(&frame_paths[0])?;
+    let first = frame_paths.first().ok_or("no frames to encode")?;
+    let (w, h, first_rgba) = load_png_rgba(first)?;
     let cw = (w / 2).max(1) as usize;
     let ch = (h / 2).max(1) as usize;
     let border = 2usize;
@@ -120,7 +131,15 @@ pub fn encode_strip_to(frame_paths: &[PathBuf], output_path: &Path) -> Result<()
     let out_h = rows * ch + (rows + 1) * border;
     let mut canvas = vec![[16u8, 16, 24, 255]; out_w * out_h];
     for (idx, fp) in frame_paths.iter().enumerate() {
-        let (_, _, rgba) = load_png_rgba(fp)?;
+        let rgba = if idx == 0 {
+            first_rgba.clone()
+        } else {
+            let (fw, fh, px) = load_png_rgba(fp)?;
+            if (fw, fh) != (w, h) {
+                return Err(format!("frame {idx} size {fw}x{fh} does not match {w}x{h}"));
+            }
+            px
+        };
         let col = idx % 4;
         let row = idx / 4;
         let ox = border + col * (cw + border);
@@ -169,6 +188,7 @@ pub fn capture_preview_with_replay(
     mesen: Option<&Path>,
 ) -> Result<PreviewOutput, String> {
     let mesen = mesen.ok_or_else(|| "Mesen 2 not found (set MESEN_BIN or install to ~/tools/mesen/Mesen)".to_string())?;
+    check_rom_magic(rom_path)?;
     let count = match format {
         PreviewFormat::Png => 1,
         PreviewFormat::Gif => frames.clamp(2, 60),
@@ -180,7 +200,8 @@ pub fn capture_preview_with_replay(
     let tmpdir = crate::make_private_temp_dir("nes_forge_prev")?;
     let lua_path = tmpdir.join("preview.lua");
     let xdg_dir = tmpdir.join("xdg");
-    fs::write(&lua_path, build_preview_lua(&tmpdir, genre, count, replay)).map_err(crate::io_err)?;
+    let lua_src = build_preview_lua(&tmpdir, genre, count, replay)?;
+    fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
     let run = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
         .output()

@@ -1,4 +1,4 @@
-; makeNES compact 16x32 1v1 fighting engine (NROM or UNROM 512 / mapper 30, ca65)
+; makeNES compact 16x32 1v1 fighting engine (NROM, UNROM 512 / mapper 30, or MMC3 / mapper 4, ca65)
 ; Simultaneous 2P (JOY1/JOY2) + CPU ladder AI, variable 16x32 metasprites + OAM rotation,
 ; ROM frame-data combat tables, separate pushbox/hurtbox/hitbox AABBs,
 ; 8-frame motion input ring buffer (quarter-circle fireball), hitstop + impact sparks,

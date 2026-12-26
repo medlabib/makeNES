@@ -1,4 +1,4 @@
-; Stage B MMC3 (Mapper 4 / TxROM) hardware runtime:
+; MMC3 (Mapper 4 / TxROM) hardware runtime:
 ; - Bank switching ($8000/$8001) for 8 KB PRG banks and 1 KB / 2 KB CHR-ROM banks
 ; - Scanline IRQ counter ($C000/$C001/$E000/$E001)
 ; - Battery-backed PRG-RAM ($6000-$7FFF) checksummed save/load
@@ -87,7 +87,6 @@ mmc3_arm_irq:
     sta MMC3_IRQ_LATCH
     sta MMC3_IRQ_RELOAD
     sta MMC3_IRQ_EN
-    cli
     rts
 
 ; Disable and acknowledge MMC3 scanline IRQ
@@ -95,7 +94,7 @@ mmc3_dis_irq:
     sta MMC3_IRQ_DIS
     rts
 
-; Save hiscore[4], level, and story_flags[8] to battery PRG-RAM ($6000-$6012) with checksum.
+; Save hiscore[4], level, and story_flags[8] to battery PRG-RAM ($6000-$600F) with checksum.
 sram_save:
     lda #$4D                    ; 'M'
     sta SRAM_BASE+0

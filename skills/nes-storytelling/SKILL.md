@@ -19,14 +19,14 @@ For Football, Basketball, Racing, and 1v1 Fighting blueprints, see `skills/nes-a
 
 ## 1. Narrative Fields in `GameSpec` JSON
 
-makeNES validates all text against the 41-glyph 5x7 font in `src/art.rs` (`space`, `0-9`, `A-Z`, `!`, `-`, `.`, `:`, `'`) and enforces a `1..=28` character limit. That width leaves a 2-tile safe margin on each side of the 32-column NES nametable.
+makeNES validates all text against the 43-glyph 5x7 font in `src/art.rs` (`space`, `0-9`, `A-Z`, `!`, `-`, `.`, `:`, `'`, `?`, `,`) and enforces a `1..=28` character limit. That width leaves a 2-tile safe margin on each side of the 32-column NES nametable.
 
 | Field | Engine(s) | Where Displayed | Purpose |
 |---|---|---|---|
-| `title` | All 3 | Title screen header | Game name |
-| `story_line` | All 3 | Title screen under title | Premise or stake in 3 to 5 words |
+| `title` | All 8 | Title screen header | Game name |
+| `story_line` | All 8 | Title screen under title | Premise or stake in 3 to 5 words |
 | `npc_text` | `top-down` | Bottom dialog box (`ST_DIALOG`, rows 24 to 27) | Hint, lore line, or key/door clue |
-| `ending_text` | All 3 | Victory screen (`ST_END`) | Payoff echoing `story_line` |
+| `ending_text` | All 8 | Victory screen (`ST_END`) | Payoff echoing `story_line` |
 
 ### Character Restrictions
 
@@ -85,7 +85,7 @@ python3 skills/nes-storytelling/scripts/story_check.py --script story.json
 
 ## 3. Environmental and Musical Storytelling
 
-- **Palette arcs (`level_themes`):** Shift mood per stage (`grass` -> `sunset` -> `twilight` -> `cave` -> `castle` -> `citadel`). Cool dark blues signal danger; warm amber highlights safe rooms or torches.
+- **Palette arcs (`level_themes`):** Shift mood per stage (`grass` -> `snow` -> `night` -> `cave` -> `castle` -> `citadel`). Cool dark blues signal danger; warm amber highlights safe rooms or torches.
 - **3-song soundtrack (`music.json`):**
   - `main`: exploratory or heroic (`tempo` 7 to 10)
   - `alt`: mid-game tension for deeper rooms or later stages

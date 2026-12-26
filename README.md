@@ -54,7 +54,7 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 
 ## Example Games
 
-All eight showcase titles below are regression-tested in CI (`showcase_games_regression`) with custom assets, custom music, deterministic controller replays, and portable SHA-256 validation reports.
+All eight example games below are regression-tested in CI (`showcase_games_regression`) with custom assets, custom music, deterministic controller replays, and portable SHA-256 validation reports.
 
 **Download prebuilt ROMs:** grab individual `.nes` files or `makeNES_showcase_roms.zip` (with `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest). ROM binaries are attached to releases rather than committed to git.
 
@@ -139,9 +139,8 @@ All eight showcase titles below are regression-tested in CI (`showcase_games_reg
 - Agent tooling (`src/mcp.rs`, `skills/`, `.claude-plugin/plugin.json`): sandboxed MCP server (protocol `2026-07-28` plus legacy clients) and 7 skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-qa`, `nes-storytelling` (with `story_check.py`), and `nes-arcade-genres`.
 - Verification scope:
   - **Rust compiler & validator (`src/`)**: 100.00% line and function coverage enforced in CI via `llvm-cov`, plus `cargo clippy --all-targets -- -D warnings`.
-  - **6502 engines & showcase games (`asm/`, `games/`)**: verified via static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage percentages apply to Rust code in `src/`, not 6502 instruction coverage.
+  - **6502 engines & example games (`asm/`, `games/`)**: verified via static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage percentages apply to Rust code in `src/`, not 6502 instruction coverage.
   - **Interactive playtests**: scripted Mesen 2 play sessions and a visual frame audit (attribute tables, nametable seams, sprite alignment, AI lap progress, HUD readability) are documented in [skills/nes-game-qa/SKILL.md](skills/nes-game-qa/SKILL.md). These passes caught and fixed 7 engine bugs in `racing`, `pseudo3d`, and `fighting`, 3 in `top-down` and `shmup`, and the `mt_id == 6` collectible overwrite + court palette bug in `football`/`basketball`.
-  - **Agent benchmark suite**: standardized multi-genre prompts and a deterministic 100-point rubric (`nes-forge bench --tasks bench/tasks.json`) live in [bench/README.md](bench/README.md), with starter-planner results in [bench/baseline_scorecard.md](bench/baseline_scorecard.md) (`8/8` passed, mean `85.8/100`).
   - **Physical NES hardware**: emulator validation confirms ROM format, timing budgets, and mapper behavior in Mesen 2, which is distinct from physical console testing; see [docs/HARDWARE.md](docs/HARDWARE.md) for the hardware verification checklist.
 
 For the full roadmap and architectural breakdown, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md) and [docs/wiki/Genre-and-Story-Roadmap.md](docs/wiki/Genre-and-Story-Roadmap.md).
@@ -177,7 +176,7 @@ cargo run -- art raw_strip.png -o assets/player.png \
   --width 16 --height 16 --frames 3 --strip-bg --anchor bottom \
   --palette 20,27,0F --preview player_6x.png --scale 6
 
-# Validate GameSpec text fields against the 41-glyph 5x7 font
+# Validate GameSpec text fields against the 43-glyph 5x7 font
 python3 skills/nes-storytelling/scripts/story_check.py --spec games/crypt_of_embers/spec.json
 
 # Capture PNG/GIF previews, print flash guides, or start the MCP server

@@ -18,10 +18,9 @@ All eight game engines and shared runtime includes are 6502 assembly (`ca65`/`ld
 | `build.rs` | Linker config generator (`nrom`, `unrom512`, `mmc3`), `data.inc`/`config.inc` emitter, `ca65`/`ld65` runner, SHA-256 hashing |
 | `validate.rs` | Static iNES/NES 2.0/MMC3 checks, `.dbg` parser, headless Mesen 2 harness (Port 1 + Port 2, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_ball_flight`, `emu_shot_arc`, `emu_dmc_audio`), `ReplaySpec`/`validate_replay` |
 | `preview.rs` | Mesen 2 PNG/GIF/strip frame capture and encoder across all 8 genres |
-| `bench.rs` | Deterministic 100-point AI agent benchmark runner (`nes-forge bench`) |
 | `hardware.rs` | Flash-cart guides (`everdrive`, `inlretro`, `nesmaker`, `powerpak`) for Mappers 0, 4, and 30, plus CRT checks |
 | `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server (`music`, `replay`, `strip`, all 8 genres) |
-| `cli.rs` | `clap` CLI subcommand parser and dispatcher (`--music`, `--replay`, `--commit`, `bench`) |
+| `cli.rs` | `clap` CLI subcommand parser and dispatcher (`--music`, `--replay`, `--commit`) |
 
 ## Mappers and Memory Layout
 

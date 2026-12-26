@@ -1,7 +1,7 @@
-; makeNES Stage C Basketball engine (NROM / UNROM 512 / MMC3 mapper 4, ca65)
-; Classic Double Dribble-style 2-screen oblique 2.5D 3v3 court with Sprite 0 split HUD,
-; possession/passing/steal/switch, shot meter + rim bounce + paint dunk (MMC3 Bank 15),
-; 2P/CPU AI, 24s shot clock, DMC whistle/crowd SFX, and SRAM saves.
+; makeNES Basketball engine (NROM / UNROM 512 / MMC3 mapper 4, ca65)
+; 2-screen oblique 2.5D 3v3 court with Sprite 0 split HUD, dribble/passing/defender switch,
+; shot meter + rim bounce + paint dunk (MMC3 Bank 15), 2P/CPU AI, 24s shot clock,
+; DMC whistle/crowd SFX, and SRAM saves.
 
 .include "config.inc"
 
@@ -300,7 +300,8 @@ nmi:
     lda #>oam
     sta OAMDMA
     lda hud_dirty
-    beq @no_hud
+    cmp #2
+    bne @no_hud
     jsr flush_hud_row
     lda #0
     sta hud_dirty
@@ -325,6 +326,13 @@ irq:
     rti
 
 wait_frame:
+    lda hud_dirty
+    cmp #1
+    bne @wf
+    jsr build_hud_buf
+    lda #2
+    sta hud_dirty
+@wf:
     lda #0
     sta frame_done
 @w:
@@ -1075,7 +1083,7 @@ play_frame:
     bcs @dribble
     sta act_y,x
 @dribble:
-    ; Gentle bouncing ball_z while dribbling
+    ; Triangle-wave ball_z bounce while dribbling
     lda frame
     and #15
     cmp #8
@@ -1117,13 +1125,13 @@ play_frame:
 @rel_a:
     lda bb_charging
     beq @def_ai
-    ; Release A: launch 2.5D parabolic shot (or dunk if inside the paint x>=416!)
+    ; Release A: launch 2.5D parabolic shot (or dunk inside paint x >= 416)
     lda #0
     sta bb_charging
     jsr launch_shot
 
 @def_ai:
-    ; Teammates gently advance right alongside ball handler
+    ; Teammates advance right alongside ball handler
     lda frame
     and #3
     bne @run_def
@@ -1164,6 +1172,13 @@ play_frame:
     lda joy2_cur
     and #PAD_R
     beq @p2l
+    lda act_x_hi,x
+    cmp #1
+    bcc @p2r_ok
+    lda act_x_lo,x
+    cmp #224
+    bcs @p2l
+@p2r_ok:
     inc act_x_lo,x
     bne @p2l
     inc act_x_hi,x
@@ -1171,6 +1186,12 @@ play_frame:
     lda joy2_cur
     and #PAD_L
     beq @p2u
+    lda act_x_hi,x
+    bne @p2l_ok
+    lda act_x_lo,x
+    cmp #17
+    bcc @p2u
+@p2l_ok:
     lda act_x_lo,x
     bne @p2ld
     dec act_x_hi,x
@@ -1180,12 +1201,19 @@ play_frame:
     lda joy2_cur
     and #PAD_U
     beq @p2d
+    lda act_y,x
+    cmp #81
+    bcc @p2d
     dec act_y,x
 @p2d:
     lda joy2_cur
     and #PAD_D
-    beq @end_f
+    beq @p2_end
+    lda act_y,x
+    cmp #203
+    bcs @p2_end
     inc act_y,x
+@p2_end:
     jmp @end_f
 
 @cpu_d:
@@ -1224,7 +1252,7 @@ launch_shot:
     bcc @ok_o
     ldx #0
 @ok_o:
-    ; Value: 3-pt if beyond x < 368, else 2-pt
+    ; Value: 3-pt if x < 256 (backcourt), else 2-pt
     lda #2
     sta shot_val
     lda act_x_hi,x
@@ -1276,8 +1304,11 @@ launch_shot:
     lda #SFX_PASS
     jsr play_sfx
 .ifdef MAPPER_4
+    lda bb_dunk_t
+    bne @arc_done
     lda #1
     jsr play_dmc
+@arc_done:
 .endif
     rts
 
@@ -1327,7 +1358,13 @@ step_ball_arc:
     inc level
     lda level
     cmp #NUM_LEVELS
-    bcs @win_all
+    bcc @next_lvl
+    lda #2
+    sta next_state
+    jsr try_start_cutscene
+    bcc @win_all
+    rts
+@next_lvl:
     lda #1
     sta next_state
     jsr try_start_cutscene
@@ -1366,9 +1403,29 @@ add_score_shot:
 @n:
     dex
     bpl @c
+    ; Update hiscore if score > hiscore
+    ldx #0
+@hs_cmp:
+    lda score,x
+    cmp hiscore,x
+    bcc @hs_done
+    bne @hs_copy
+    inx
+    cpx #4
+    bne @hs_cmp
+    rts
+@hs_copy:
+    ldx #0
+@hs_cl:
+    lda score,x
+    sta hiscore,x
+    inx
+    cpx #4
+    bne @hs_cl
+@hs_done:
     rts
 
-; HUD row 1 ($2020..$203F): "P1 00-00 CPU  SC24"
+; HUD row 1 ($2020..$203F): "P1 00-00 CPU  SC24   G1"
 build_hud_buf:
     ldx #0
     lda #' '
@@ -1440,7 +1497,6 @@ dec2_to_tmp:
     rts
 
 flush_hud_row:
-    jsr build_hud_buf
     lda PPUSTATUS
     lda #$20
     sta PPUADDR
@@ -1628,9 +1684,6 @@ silence_apu:
 
 play_sfx:
     sta sfx_t
-    lda #8
-    sta sfx_p2_t
-    lda sfx_t
     asl
     asl
     clc
@@ -1638,6 +1691,19 @@ play_sfx:
     tax
     lda SFX_TABLE,x
     tay
+    lda #8
+    cpy #$00
+    bne @ch_p2
+    sta sfx_p1_t
+    jmp @ch_w
+@ch_p2:
+    cpy #$04
+    bne @ch_n
+    sta sfx_p2_t
+    jmp @ch_w
+@ch_n:
+    sta sfx_noise_t
+@ch_w:
     lda SFX_TABLE+1,x
     sta $4000,y
     lda SFX_TABLE+2,x

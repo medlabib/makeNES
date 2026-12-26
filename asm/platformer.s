@@ -1,4 +1,4 @@
-; makeNES platformer engine (NROM or UNROM 512 / mapper 30, ca65)
+; makeNES platformer engine (NROM, UNROM 512 / mapper 30, or MMC3 / mapper 4, ca65)
 ; Momentum, B-sprint, Star Bolt, coyote time, jump buffer, variable jump height,
 ; 2 px ceiling nudge, ? blocks, checkpoints, moving platforms, walkers/flyers/jumpers/boss,
 ; bidirectional column streaming, per-level palettes, alternating 2P, story/ending text,
@@ -275,6 +275,7 @@ main_loop:
     lda #ST_PAUSE
     sta state
     jsr silence_apu
+    jsr draw_sprites
     jmp @done
 @run_play:
     lda hitstop
@@ -1787,6 +1788,10 @@ start_level:
     sta e_flash,x
     dex
     bpl @ce
+    lda ckpt_active
+    beq @cam_zero
+    jsr update_camera
+@cam_zero:
     jsr cam_col
     sta stream_col
     sta next_col
@@ -2157,6 +2162,9 @@ play_frame:
     cmp #ST_PLAY
     bne @r
     jsr update_bolt
+    lda state
+    cmp #ST_PLAY
+    bne @r
     jsr update_e_orb
     jsr update_vfx
     jsr update_camera
@@ -2278,7 +2286,7 @@ player_move_x:
     lda #$38
     ldx vx_hi
     bpl @acc_r
-    lda #$58                    ; snappy turnaround
+    lda #$58                    ; faster turnaround deceleration
 @acc_r:
     clc
     adc vx_lo
@@ -3116,13 +3124,16 @@ add_score:
     rts
 
 reach_exit:
-    lda #1
-    jsr start_jingle
     ldx #0
     jsr add_score
+    lda #1
+    jsr start_jingle
     lda #0
     sta ckpt_active
     inc level
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     jsr try_start_cutscene
     bcc @no_cut
     rts

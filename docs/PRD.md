@@ -107,7 +107,7 @@ Idea + optional PNGs + optional ASCII/JSON levels + optional music JSON
 
 #### 3.2.2 Asset Pipeline
 
-- Built-in 16x16 ASCII sprite/tile library (`cat`, `robot`, `frog`, `knight`, `ship`; `slime`, `beetle`, `ghost`, `ufo`; `fish`, `coin`, `gem`, `key`; themes `grass`, `cave`, `snow`, `night`, `space`, plus `sunset`, `twilight`, `castle`, `citadel`).
+- Built-in 16x16 ASCII sprite/tile library (`cat`, `robot`, `frog`, `knight`, `ship`; `slime`, `beetle`, `ghost`, `ufo`; `fish`, `coin`, `gem`, `key`; themes `grass`, `cave`, `snow`, `night`, `space`, plus `castle`, `twilight`, `citadel`).
 - PNG importer (`player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`, max 2048x2048 before allocation):
   - Sprite mode (`backdrop = None`): keeps opaque black outlines on dark themes (`cave`, `night`, `space`).
   - Background/item mode (`backdrop = Some(bg)`): maps matching backdrop pixels to index 0 and luminance-sorts colors (`1`=brightest, `2`=mid, `3`=darkest) to match theme BG palettes.

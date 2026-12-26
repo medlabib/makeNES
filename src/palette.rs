@@ -67,13 +67,28 @@ fn nes_oklab(idx: u8) -> (f32, f32, f32) {
     rgb_to_oklab(r, g, b)
 }
 
+type Lab = (f32, f32, f32);
+
+fn canonical_oklab() -> &'static [(u8, Lab)] {
+    static CACHE: std::sync::OnceLock<Vec<(u8, Lab)>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        CANONICAL_INDICES
+            .iter()
+            .map(|&idx| {
+                let (r, g, b) = MASTER_PALETTE[(idx & 0x3F) as usize];
+                (idx, rgb_to_oklab(r, g, b))
+            })
+            .collect()
+    })
+}
+
 /// Quantize an sRGB triplet to the perceptually nearest legal canonical NES palette index.
 pub fn quantize_rgb(r: u8, g: u8, b: u8) -> u8 {
     let target = rgb_to_oklab(r, g, b);
     let mut best = 0x0Fu8;
     let mut best_d = f32::INFINITY;
-    for &idx in CANONICAL_INDICES {
-        let d = oklab_dist_sq(target, nes_oklab(idx));
+    for &(idx, lab) in canonical_oklab() {
+        let d = oklab_dist_sq(target, lab);
         if d < best_d {
             best_d = d;
             best = idx;

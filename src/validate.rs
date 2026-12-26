@@ -1,4 +1,4 @@
-//! Static ROM validator (iNES 1.0 NROM + NES 2.0 UNROM 512) and genre-aware headless Mesen 2 validator.
+//! Static ROM validator (NROM, UNROM 512, MMC3) and genre-aware headless Mesen 2 validator.
 use crate::hardware::check_crt_safety;
 use crate::palette::is_legal_color;
 use crate::spec::GameSpec;
@@ -20,34 +20,61 @@ pub struct CheckResult {
 pub struct EmuMetrics {
     pub frames: u32,
     pub hit_main_loop: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub state_play: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub x0: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub y0: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub x_right: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub x_left: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub y_down: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub y_up: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub min_y_jump: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cam0: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cam_right: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shots_fired: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub interact_cnt: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub frame_cnt: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub lag_cnt: Option<u8>,
     pub max_scanline_sprites: u8,
     pub bad_palette: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub title_colors: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sig_title: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sig_start: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sig_play: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sig_end: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub apu_writes: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub joy2_seen: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fight_hits: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub road_dist: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub irq_hits: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub dmc_writes: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ball_max_z: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shot_meter_max: Option<u8>,
 }
 
@@ -136,7 +163,7 @@ pub fn extract_rom_palettes(rom: &[u8], dbg: &str) -> Option<[u8; 32]> {
     } else {
         return None;
     };
-    let slice = rom.get(off..off + 32)?;
+    let slice = rom.get(off..off.checked_add(32)?)?;
     let mut pal = [0u8; 32];
     pal.copy_from_slice(slice);
     Some(pal)
@@ -703,8 +730,12 @@ pub fn validate_rom_with_mesen(
     screenshot: Option<&Path>,
     mesen_opt: Option<&Path>,
 ) -> Result<ValidationReport, String> {
-    let rom = fs::read(rom_path).map_err(crate::io_err)?;
+    let rom = crate::read_bytes_bounded(rom_path, crate::MAX_ROM_FILE_BYTES)?;
     let mut checks = validate_static(&rom, dbg, spec, bg_tiles);
+
+    if checks.iter().any(|c| c.name == "ines_header" && c.status == "fail") {
+        return Ok(ValidationReport { passed: false, checks, metrics: None, screenshot: None, commit: None });
+    }
 
     let Some(mesen) = mesen_opt else {
         checks.push(check(
@@ -723,24 +754,12 @@ pub fn validate_rom_with_mesen(
         .all(|k| syms.contains_key(*k));
 
     let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
-    let abs_shot = match screenshot {
-        Some(p) => {
-            crate::ensure_parent(p)?;
-            let base = if p.is_absolute() {
-                p.to_path_buf()
-            } else {
-                std::env::current_dir().map_err(crate::io_err)?.join(p)
-            };
-            Some(base)
-        }
-        None => None,
-    };
-
     let tmpdir = crate::make_private_temp_dir("nes_forge_val")?;
     let xdg_dir = tmpdir.join("xdg");
     let metrics_path = tmpdir.join("metrics.txt");
     let lua_path = tmpdir.join("validate.lua");
-    let lua_src = generate_lua(&syms, genre, &metrics_path, abs_shot.as_deref());
+    let tmp_shot = screenshot.map(|_| tmpdir.join("shot.png"));
+    let lua_src = generate_lua(&syms, genre, &metrics_path, tmp_shot.as_deref());
     fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
     let out = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
@@ -748,6 +767,11 @@ pub fn validate_rom_with_mesen(
         .map_err(crate::io_err)?;
 
     let metrics_text = fs::read_to_string(&metrics_path).ok();
+    let mut shot_copied = false;
+    if let (Some(dst), Some(src)) = (screenshot, tmp_shot.as_ref()) {
+        crate::ensure_parent(dst)?;
+        shot_copied = fs::copy(src, dst).is_ok();
+    }
     let _ = fs::remove_dir_all(&tmpdir);
 
     let Some(text) = metrics_text else {
@@ -964,7 +988,7 @@ pub fn validate_rom_with_mesen(
 
     let passed = checks.iter().all(|c| c.status != "fail");
     let shot_str = screenshot
-        .filter(|_| abs_shot.as_ref().is_some_and(|p| p.is_file()))
+        .filter(|_| shot_copied)
         .map(|p| p.to_string_lossy().into_owned());
     Ok(ValidationReport { passed, checks, metrics: Some(m), screenshot: shot_str, commit: None })
 }
@@ -1000,6 +1024,27 @@ pub struct ReplaySpec {
 
 const VALID_BUTTONS: &[&str] = &["a", "b", "select", "start", "up", "down", "left", "right"];
 
+/// Verify that every replay button name is an allowed NES button before Lua code generation.
+pub fn validate_replay_buttons(replay: &ReplaySpec) -> Result<(), String> {
+    for (i, seg) in replay.inputs.iter().enumerate() {
+        for b in &seg.buttons {
+            if !VALID_BUTTONS.contains(&b.as_str()) {
+                return Err(format!("invalid replay button '{b}' in segment {i}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Verify a ROM file is bounded and starts with the iNES magic before launching Mesen 2.
+pub fn check_rom_magic(rom_path: &Path) -> Result<(), String> {
+    let rom = crate::read_bytes_bounded(rom_path, crate::MAX_ROM_FILE_BYTES)?;
+    if rom.len() < 16 || &rom[0..4] != b"NES\x1a" {
+        return Err(format!("invalid iNES header in {}", rom_path.display()));
+    }
+    Ok(())
+}
+
 /// Parse and validate a deterministic Mesen 2 input replay JSON document.
 pub fn parse_replay(raw: &str) -> Result<ReplaySpec, String> {
     let mut spec: ReplaySpec = serde_json::from_str(raw).map_err(|e| format!("invalid replay JSON: {e}"))?;
@@ -1011,17 +1056,15 @@ pub fn parse_replay(raw: &str) -> Result<ReplaySpec, String> {
             return Err(format!("replay segment {i} range {}..={} exceeds 0..={}", seg.from, seg.to, spec.frames));
         }
         for b in &mut seg.buttons {
-            let lower = b.to_ascii_lowercase();
-            if !VALID_BUTTONS.contains(&lower.as_str()) {
-                return Err(format!("invalid replay button '{b}' in segment {i}"));
-            }
-            *b = lower;
+            *b = b.to_ascii_lowercase();
         }
     }
+    validate_replay_buttons(&spec)?;
     Ok(spec)
 }
 
-fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metrics_path: &Path) -> String {
+fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metrics_path: &Path) -> Result<String, String> {
+    validate_replay_buttons(replay)?;
     let first_frame = replay.frames.min(10);
     let mut lua = String::new();
     let _ = writeln!(lua, "local f = 0");
@@ -1129,7 +1172,7 @@ emu.addEventCallback(function()
         let _ = writeln!(lua, "      out:write(\"lag=\" .. tostring(rb({a})) .. \"\\n\")");
     }
     lua.push_str("      out:close()\n    end\n    emu.stop(0)\n  end\nend, emu.eventType.endFrame)\n");
-    lua
+    Ok(lua)
 }
 
 /// Run a deterministic input replay against a ROM using the discovered Mesen 2 binary.
@@ -1147,13 +1190,15 @@ pub fn validate_replay_with_mesen(
     let Some(mesen) = mesen_opt else {
         return Ok(check("emu_replay", "warn", "Mesen 2 not found; skipped replay check"));
     };
+    check_rom_magic(rom_path)?;
     let syms = dbg.map(parse_dbg_symbols).unwrap_or_default();
     let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
     let tmpdir = crate::make_private_temp_dir("nes_forge_replay")?;
     let xdg_dir = tmpdir.join("xdg");
     let metrics_path = tmpdir.join("replay_metrics.txt");
     let lua_path = tmpdir.join("replay.lua");
-    fs::write(&lua_path, generate_replay_lua(&syms, replay, &metrics_path)).map_err(crate::io_err)?;
+    let lua_src = generate_replay_lua(&syms, replay, &metrics_path)?;
+    fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
     let out = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
         .output()

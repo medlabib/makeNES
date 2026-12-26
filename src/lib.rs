@@ -1,6 +1,5 @@
 pub mod art;
 pub mod art_gen;
-pub mod bench;
 pub mod build;
 pub mod chr;
 pub mod cli;
@@ -16,6 +15,7 @@ pub mod story;
 pub mod validate;
 
 pub const MAX_TEXT_FILE_BYTES: u64 = 4 * 1024 * 1024;
+pub const MAX_ROM_FILE_BYTES: u64 = 8 * 1024 * 1024;
 
 static PRIVATE_TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -99,6 +99,18 @@ pub fn read_text_bounded(path: &std::path::Path, max_bytes: u64) -> Result<Strin
     let file = std::fs::File::open(path).map_err(io_err)?;
     let mut buf = String::new();
     file.take(max_bytes + 1).read_to_string(&mut buf).map_err(io_err)?;
+    if buf.len() as u64 > max_bytes {
+        return Err(format!("file {} exceeds size limit of {max_bytes} bytes", path.display()));
+    }
+    Ok(buf)
+}
+
+/// Read a binary file enforcing an upper size limit in bytes.
+pub fn read_bytes_bounded(path: &std::path::Path, max_bytes: u64) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let file = std::fs::File::open(path).map_err(io_err)?;
+    let mut buf = Vec::new();
+    file.take(max_bytes + 1).read_to_end(&mut buf).map_err(io_err)?;
     if buf.len() as u64 > max_bytes {
         return Err(format!("file {} exceeds size limit of {max_bytes} bytes", path.display()));
     }

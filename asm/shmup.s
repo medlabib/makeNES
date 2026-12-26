@@ -1,4 +1,4 @@
-; makeNES horizontal shoot-'em-up engine (NROM or UNROM 512 / mapper 30, ca65)
+; makeNES horizontal shoot-'em-up engine (NROM, UNROM 512 / mapper 30, or MMC3 / mapper 4, ca65)
 ; Scrolling space backdrop, 8-way flight with diagonal normalization, A/B fire,
 ; destructible asteroids, weapon/shield pickups, drones/dive-bombers/cruisers/boss,
 ; alternating 2P, story/ending text, and 3-song 4-channel APU music with SFX ducking.
@@ -1951,8 +1951,13 @@ play_frame:
     jsr update_powerup
     jsr update_vfx
     jsr update_enemies
+    lda state
+    cmp #ST_PLAY
+    bne @skip_draw
 @upd_only:
     jmp draw_sprites
+@skip_draw:
+    rts
 
 ; Inputs: tmp/tmp+1 = world X (16-bit), A = world Y -> returns mt in A, sets q_col/q_row
 get_mt_px:

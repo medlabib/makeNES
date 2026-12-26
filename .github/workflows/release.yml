@@ -13,15 +13,17 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Install cc65 and zip
         run: sudo apt-get update && sudo apt-get install -y cc65 libsdl2-2.0-0 jq zip
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Install Mesen 2.1.1
         run: ./scripts/setup.sh
       - name: Build nes-forge release binary
-        run: cargo build --release
+        run: cargo build --locked --release
       - name: Build and validate showcase ROMs
         run: |
           set -euo pipefail

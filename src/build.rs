@@ -1,4 +1,4 @@
-//! Deterministic NROM & UNROM 512 (Mapper 30) ROM builder invoking ca65 + ld65.
+//! Deterministic NROM, UNROM 512 (Mapper 30), and MMC3 (Mapper 4) ROM builder invoking ca65 + ld65.
 use crate::chr;
 use crate::level::Level;
 use crate::png_import::AssetOverrides;

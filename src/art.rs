@@ -1,4 +1,4 @@
-//! Built-in asset library: font, metatile art for all 3 genres, sprite art, and palettes.
+//! Built-in asset library: font, metatile art for all genres, sprite art, and palettes.
 //! Art is 16x16 ASCII ('.'=0, '1'..'3' = palette colors).
 
 /// 5x7 font rows (bit 4 = leftmost pixel).
@@ -679,7 +679,7 @@ pub const VFX_BOOM_1: &str = "
 .21..2....2..12. .22.1.2..2.1.22. ....1..22..1.... ..21..1..1..12..
 ...21..11..12... .....21..12..... ...2..2222..2... ..2..........2..";
 
-/// Built-in flying enemy sprite (used by platformer `'F'` spawns and SPR3 palette).
+/// Built-in flying enemy sprite (used by `'F'` spawns and SPR3 palette).
 pub const FLYER_BAT: Actor = Actor {
     name: "bat",
     keywords: &["bat", "flyer", "bird", "wisp"],
@@ -774,10 +774,10 @@ pub const BG_PLATFORMER: [&str; 16] = [
     "33333333 33333333 33333333 33333333 33333333 33333333 33333333 33333333",
 ];
 
-/// 16 dedicated 8x8 backdrop tiles for `top-down` (`$E0..=$EF`): subtle ashlar flagstone mortar
+/// 16 dedicated 8x8 backdrop tiles for `top-down` (`$E0..=$EF`): ashlar flagstone mortar
 /// on backdrop color 0 (no attribute cutout seams behind objects), plus title archway/torch motifs.
 pub const BG_TOPDOWN: [&str; 16] = [
-    // $E0..$E3: clean subtle chamfered dungeon flagstone corners (2x2 on backdrop 0)
+    // $E0..$E3: chamfered dungeon flagstone corners (2x2 on backdrop 0)
     "33...... 3....... ........ ........ ........ ........ ........ ........",
     "......33 .......3 ........ ........ ........ ........ ........ ........",
     "........ ........ ........ ........ ........ ........ 3....... 33......",

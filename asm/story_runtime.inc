@@ -1,4 +1,4 @@
-; Shared Stage A storytelling runtime (64-bit story_flags, 26x3 wrapped multi-page text,
+; Shared storytelling runtime (64-bit story_flags, 26x3 wrapped multi-page text,
 ; between-stage ST_CUTSCENE letterbox screen, and conditional multi-ending selector).
 
 clear_story_flags:

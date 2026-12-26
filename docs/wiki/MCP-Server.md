@@ -22,6 +22,8 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 | `nes_forge_plan` | `idea` | Keyword/rule starter planner that drafts `GameSpec` JSON from a short idea |
 | `nes_forge_build` | `output` + (`idea` xor `spec`) | Build a deterministic `.nes` ROM (and sibling `.dbg`) from authored `spec` JSON or a starter-planner `idea` (optional `assets`, `levels`, `music`) |
 | `nes_forge_validate` | `rom` (plus `genre` when no `.dbg` allows inference) | Run static, CRT, visual, `emu_audio`, and headless Mesen 2 checks (optional `dbg`, `genre` enum, `replay`, `screenshot`) |
-| `nes_forge_preview` | `rom`, `output` (plus `genre` when no `.dbg` allows inference) | Capture PNG screenshot, animated GIF, or contact-sheet `strip` preview via Mesen 2 (optional `replay`) and return base64 image data |
+| `nes_forge_preview` | `rom`, `output` (plus `genre` when no `.dbg` allows inference) | Capture PNG screenshot, animated GIF, or contact-sheet `strip` preview via Mesen 2 (optional `replay`) and return base64 image data. Optional `inline_image` (boolean) forces or suppresses the image. By default the image is omitted when it is larger than 32 KB, and the reply carries `image_omitted: true` plus the output path |
+
+Tool results are compact JSON to keep token use low.
 
 `nes_forge_validate` and `nes_forge_preview` do not default to `platformer`: when `genre` is omitted, they infer it from unique symbols in the sibling `.dbg` file (`coyote`, `interact_cnt`, `shots_fired`, `race_lap`, `fight_hp1`, `road_dist`, `fb_down`, `bb_owner`) or return an error.

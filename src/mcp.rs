@@ -6,11 +6,15 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
 pub const MAX_MCP_LINE_BYTES: usize = 1024 * 1024;
+pub const MAX_INLINE_IMAGE_BYTES: usize = 32 * 1024;
 
 /// Resolve a tool path inside `root`, rejecting escapes, NULs, and symlinks on write targets.
 pub fn resolve_in_root(root: &Path, raw: &str, must_exist: bool) -> Result<PathBuf, String> {
     if raw.is_empty() || raw.contains('\0') {
         return Err("path must be non-empty and contain no NUL bytes".into());
+    }
+    if !must_exist && (raw.ends_with('/') || raw.ends_with('\\')) {
+        return Err(format!("invalid output path '{raw}'"));
     }
     let canon_root = fs::canonicalize(root).map_err(crate::io_err)?;
     let p = Path::new(raw);
@@ -34,15 +38,17 @@ pub fn resolve_in_root(root: &Path, raw: &str, must_exist: bool) -> Result<PathB
             tail.push(name.to_os_string());
             cur = cur.parent().unwrap();
         }
+        // Every tail component was already checked by the loop above, so a plain join is safe.
         let mut base = fs::canonicalize(cur).map_err(crate::io_err)?;
-        for part in tail.into_iter().rev() {
-            base.push(part);
-        }
+        base.extend(tail.into_iter().rev());
         base
     };
 
     if !resolved.starts_with(&canon_root) {
         return Err(format!("path '{raw}' escapes sandbox root {}", canon_root.display()));
+    }
+    if !must_exist && resolved == canon_root {
+        return Err(format!("invalid output path '{raw}'"));
     }
     Ok(resolved)
 }
@@ -79,7 +85,7 @@ fn tool_definitions() -> Value {
         "tools": [
             {
                 "name": "nes_forge_plan",
-                "description": "Deterministic keyword/rule starter planner that drafts a GameSpec JSON from a short idea. For rich custom games, author GameSpec JSON directly and pass it to nes_forge_build.",
+                "description": "Deterministic keyword/rule starter planner that drafts a GameSpec JSON from a short idea. For custom games, author GameSpec JSON directly and pass it to nes_forge_build.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -129,7 +135,7 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "nes_forge_preview",
-                "description": "Capture a PNG screenshot, animated GIF, or token-light contact-sheet strip from a NES ROM via headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
+                "description": "Capture a PNG screenshot, animated GIF, or compact contact-sheet strip from a NES ROM via headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -141,7 +147,8 @@ fn tool_definitions() -> Value {
                             "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
                         },
                         "replay": { "type": "string" },
-                        "frames": { "type": "integer" }
+                        "frames": { "type": "integer" },
+                        "inline_image": { "type": "boolean" }
                     },
                     "required": ["rom", "output"]
                 }
@@ -168,7 +175,7 @@ fn resolve_tool_genre(raw: Option<&Value>, dbg_text: Option<&str>) -> Result<Str
 
 fn ok_text(val: Value) -> Value {
     json!({
-        "content": [{ "type": "text", "text": serde_json::to_string_pretty(&val).unwrap() }],
+        "content": [{ "type": "text", "text": serde_json::to_string(&val).unwrap() }],
         "isError": false
     })
 }
@@ -222,7 +229,17 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 .map(|t| t.backdrop)
                 .unwrap_or(0x0F);
             let ov = match args.get("assets").and_then(|v| v.as_str()) {
-                Some(p) => match resolve_in_root(root, p, true).and_then(|rp| png_import::load_assets(&rp, theme_bg)) {
+                Some(p) => match resolve_in_root(root, p, true).and_then(|rp| {
+                    if rp.is_dir() {
+                        for name in ["player.png", "enemy.png", "flyer.png", "boss.png", "item.png", "tiles.png"] {
+                            let child = rp.join(name);
+                            if fs::symlink_metadata(&child).is_ok() {
+                                resolve_in_root(root, &child.to_string_lossy(), true)?;
+                            }
+                        }
+                    }
+                    png_import::load_assets(&rp, theme_bg)
+                }) {
                     Ok(a) => Some(a),
                     Err(e) => return err_text(e),
                 },
@@ -358,6 +375,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 None => None,
             };
             let frames = args.get("frames").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
+            let inline_image = args.get("inline_image").and_then(|v| v.as_bool());
             match preview::capture_preview_with_replay(
                 &rom_path,
                 &out_path,
@@ -368,6 +386,15 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 validate::find_mesen().as_deref(),
             ) {
                 Ok(prev) => {
+                    let include_img = inline_image.unwrap_or(prev.bytes <= MAX_INLINE_IMAGE_BYTES);
+                    if !include_img {
+                        return ok_text(json!({
+                            "output": out_str,
+                            "frames": prev.frames,
+                            "bytes": prev.bytes,
+                            "image_omitted": true
+                        }));
+                    }
                     let mime = if fmt == preview::PreviewFormat::Gif { "image/gif" } else { "image/png" };
                     let b64 = fs::read(&prev.path).map(|b| base64_encode(&b)).unwrap_or_default();
                     json!({
@@ -458,7 +485,7 @@ pub fn handle_line_in_root(line: &str, root: &Path) -> Option<String> {
                             "version": env!("CARGO_PKG_VERSION")
                         }
                     },
-                    "instructions": "Deterministic NES ROM compiler, pixel-art/level validator, and Mesen 2 preview server. nes_forge_plan is a keyword/rule starter planner; pass authored GameSpec JSON to nes_forge_build for rich games.",
+                    "instructions": "Deterministic NES ROM compiler, pixel-art/level validator, and Mesen 2 preview server. nes_forge_plan is a keyword/rule starter planner; pass authored GameSpec JSON to nes_forge_build for custom games.",
                     "ttlMs": 3_600_000,
                     "cacheScope": "public"
                 }),

@@ -40,8 +40,8 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `npc_text` | `string` | Optional 1..=28 char fallback line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
 | `ending_text` | `string` | Optional 1..=28 char fallback epilogue shown on victory screen (`ST_END`) |
 | `dialogues` | `DialogueEntry[]` | Optional up to 16 multi-page wrapped (`26x3`) NPC scripts (`room`, `flag_req`, `flag_set`, `text`) |
-| `cutscenes` | `CutsceneBeat[]` | Optional up to 8 between-level `ST_CUTSCENE` beats (`after_level`, `speaker`, `song`, `text`) |
-| `endings` | `EndingVariant[]` | Optional up to 4 conditional endings (`min_score_thousands`, `flag_req`, `text`) |
+| `cutscenes` | `CutsceneBeat[]` | Optional, up to 16 between-level `ST_CUTSCENE` beats (`after_level`, `speaker`, `song`, `text`) |
+| `endings` | `EndingVariant[]` | Optional, up to 8 conditional endings (`min_score_thousands`, `flag_req`, `text`) |
 | `room_cols` | `u8` | Optional `1..=4` column count for 2D `top-down` room grids (`room_cols x N` rooms) |
 | `music` | `MusicSpec` | Optional 3-song (`main`, `alt`, `boss`) 64-step soundtrack + jingles |
 | `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"`, `"car"`, `"fighter"`, `"footballer"`, `"hooper"` (or override via `player.png`) |

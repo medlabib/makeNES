@@ -1,4 +1,4 @@
-; Shared Stage A 6502 primitives for makeNES arcade engines:
+; Shared 6502 primitives for makeNES arcade engines:
 ; - Simultaneous 2-player controller polling (JOY1 $4016 + JOY2 $4017)
 ; - Sprite 0 split HUD synchronization
 ; - Variable-size metasprite renderer with H-flip and OAM slot guard
@@ -60,12 +60,28 @@ place_sprite0:
 wait_sprite0_split:
     lda s0_active
     beq @done
+    ldx #0
+    ldy #8
 @wait_clr:
     bit PPUSTATUS
-    bvs @wait_clr
+    bvc @hit_prep
+    dex
+    bne @wait_clr
+    dey
+    bne @wait_clr
+    rts
+@hit_prep:
+    ldx #0
+    ldy #16
 @wait_hit:
     bit PPUSTATUS
-    bvc @wait_hit
+    bvs @apply
+    dex
+    bne @wait_hit
+    dey
+    bne @wait_hit
+    rts
+@apply:
     ; Apply playfield nametable bit + scroll X/Y below the fixed HUD band
     lda ctrl_sh
     and #$FC

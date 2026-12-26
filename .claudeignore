@@ -1,0 +1,9 @@
+target/
+Cargo.lock
+*.nes
+*.dbg
+*.profraw
+*.profdata
+*.gif
+docs/assets/
+games/*/screenshot.png

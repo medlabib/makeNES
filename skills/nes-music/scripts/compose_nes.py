@@ -3,13 +3,12 @@
 
 Usage:
   python3 compose_nes.py --table
-  python3 compose_nes.py --track "G4 - A4 Bb4 C5 - Bb4 A4" --label BGM_LEAD --base 0
+  python3 compose_nes.py --track "G4 - A4 Bb4 C5 - Bb4 A4" --label BGM_LEAD
 """
 from __future__ import annotations
 
 import argparse
 import json
-import math
 import sys
 
 NTSC_CPU_HZ = 1_789_773.0
@@ -20,12 +19,17 @@ SEMITONES = {
 }
 
 # Canonical 27-entry table covering C3..G5 (index 0 = rest).
-# Matches asm/*.s NOTE_LO / NOTE_HI (1-indexed).
+# Matches src/music.rs NOTE_LO / NOTE_HI (1-indexed).
 CANONICAL_NOTES = [
     "C3", "D3", "Eb3", "E3", "F3", "G3", "Ab3", "A3", "Bb3", "B3",
     "C4", "D4", "Eb4", "E4", "F4", "F#4", "G4", "Ab4", "A4", "Bb4", "B4",
     "C5", "D5", "Eb5", "E5", "F5", "G5",
 ]
+ENHARMONIC = {
+    "D#3": "EB3", "G#3": "AB3", "A#3": "BB3",
+    "D#4": "EB4", "GB4": "F#4", "G#4": "AB4", "A#4": "BB4",
+    "D#5": "EB5",
+}
 
 PRESETS = {
     "platformer": {
@@ -103,10 +107,11 @@ def encode_track(tokens: list[str], notes: list[str]) -> list[int]:
     lookup = {n.upper(): i + 1 for i, n in enumerate(notes)}
     out: list[int] = []
     for tok in tokens:
-        if tok in ("-", ".", "R", "0"):
+        up = tok.upper()
+        if up in ("-", ".", "R", "0"):
             out.append(0)
         else:
-            key = tok.upper()
+            key = ENHARMONIC.get(up, up)
             if key not in lookup:
                 raise ValueError(f"note {tok!r} not in canonical table")
             out.append(lookup[key])
@@ -124,13 +129,20 @@ def format_track(label: str, vals: list[int]) -> str:
 def build_music_json(args: argparse.Namespace) -> dict:
     base = dict(PRESETS[args.preset])
     tempo = args.tempo if args.tempo is not None else base["tempo"]
+    if not (3 <= tempo <= 24):
+        raise ValueError(f"tempo {tempo} must be in 3..=24")
     lead = (args.lead or base["lead"]).split()
     harm = (args.harm or base["harm"]).split()
     bass = (args.bass or base["bass"]).split()
     drum = (args.drum or base["drum"]).split()
     win = (args.win or base["win_jingle"]).split()
     die = (args.die or base["die_jingle"]).split()
-    # Validate note names against canonical table before writing JSON.
+    for name, track in (("lead", lead), ("harm", harm), ("bass", bass), ("drum", drum)):
+        if len(track) not in (32, 64):
+            raise ValueError(f"{name} track length must be 32 or 64, got {len(track)}")
+    for tok in drum:
+        if tok.upper() not in ("-", ".", "0", "K", "S", "H"):
+            raise ValueError(f"unknown drum token {tok!r} (expected -, ., 0, K, S, H)")
     for track in (lead, harm, bass, win, die):
         encode_track(track, CANONICAL_NOTES)
     main_song = {"tempo": tempo, "lead": lead, "harm": harm, "bass": bass, "drum": drum}

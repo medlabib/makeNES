@@ -315,7 +315,7 @@ irq:
     ldx irq_band
     cpx #NUM_BANDS
     bcs @irq_done
-    ; Rewrite fine/coarse X scroll cleanly for this road band
+    ; Rewrite fine/coarse X scroll for this road band
     lda band_scroll,x
     sta PPUSCROLL
     lda #0
@@ -1033,7 +1033,7 @@ play_frame:
 compute_road_bands:
     ldx #0
 @bl:
-    ; Bend = (12 - band) * road_curve (strongest near horizon, 0 at car bottom)
+    ; Bend = (12 - band) * road_curve (strongest near horizon, 1x at bottom band)
     lda #12
     sec
     sbc BAND_IDX,x
@@ -1144,6 +1144,26 @@ add_score:
     dex
     bpl add_score
 @ok:
+    ; Sync hiscore if score > hiscore
+    ldx #0
+@hchk:
+    lda score,x
+    cmp hiscore,x
+    bcc @hd
+    bne @hcp
+    inx
+    cpx #4
+    bne @hchk
+    rts
+@hcp:
+    ldx #0
+@hl:
+    lda score,x
+    sta hiscore,x
+    inx
+    cpx #4
+    bne @hl
+@hd:
     rts
 
 reach_exit:

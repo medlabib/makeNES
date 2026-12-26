@@ -5,7 +5,7 @@ makeNES (Rust crate and CLI: `nes-forge`) compiles a `GameSpec` JSON, optional p
 ## Pages
 
 - [Getting Started](Getting-Started.md): install dependencies and build your first NES ROM
-- [CLI Reference](CLI-Reference.md): subcommands (`plan`, `build`, `validate`, `preview`, `bench`, `flash`, `art`, `mcp`)
+- [CLI Reference](CLI-Reference.md): subcommands (`plan`, `build`, `validate`, `preview`, `flash`, `art`, `mcp`)
 - [GameSpec Reference](GameSpec-Reference.md): JSON schema, genres, themes, story fields, and music
 - [Level Format](Level-Format.md): ASCII `.txt` and `.json` formats for `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `football`, and `basketball`
 - [Pixel-Art Pipeline](Pixel-Art-Pipeline.md): OKLab quantization, `nes-forge art`, and sprite normalization
