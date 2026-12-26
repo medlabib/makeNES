@@ -38,7 +38,7 @@ jobs:
           OBJS=()
           while IFS= read -r bin; do
             OBJS+=("$bin")
-          done < <(find target/debug -type f -executable 2>/dev/null | grep -E '/(nes-forge|integration-[a-f0-9]+|coverage_extra-[a-f0-9]+)$' | sort -u)
+          done < <(find target/debug -type f -executable 2>/dev/null | grep -E '/(makenes|integration-[a-f0-9]+|coverage_extra-[a-f0-9]+)$' | sort -u)
           OBJ_ARGS=("${OBJS[0]}")
           for obj in "${OBJS[@]:1}"; do
             OBJ_ARGS+=(-object "$obj")

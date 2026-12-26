@@ -8,8 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ### Added
 - Browser WASM player (`web/`, `.github/workflows/pages.yml`): corrected the uploaded `nes-emulator` frontend (click-to-play user gesture gate so `?rom=` runs at 60 fps with audio, fixed `WASD` + `J`/`K` + `Space`=Select + `Enter`=Start keymap with `Arrow` + `Z`/`X` forwarding, single-target multi-touch pointer events, `256:240` aspect ratio, iNES 1.0 header checks rejecting NES 2.0 / Mapper 30 with clear guidance, `Pause`/`Reset`/`Scanlines`/`Fullscreen` controls, `favicon.svg`, and showcase cartridge manifest), deployed to GitHub Pages with direct browser-play links in `README.md`, `AGENTS.md`, `docs/wiki/AI-Agents.md`, and `skills/nes-game-qa/SKILL.md`.
-- Story engine upgrades (`src/story.rs`, `asm/story_runtime.inc`, `nes-forge story`): opening intro cutscenes (`after_level: 0` via `try_start_intro_cutscene`), `cutscenes[].flag_set` (`CUTSCENE_FSET`), `analyze_story_graph` (`story_lint` covering unreachable dialogues/endings, orphan rooms, duplicate/post-end cutscenes, shadowed endings, and unused flags), `template_story`, and CLI subcommand `nes-forge story` (`--spec`, `--template`, `--wrap`).
-- Levels engine upgrades (`src/level.rs`, `nes-forge level`): 4 deterministic racing circuit templates (`(seed + idx) % 4`), `generate_campaign_level` (`?` blocks, `C` checkpoints, chests, flyers, heavy enemies, final bosses), ASCII/JSON exporters (`to_ascii`, `to_json_obj`), `lint_levels_for_genre` across all 8 genres, and CLI subcommand `nes-forge level` (`--genre`, `--levels`, `--screens`, `--format`, `--lint`).
+- Story engine upgrades (`src/story.rs`, `asm/story_runtime.inc`, `makenes story`): opening intro cutscenes (`after_level: 0` via `try_start_intro_cutscene`), `cutscenes[].flag_set` (`CUTSCENE_FSET`), `analyze_story_graph` (`story_lint` covering unreachable dialogues/endings, orphan rooms, duplicate/post-end cutscenes, shadowed endings, and unused flags), `template_story`, and CLI subcommand `makenes story` (`--spec`, `--template`, `--wrap`).
+- Levels engine upgrades (`src/level.rs`, `makenes level`): 4 deterministic racing circuit templates (`(seed + idx) % 4`), `generate_campaign_level` (`?` blocks, `C` checkpoints, chests, flyers, heavy enemies, final bosses), ASCII/JSON exporters (`to_ascii`, `to_json_obj`), `lint_levels_for_genre` across all 8 genres, and CLI subcommand `makenes level` (`--genre`, `--levels`, `--screens`, `--format`, `--lint`).
 - Start and end screen art (`src/art.rs`, `src/png_import.rs`, `src/chr.rs`, `asm/story_runtime.inc`): built-in 32x32 symmetric title and ending emblems per genre, optional `title.png`/`ending.png` import (`<= 128x64`, `<= 48` deduplicated tiles packed into Pattern Table 0 keeping `$C0..=$C7` last for MMC3 Bank 1 road tiles), and shared `draw_title_art`/`draw_ending_art`/`draw_screen_art` (BG2 quadrant RMW attribute pass) across all 8 engines.
 - Game logic rules (`src/rules.rs`, `GameSpec.rules`, `skills/nes-game-logic/SKILL.md`): validated difficulty, lives, HP, win score, physics, speed, fire cooldown, laps, top speed, fighter HP/round clock/AI skill, shot clock, and touchdown point knobs compiled into `config.inc` across all 8 engines, rejecting `jump_power: "low"` with `gravity > 0x68`.
 - Stage C sports engines (`football`, `basketball`): `asm/football.s` (2-screen NT0/NT1 gridiron, 5v5 actors with OAM rotation, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD`, 2.5D ball Z-arc + shadow, 2P/CPU AI, Sprite 0 split HUD, DMC whistle/crowd SFX, SRAM season saves) and `asm/basketball.s` (2-screen oblique 3v3 court, dribble bounce, passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 celebration flash, 24s shot clock, 2P/CPU AI, Sprite 0 split HUD, DMC SFX, SRAM tournament saves).
@@ -20,16 +20,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ### Security
 - `resolve_in_root` rejects write paths with a trailing `/` or `\`, and refuses to write to the sandbox root, closing a symlink write escape.
-- `nes_forge_build` checks each PNG inside an `assets` directory against the sandbox, closing a symlink read escape.
+- `makenes_build` checks each PNG inside an `assets` directory against the sandbox, closing a symlink read escape.
 - ROM reads are capped at 8 MiB (`MAX_ROM_FILE_BYTES`) and `.dbg`/text reads at 4 MiB (`MAX_TEXT_FILE_BYTES`). Replay button names are validated, and ROM magic is checked before Mesen 2 starts.
 - CI workflows pin `actions/checkout` and `dtolnay/rust-toolchain` to commit SHAs, use read-only token permissions, and build with `--locked`.
 
 ### Changed
-- Removed the LLM benchmark (`nes-forge bench`, `bench/`).
-- `nes_forge_preview` accepts `inline_image` and omits images over 32 KB by default. MCP tool results use compact JSON, and unset `EmuMetrics` fields are skipped. Strip PNGs shrank by about 92%.
+- Removed the LLM benchmark (`makenes bench`, `bench/`).
+- `makenes_preview` accepts `inline_image` and omits images over 32 KB by default. MCP tool results use compact JSON, and unset `EmuMetrics` fields are skipped. Strip PNGs shrank by about 92%.
 - Cached OKLab palette lookups in `src/palette.rs`, speeding up PNG import.
 - Slimmed `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md`, rewrote docs, skills, and comments in plain language, and fixed stale numbers (cutscene/ending limits, font glyphs, theme names, Codex badge, CLI flags, mapper notes).
-- Lowered `MAX_SCREEN_ART_H` from `64` to `32`, split out a round `basketball` title emblem, and exposed `nes_forge_story` and `nes_forge_level` in the MCP server.
+- Lowered `MAX_SCREEN_ART_H` from `64` to `32`, split out a round `basketball` title emblem, and exposed `makenes_story` and `makenes_level` in the MCP server.
 
 ### Fixed
 - Skipped custom `item.png` override on metatile slot 6 for non-collectible engines (`racing`, `shmup`, `football`, `basketball`) in `src/chr.rs`.
@@ -46,7 +46,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [0.1.0] - 2026-12-26
 
 ### Added
-- Token-light contact-sheet strip previews (`nes-forge preview --format strip --replay <file>`, MCP `nes_forge_preview`), replay softlock/color checks (`min_unique_frames`, `min_distinct_colors`), and explicit `--commit` report stamping (`src/preview.rs`, `src/validate.rs`, `src/cli.rs`, `src/mcp.rs`).
+- Token-light contact-sheet strip previews (`makenes preview --format strip --replay <file>`, MCP `makenes_preview`), replay softlock/color checks (`min_unique_frames`, `min_distinct_colors`), and explicit `--commit` report stamping (`src/preview.rs`, `src/validate.rs`, `src/cli.rs`, `src/mcp.rs`).
 - Tag-triggered release workflow (`.github/workflows/release.yml`) that builds, validates, checksums, and attaches example `.nes` ROMs and `makeNES_showcase_roms.zip` to GitHub Releases.
 - Extended all 6 example `replay.json` files to 450-560 frames with anti-softlock and color checks.
 - Three new example games with custom pixel art (`make_assets.py`), 3-song soundtracks (`music.json`), deterministic replays (`replay.json`), animated `preview.gif`, and portable SHA-256 validation reports:
@@ -68,7 +68,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 - Project logo (`docs/assets/logo.png`), `LICENSE` (MIT), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, GitHub issue/PR templates, and version-controlled wiki (`docs/wiki/`).
 - Solar Drift (`games/solar_drift/`): 3-stage NROM-256 horizontal shmup with 0 lag frames and 19/19 checks passing.
 - OKLab palette matching and saliency-aware 3-color extraction in `src/palette.rs`.
-- `nes-forge art` CLI subcommand and `src/art_gen.rs` for chroma background stripping, shared-scale multi-frame normalization, center-weighted majority-vote downscaling, optional 2x2 Bayer dithering, sprite checks, and checkerboard previews.
+- `makenes art` CLI subcommand and `src/art_gen.rs` for chroma background stripping, shared-scale multi-frame normalization, center-weighted majority-vote downscaling, optional 2x2 Bayer dithering, sprite checks, and checkerboard previews.
 - `skills/nes-pixel-art/SKILL.md`, `skills/nes-level-design/SKILL.md`, `skills/nes-6502-physics/SKILL.md`, `skills/nes-game-qa/SKILL.md`, and `skills/nes-storytelling/SKILL.md`.
 - Upgraded platformer engine (`asm/platformer.s`): momentum, B-sprint and Star Bolt projectile, 6-frame coyote time and jump buffer, variable jump height, 2 px ceiling corner nudge, `?` blocks, checkpoints, moving platforms (`M`), jumper (`J`) and boss (`G`) enemies, hitstop/VFX, alternating 2P, HI-SCORE/1-UP, continue and ending screens, moonlit skyline backdrop, and per-level biome palettes.
 - Static platformer linter (`lint_platformer`) and 2D room-aware top-down key/door softlock checks.
@@ -85,4 +85,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 - Fixed `asm/fighting.s` fireball and hit-spark vertical alignment (`f_y + 20` torso height) and added dedicated P2 metasprites (`$88..$8F`, `enemy.png`) isolated from P1's MMC3 Bank 13 attack pose swap.
 - Fixed 6502 loop-index corruption in `asm/shmup.s` and `asm/topdown.s` where `play_sfx` clobbered `X` inside the enemy-hit loop (shmup lag frames dropped from `110` to `0`).
 - Fixed `draw_sprites` illegal `ldx e_dir,x` addressing mode, `stream:` `tmp` clobber, branch-range errors, and title-screen `BG3` attribute fill in `asm/platformer.s`.
-- Initial `nes-forge` Rust CLI and JSON-RPC 2.0 MCP server with `plan`, `build`, `validate`, `preview`, `flash`, and `mcp`, deterministic NROM-256 / UNROM 512 / MMC3 pipeline, headless Mesen 2 validator, and CI 100.00% Rust line & function coverage gate.
+- Initial `makenes` Rust CLI and JSON-RPC 2.0 MCP server with `plan`, `build`, `validate`, `preview`, `flash`, and `mcp`, deterministic NROM-256 / UNROM 512 / MMC3 pipeline, headless Mesen 2 validator, and CI 100.00% Rust line & function coverage gate.

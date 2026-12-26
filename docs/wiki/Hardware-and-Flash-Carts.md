@@ -2,7 +2,7 @@
 
 See also [`docs/HARDWARE.md`](../HARDWARE.md) for the short summary table.
 
-## Supported Targets (`nes-forge flash`)
+## Supported Targets (`makenes flash`)
 
 | Target | Mapper 0 (NROM-256) | Mapper 4 (MMC3) | Mapper 30 (UNROM 512) | Notes |
 |---|---|---|---|---|

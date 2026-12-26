@@ -35,7 +35,7 @@ python3 skills/nes-music/scripts/compose_nes.py \
   --label BGM_LEAD \
   --track "G4 - A4 Bb4 C5 - Bb4 A4 G4 - - G4 A4 - Bb4 - C5 - D5 C5 Bb4 - A4 G4 F4 - G4 - A4 - - -"
 
-# Export a MusicSpec JSON for `nes-forge build --music music.json`
+# Export a MusicSpec JSON for `makenes build --music music.json`
 python3 skills/nes-music/scripts/compose_nes.py --json --preset top-down --tempo 9 --out music.json
 ```
 

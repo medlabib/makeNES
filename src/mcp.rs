@@ -84,8 +84,8 @@ fn tool_definitions() -> Value {
     json!({
         "tools": [
             {
-                "name": "nes_forge_plan",
-                "description": "Deterministic keyword/rule starter planner that drafts a GameSpec JSON from a short idea. For custom games, author GameSpec JSON directly and pass it to nes_forge_build.",
+                "name": "makenes_plan",
+                "description": "Deterministic keyword/rule starter planner that drafts a GameSpec JSON from a short idea. For custom games, author GameSpec JSON directly and pass it to makenes_build.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -96,7 +96,7 @@ fn tool_definitions() -> Value {
                 }
             },
             {
-                "name": "nes_forge_build",
+                "name": "makenes_build",
                 "description": "Build a deterministic iNES/NES 2.0/MMC3 ROM from a GameSpec JSON (preferred; supports rules, dialogues, cutscenes, endings) or starter-planner idea, with optional PNG assets (incl. title.png/ending.png) and levels. Surfaces level_issues and story_issues when present.",
                 "inputSchema": {
                     "type": "object",
@@ -116,7 +116,7 @@ fn tool_definitions() -> Value {
                 }
             },
             {
-                "name": "nes_forge_validate",
+                "name": "makenes_validate",
                 "description": "Validate a generated NES ROM statically and in headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
                 "inputSchema": {
                     "type": "object",
@@ -134,7 +134,7 @@ fn tool_definitions() -> Value {
                 }
             },
             {
-                "name": "nes_forge_preview",
+                "name": "makenes_preview",
                 "description": "Capture a PNG screenshot, animated GIF, or compact contact-sheet strip from a NES ROM via headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
                 "inputSchema": {
                     "type": "object",
@@ -154,7 +154,7 @@ fn tool_definitions() -> Value {
                 }
             },
             {
-                "name": "nes_forge_story",
+                "name": "makenes_story",
                 "description": "Lint a GameSpec story graph, wrap 26x3 NES dialog text, or emit a starter StoryTemplate JSON.",
                 "inputSchema": {
                     "type": "object",
@@ -170,7 +170,7 @@ fn tool_definitions() -> Value {
                 }
             },
             {
-                "name": "nes_forge_level",
+                "name": "makenes_level",
                 "description": "Generate paced ASCII/JSON multi-stage levels or lint an existing levels file across all 8 genres.",
                 "inputSchema": {
                     "type": "object",
@@ -225,14 +225,14 @@ fn err_text(msg: String) -> Value {
 
 fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
     match name {
-        "nes_forge_plan" => {
+        "makenes_plan" => {
             let Some(idea) = args.get("idea").and_then(|v| v.as_str()) else {
                 return err_text("missing required string field 'idea'".into());
             };
             let seed = args.get("seed").and_then(|v| v.as_u64());
             ok_text(serde_json::to_value(spec::plan(idea, seed)).unwrap())
         }
-        "nes_forge_build" => {
+        "makenes_build" => {
             let Some(output) = args.get("output").and_then(|v| v.as_str()) else {
                 return err_text("missing required string field 'output'".into());
             };
@@ -323,7 +323,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Err(e) => err_text(e),
             }
         }
-        "nes_forge_validate" => {
+        "makenes_validate" => {
             let Some(rom_str) = args.get("rom").and_then(|v| v.as_str()) else {
                 return err_text("missing required string field 'rom'".into());
             };
@@ -384,7 +384,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Err(e) => err_text(e),
             }
         }
-        "nes_forge_preview" => {
+        "makenes_preview" => {
             let (Some(rom_str), Some(out_str)) = (
                 args.get("rom").and_then(|v| v.as_str()),
                 args.get("output").and_then(|v| v.as_str()),
@@ -454,7 +454,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Err(e) => err_text(e),
             }
         }
-        "nes_forge_story" => {
+        "makenes_story" => {
             if let Some(txt) = args.get("wrap").and_then(|v| v.as_str()) {
                 return match story::encode_wrapped_dialog(txt, story::DIALOG_BOX_WIDTH, story::DIALOG_BOX_LINES) {
                     Ok(bytes) => {
@@ -495,7 +495,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 .collect();
             ok_text(json!({ "passed": issues.is_empty(), "issues": issues }))
         }
-        "nes_forge_level" => {
+        "makenes_level" => {
             let genre = match args.get("genre") {
                 Some(v) => match resolve_tool_genre(Some(v), None) {
                     Ok(g) => g,
@@ -624,11 +624,11 @@ pub fn handle_line_in_root(line: &str, root: &Path) -> Option<String> {
                     "capabilities": { "tools": {} },
                     "_meta": {
                         "io.modelcontextprotocol/serverInfo": {
-                            "name": "nes-forge",
+                            "name": "makenes",
                             "version": env!("CARGO_PKG_VERSION")
                         }
                     },
-                    "instructions": "Deterministic NES ROM compiler, pixel-art/level validator, and Mesen 2 preview server. nes_forge_plan is a keyword/rule starter planner; pass authored GameSpec JSON to nes_forge_build for custom games.",
+                    "instructions": "Deterministic NES ROM compiler, pixel-art/level validator, and Mesen 2 preview server. makenes_plan is a keyword/rule starter planner; pass authored GameSpec JSON to makenes_build for custom games.",
                     "ttlMs": 3_600_000,
                     "cacheScope": "public"
                 }),
@@ -645,7 +645,7 @@ pub fn handle_line_in_root(line: &str, root: &Path) -> Option<String> {
                 json!({
                     "protocolVersion": negotiated,
                     "capabilities": { "tools": {} },
-                    "serverInfo": { "name": "nes-forge", "version": env!("CARGO_PKG_VERSION") }
+                    "serverInfo": { "name": "makenes", "version": env!("CARGO_PKG_VERSION") }
                 }),
             )
         }),

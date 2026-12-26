@@ -1,6 +1,6 @@
 # makeNES Wiki
 
-makeNES (Rust crate and CLI: `nes-forge`) compiles a `GameSpec` JSON, optional pixel art, levels, and music into a deterministic NES ROM. You can also draft a starter spec with the keyword/rule planner (`plan`). Output is checked for CRT safety, level reachability, audio writes, and runtime behavior inside headless Mesen 2.
+makeNES (Rust crate and CLI: `makenes`) compiles a `GameSpec` JSON, optional pixel art, levels, and music into a deterministic NES ROM. You can also draft a starter spec with the keyword/rule planner (`plan`). Output is checked for CRT safety, level reachability, audio writes, and runtime behavior inside headless Mesen 2.
 
 ## Pages
 
@@ -8,7 +8,7 @@ makeNES (Rust crate and CLI: `nes-forge`) compiles a `GameSpec` JSON, optional p
 - [CLI Reference](CLI-Reference.md): subcommands (`plan`, `build`, `validate`, `preview`, `flash`, `art`, `story`, `level`, `mcp`)
 - [GameSpec Reference](GameSpec-Reference.md): JSON schema, genres, themes, story fields, `rules`, and music
 - [Level Format](Level-Format.md): ASCII `.txt` and `.json` formats and linting for `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `football`, and `basketball`
-- [Pixel-Art Pipeline](Pixel-Art-Pipeline.md): OKLab quantization, `nes-forge art`, `title.png`/`ending.png` screen art, and sprite normalization
+- [Pixel-Art Pipeline](Pixel-Art-Pipeline.md): OKLab quantization, `makenes art`, `title.png`/`ending.png` screen art, and sprite normalization
 - [Engine Architecture](Engine-Architecture.md): 6502 memory maps, NROM vs UNROM 512 vs MMC3 banking, scanline IRQs, audio/DMC, and streaming
 - [Hardware and Flash Carts](Hardware-and-Flash-Carts.md): EverDrive, INLRetro, NESMaker, PowerPak, CRT rules, and emulator vs. hardware verification boundaries
 - [MCP Server](MCP-Server.md): JSON-RPC 2.0 stdio server for coding agents

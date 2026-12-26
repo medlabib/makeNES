@@ -1,10 +1,10 @@
 # Pixel-Art Pipeline
 
-makeNES includes an OKLab palette quantizer, the `nes-forge art` CLI normalizer and checker, and a workflow skill at [`skills/nes-pixel-art/SKILL.md`](../../skills/nes-pixel-art/SKILL.md).
+makeNES includes an OKLab palette quantizer, the `makenes art` CLI normalizer and checker, and a workflow skill at [`skills/nes-pixel-art/SKILL.md`](../../skills/nes-pixel-art/SKILL.md).
 
 ## Asset Directory Layout
 
-Pass `--assets <dir>` (or a single PNG file) to `nes-forge build`:
+Pass `--assets <dir>` (or a single PNG file) to `makenes build`:
 
 | File | Dimensions | Slot / Palette |
 |---|---|---|
@@ -20,7 +20,7 @@ Pass `--assets <dir>` (or a single PNG file) to `nes-forge build`:
 ## AI-to-NES Normalization Workflow
 
 1. Generate one horizontal sprite strip containing all animation poses on a flat single-color chroma background (such as `#FF00FF`) with dark outlines and at most 3 interior colors.
-2. Normalize and preview with `nes-forge art`:
+2. Normalize and preview with `makenes art`:
    ```bash
    cargo run -- art raw_player.png -o assets/player.png \
      --width 16 --height 16 --frames 3 --strip-bg --anchor bottom \

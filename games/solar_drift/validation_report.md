@@ -1,4 +1,4 @@
-# NES Forge Validation Report
+# makeNES Validation Report
 
 Result: **PASS**
 

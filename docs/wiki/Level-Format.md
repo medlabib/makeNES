@@ -92,7 +92,7 @@ When building a `top-down` level with `--validate`, makeNES checks key/door reac
 - `spawn_blocked`: player starts on a solid wall, water, tree, NPC, chest, or locked door
 - `unreachable_exit`: no walkable path from `P` to `X` (doors unlock only if a `K` key is reachable first)
 
-Other genres checked by `lint_levels_for_genre` (via `nes-forge build --validate` or `nes-forge level --lint`):
+Other genres checked by `lint_levels_for_genre` (via `makenes build --validate` or `makenes level --lint`):
 
 - `racing` / `pseudo3d`: `spawn_on_wall`, `missing_finish` (`F`/`X`); procedural `generate_racing` rotates across 4 circuit templates (`(seed + idx) % 4`)
 - `fighting`: `missing_floor` (solid tiles on row `13` or `14`)
@@ -100,4 +100,4 @@ Other genres checked by `lint_levels_for_genre` (via `nes-forge build --validate
 - `football`: `missing_endzone` (`Z`/`X`)
 - `basketball`: `missing_hoop` (`H`/`X`)
 
-Use `nes-forge level --genre <G> --levels <N> --format txt|json` to generate paced campaign stages (`?` blocks, `C` checkpoints, chests, flyers, heavy enemies, and final bosses) or `--lint <file>` to check existing files.
+Use `makenes level --genre <G> --levels <N> --format txt|json` to generate paced campaign stages (`?` blocks, `C` checkpoints, chests, flyers, heavy enemies, and final bosses) or `--lint <file>` to check existing files.

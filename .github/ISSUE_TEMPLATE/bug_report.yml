@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in makeNES, the nes-forge CLI, 6502 engines, or Mesen 2 validator
+description: Report a bug in makeNES, the makenes CLI, 6502 engines, or Mesen 2 validator
 labels: ["bug"]
 body:
   - type: markdown

@@ -107,7 +107,7 @@ pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u
 
     if mapper != 0 && mapper != 4 && mapper != 30 {
         compatible = false;
-        warnings.push(format!("mapper {mapper} is outside NES Forge supported targets (0, 4, or 30)"));
+        warnings.push(format!("mapper {mapper} is outside makeNES supported targets (0, 4, or 30)"));
     }
 
     let steps = match target {

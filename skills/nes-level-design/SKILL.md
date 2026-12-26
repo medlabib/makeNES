@@ -7,17 +7,17 @@ description: Design readable, fair NES levels for all 8 makeNES genres using ASC
 
 Use this skill when generating, editing, reviewing, or linting levels in `levels.txt` or `.json` across all 8 genres. For arcade rules and controls, see `skills/nes-arcade-genres/SKILL.md`.
 
-## 1. Generating and Linting with `nes-forge level`
+## 1. Generating and Linting with `makenes level`
 
 Generate paced multi-stage campaigns (`?` reward blocks, `C` checkpoints, chests, flyers, heavy enemies, and final bosses) in ASCII or JSON:
 
 ```bash
-nes-forge level --genre platformer --levels 3 --screens 4 --seed 42 --format txt -o levels.txt
-nes-forge level --genre top-down --levels 2 --screens 4 --format json -o levels.json
-nes-forge level --genre racing --levels 4 --lint levels.txt
+makenes level --genre platformer --levels 3 --screens 4 --seed 42 --format txt -o levels.txt
+makenes level --genre top-down --levels 2 --screens 4 --format json -o levels.json
+makenes level --genre racing --levels 4 --lint levels.txt
 ```
 
-`lint_levels_for_genre` runs automatically during `nes-forge build --validate` and `nes-forge level --lint` for all 8 genres.
+`lint_levels_for_genre` runs automatically during `makenes build --validate` and `makenes level --lint` for all 8 genres.
 
 ## 2. Visual Layering and Readability
 
@@ -51,4 +51,4 @@ Keep `"mt_palettes"[0] = 3` in custom `spec.json` files so backdrop tiles use th
 - `fighting`: linter checks `missing_floor` (solid tiles on row `13` or `14`).
 - `football`: linter checks `missing_endzone` (`Z`/`X`).
 - `basketball`: linter checks `missing_hoop` (`H`/`X`).
-- Run `nes-forge build ... --validate` so reachability, CRT checks, scanline sprite limits (`<= 8`), and black-box visual checks pass.
+- Run `makenes build ... --validate` so reachability, CRT checks, scanline sprite limits (`<= 8`), and black-box visual checks pass.

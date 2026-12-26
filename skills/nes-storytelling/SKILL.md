@@ -35,15 +35,15 @@ Uppercase ASCII only. Lowercase letters, `;`, `"`, curly quotes, and em dashes a
 
 ### Checking Text and Story Graphs
 
-Use `nes-forge story` to lint graph reachability, preview `26x3` wrapping, or scaffold a starter multi-act story:
+Use `makenes story` to lint graph reachability, preview `26x3` wrapping, or scaffold a starter multi-act story:
 
 ```bash
-nes-forge story --spec games/crypt_of_embers/spec.json
-nes-forge story --template top-down --levels 3 -o story_template.json
-nes-forge story --wrap "BRING THE IRON KEY TO THE NORTH GATE. THE LORD WAITS."
+makenes story --spec games/crypt_of_embers/spec.json
+makenes story --template top-down --levels 3 -o story_template.json
+makenes story --wrap "BRING THE IRON KEY TO THE NORTH GATE. THE LORD WAITS."
 ```
 
-`nes-forge story --spec` (and `nes-forge build --validate`) runs `story_lint` (`analyze_story_graph` / `analyze_story_graph_for_levels`) using fixed-point flag reachability and flags:
+`makenes story --spec` (and `makenes build --validate`) runs `story_lint` (`analyze_story_graph` / `analyze_story_graph_for_levels`) using fixed-point flag reachability and flags:
 - `unreachable_dialogue`: `dialogue[].flag_req` is never reachably set (catches missing setters, self-loops, and flag cycles).
 - `unused_dialogue_genre`: `dialogues[]` is populated on a non-`top-down` genre.
 - `orphan_dialogue_room`: `top-down` dialogue targets a `room >= max_rooms`.

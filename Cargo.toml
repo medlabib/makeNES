@@ -1,5 +1,5 @@
 [package]
-name = "nes-forge"
+name = "makenes"
 version = "0.1.0"
 edition = "2021"
 description = "makeNES — deterministic Rust CLI, 6502 engine suite & MCP server that generates playable NES ROMs"
