@@ -130,6 +130,12 @@ impl GameSpec {
         if !(2..=8).contains(&self.screens) {
             return Err("screens must be 2..=8".into());
         }
+        if !(1..=256).contains(&self.tile_budget) {
+            return Err("tile_budget must be 1..=256".into());
+        }
+        if !(1..=64).contains(&self.sprite_budget) {
+            return Err("sprite_budget must be 1..=64".into());
+        }
         let names = |l: &[art::Actor]| l.iter().map(|a| a.name).collect::<Vec<_>>().join(", ");
         art::find(art::PLAYERS, &self.player.sprite, |a| a.name)
             .ok_or_else(|| format!("unknown player sprite '{}' (have: {})", self.player.sprite, names(art::PLAYERS)))?;

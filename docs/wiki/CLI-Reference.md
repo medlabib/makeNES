@@ -85,7 +85,7 @@ A replay has a bounded frame count and inclusive input ranges. Omit `inputs_p2` 
 }
 ```
 
-Use `level_at_least` (zero-based level counter) and `state_in` to verify progression and ending states. A short replay that verifies movement alone does not verify campaign completion. The same two-port timeline drives previews.
+Use `level_at_least` (zero-based level counter) and `state_in` to verify progression and ending states. Optional `assertions` entries such as `{"frame":150,"symbol":"state","equals":6}` verify specific intermediate frames. Assertions require a matching `.dbg` file, are limited to 128 per replay, and can only read one-byte internal RAM values. They cannot change emulator state. A short replay that verifies movement alone does not verify campaign completion. The same two-port timeline drives previews.
 
 ## `preview`
 

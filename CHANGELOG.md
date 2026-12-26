@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 - Honor the selected 1P/2P control mode in football and basketball.
 - Add opt-in strict CLI and MCP validation, with strict showcase regression tests. Fail warnings and missing runtime game checks.
 - Add optional `inputs_p2` to replay JSON and share replay input generation between validation and preview.
+- Enforce `tile_budget` and `sprite_budget` bounds and measure the peak visible OAM budget during GameSpec runtime validation.
+- Add bounded read-only RAM symbol assertions for deterministic intermediate replay checkpoints, and a focused campaign progression and sports controller mode regression.
 
 ### Added
 - Browser WASM player (`web/`, `.github/workflows/pages.yml`): corrected the uploaded `nes-emulator` frontend (click-to-play user gesture gate so `?rom=` runs at 60 fps with audio, fixed `WASD` + `J`/`K` + `Space`=Select + `Enter`=Start keymap with `Arrow` + `Z`/`X` forwarding, single-target multi-touch pointer events, `256:240` aspect ratio, iNES 1.0 header checks rejecting NES 2.0 / Mapper 30 with clear guidance, `Pause`/`Reset`/`Scanlines`/`Fullscreen` controls, `favicon.svg`, and showcase cartridge manifest), deployed to GitHub Pages with direct browser-play links in `README.md`, `AGENTS.md`, `docs/wiki/AI-Agents.md`, and `skills/nes-game-qa/SKILL.md`.

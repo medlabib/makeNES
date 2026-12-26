@@ -53,5 +53,7 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `mapper` | `string` | `"nrom"` (iNES 1.0, Mapper 0), `"unrom512"` (NES 2.0, Mapper 30, CHR-RAM), or `"mmc3"` (Mapper 4 / TxROM; required by `pseudo3d`) |
 | `mirroring` | `string` | `"vertical"` (required for scrolling genres) or `"horizontal"` (allowed for `top-down`, `racing`, and `fighting`) |
 | `seed` | `u64` | Deterministic PRNG seed |
-| `tile_budget` | `u16` | Max BG CHR tiles (`<= 256`) |
-| `sprite_budget` | `u8` | Hardware OAM budget (default `64`) |
+| `tile_budget` | `u16` | Max BG CHR tiles (`1..=256`) |
+| `sprite_budget` | `u8` | Peak visible OAM entries measured during emulator validation (`1..=64`, default `64`) |
+
+`player.abilities` is descriptive metadata for the agent. Actual moves are determined by the selected genre engine and `rules`. The first `enemies` entry selects basic enemy artwork and the first `collectibles` entry selects item artwork. Level symbols and the genre engine determine enemy behavior and placement.

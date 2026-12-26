@@ -163,6 +163,23 @@ fn validate_helpers_and_edge_cases() {
     assert!(static_only.checks.iter().any(|c| c.name == "emulator" && c.status == "fail"));
     assert!(static_only.checks.iter().any(|c| c.name == "runtime_coverage" && c.status == "fail"));
 
+    // Validate the user-requested OAM budget against the actual peak visible sprites.
+    let mut constrained = sp.clone();
+    constrained.sprite_budget = 1;
+    let report = validate::validate_rom(&rom_path, Some(&out.dbg), Some(&constrained), Some(out.bg_tiles), None).unwrap();
+    assert!(!report.passed);
+    assert!(report.checks.iter().any(|c| c.name == "emu_oam_budget" && c.status == "fail"));
+    assert!(report.metrics.unwrap().max_visible_sprites.unwrap() > 1);
+    for bad in [0, 65] {
+        constrained.sprite_budget = bad;
+        assert!(constrained.validate().is_err());
+    }
+    constrained.sprite_budget = 64;
+    for bad in [0, 257] {
+        constrained.tile_budget = bad;
+        assert!(constrained.validate().is_err());
+    }
+
     // Grounded jumping still works with either of the optional assistance windows disabled.
     for (coyote, buffer) in [(0, 6), (6, 0), (0, 0)] {
         let mut tuned = sp.clone();
@@ -705,6 +722,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
         frames: 20,
         inputs: vec![],
         inputs_p2: vec![],
+        assertions: vec![],
         expect: validate::ReplayExpect {
             min_score: Some(10),
             level_at_least: Some(1),
@@ -1976,6 +1994,7 @@ fn audit_fixes_regression_and_coverage() {
         frames: 20,
         inputs: vec![validate::ReplaySegment { from: 10, to: 15, buttons: vec!["start".into()] }],
         inputs_p2: vec![validate::ReplaySegment { from: 10, to: 15, buttons: vec!["right".into()] }],
+        assertions: vec![],
         expect: validate::ReplayExpect::default(),
     };
     let short_gif = dir.join("short.gif");
@@ -1998,3 +2017,86 @@ fn audit_fixes_regression_and_coverage() {
     let _ = write_and_validate("p3", &p3_sp);
 }
 
+
+#[test]
+fn replay_campaign_progression_and_controller_modes() {
+    let dir = tmp_dir("progression");
+
+    // An empty, flat, two-stage campaign isolates real exit/cutscene/ending transitions.
+    let mut sp = spec::plan("simple cat platformer", Some(1));
+    sp.levels = 2;
+    sp.enemies.clear();
+    sp.cutscenes = vec![story::CutsceneBeat {
+        after_level: 1,
+        speaker: None,
+        song: None,
+        flag_set: Some(3),
+        text: "NEXT STAGE!".into(),
+    }];
+    let row = "..P.....X.......................";
+    let raw = format!("{row}\n################################\n");
+    let stages = level::Level::parse_many(&format!("{raw}---\n{raw}"), "platformer").unwrap();
+    let built = build::build_rom(&sp, Some(stages), None).unwrap();
+    let rom = dir.join("campaign.nes");
+    fs::write(&rom, &built.rom).unwrap();
+    let replay = validate::parse_replay(r#"{
+        "frames": 360,
+        "inputs": [
+            {"from":15,"to":20,"buttons":["start"]},
+            {"from":35,"to":135,"buttons":["right"]},
+            {"from":180,"to":185,"buttons":["a"]},
+            {"from":210,"to":320,"buttons":["right"]}
+        ],
+        "assertions":[
+            {"frame":150,"symbol":"level","equals":1},
+            {"frame":150,"symbol":"state","equals":6},
+            {"frame":350,"symbol":"level","equals":2},
+            {"frame":350,"symbol":"state","equals":5}
+        ],
+        "expect":{"level_at_least":2,"state_in":[5],"max_lag":0,"max_sprites":8}
+    }"#).unwrap();
+    let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    let mut wrong = replay.clone();
+    wrong.assertions[0].equals = 0;
+    let failed = validate::validate_replay(&rom, Some(&built.dbg), &wrong).unwrap();
+    assert_eq!(failed.status, "fail", "{failed:?}");
+    assert!(failed.detail.contains("frame 150: level="));
+    assert!(validate::validate_replay(&rom, None, &replay).is_err());
+    // Reject ROM labels and unreasonable assertion schedules.
+    wrong.assertions[0].symbol = "main_loop".into();
+    assert!(validate::validate_replay(&rom, Some(&built.dbg), &wrong).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"assertions":[{"frame":0,"symbol":"state","equals":1}]}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"assertions":[{"frame":11,"symbol":"state","equals":1}]}"#).is_err());
+    assert!(validate::parse_replay(&json!({"frames":10,"assertions":vec![json!({"frame":1,"symbol":"state","equals":1});129]}).to_string()).is_err());
+    // A zero-valued expectation still requires a real symbol observation.
+    let no_symbols = validate::parse_replay(r#"{"frames":20,"expect":{"min_score":0,"level_at_least":0}}"#).unwrap();
+    let absent = validate::validate_replay(&rom, None, &no_symbols).unwrap();
+    assert_eq!(absent.status, "fail");
+    assert!(absent.detail.contains("score=None") && absent.detail.contains("level=None"));
+
+    // Port 2 B changes the selected defender only when 2P mode was selected.
+    let sports = spec::plan("basketball", Some(7));
+    let built = build::build_rom(&sports, None, None).unwrap();
+    let rom = dir.join("basketball.nes");
+    fs::write(&rom, &built.rom).unwrap();
+    for two_player in [false, true] {
+        let mut input = vec![json!({"from":20,"to":25,"buttons":["start"]})];
+        if two_player {
+            input.insert(0, json!({"from":12,"to":14,"buttons":["select"]}));
+        }
+        let replay = validate::parse_replay(&json!({
+            "frames":100,"inputs":input,
+            "inputs_p2":[{"from":60,"to":65,"buttons":["b"]}],
+            "assertions":[
+                {"frame":63,"symbol":"joy2_cur","equals":64},
+                {"frame":80,"symbol":"two_player","equals":u8::from(two_player)},
+                {"frame":80,"symbol":"def_idx","equals":if two_player {4} else {3}}
+            ],
+            "expect":{"state_in":[1]}
+        }).to_string()).unwrap();
+        let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+        assert_eq!(result.status, "pass", "2P={two_player}: {result:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
