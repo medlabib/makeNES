@@ -1172,3 +1172,130 @@ fn milestone1_qa_strip_and_commit_coverage() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn milestone3_bench_coverage() {
+    use nes_forge::bench;
+    let dir = tmp_dir("m3_bench");
+
+    // Suite validation errors.
+    assert!(bench::parse_suite("{").is_err());
+    assert!(bench::parse_suite(r#"{"name":"x","tasks":[]}"#).is_err());
+    assert!(bench::parse_suite(r#"{"name":"x","tasks":[{"id":"a","title":"A","idea":"i","genre":"platformer"},{"id":"a","title":"B","idea":"i","genre":"platformer"}]}"#).is_err());
+    assert!(bench::parse_suite(r#"{"name":"x","tasks":[{"id":"a","title":"A","idea":"i","genre":"chess"}]}"#).is_err());
+
+    let suite = bench::parse_suite(
+        r#"{"name":"mini","tasks":[
+            {"id":"t_ok","title":"OK","idea":"platformer cat","genre":"platformer","mapper":"nrom","min_levels":1,"require_story":true,"require_dialogue_or_cutscene":true,"require_music":true},
+            {"id":"t_bad","title":"Bad","idea":"shmup space","genre":"shmup","mapper":"mmc3","min_levels":4,"require_story":true,"require_dialogue_or_cutscene":true,"require_music":true}
+        ]}"#,
+    )
+    .unwrap();
+
+    // Missing/invalid submission spec.json.
+    let subs = dir.join("subs");
+    fs::create_dir_all(subs.join("t_bad")).unwrap();
+    fs::write(subs.join("t_bad/spec.json"), "{").unwrap();
+    let bad_sub = bench::score_task_with_mesen(&suite.tasks[1], Some(&subs.join("t_bad")), None);
+    assert!(!bad_sub.passed && !bad_sub.notes.is_empty());
+
+    // Rich valid submission (copying Starlight Paws!) with meta.json + music + levels + assets + replay.
+    let t_ok_dir = subs.join("t_ok");
+    fs::create_dir_all(t_ok_dir.join("assets")).unwrap();
+    let sp_raw = fs::read_to_string("games/starlight_paws/spec.json").unwrap();
+    fs::write(t_ok_dir.join("spec.json"), &sp_raw).unwrap();
+    fs::write(t_ok_dir.join("music.json"), fs::read_to_string("games/starlight_paws/music.json").unwrap()).unwrap();
+    fs::write(t_ok_dir.join("levels.txt"), fs::read_to_string("games/starlight_paws/levels.txt").unwrap()).unwrap();
+    fs::write(t_ok_dir.join("replay.json"), fs::read_to_string("games/starlight_paws/replay.json").unwrap()).unwrap();
+    for entry in fs::read_dir("games/starlight_paws/assets").unwrap() {
+        let e = entry.unwrap();
+        fs::copy(e.path(), t_ok_dir.join("assets").join(e.file_name())).unwrap();
+    }
+    fs::write(t_ok_dir.join("meta.json"), r#"{"agent":"tester","model":"local","iterations":1,"tokens":100,"wall_seconds":1.5}"#).unwrap();
+
+    let s_ok = bench::score_task_with_mesen(&suite.tasks[0], Some(&t_ok_dir), validate::find_mesen().as_deref());
+    assert!(s_ok.passed, "notes={:?}", s_ok.notes);
+    assert!(s_ok.meta.is_some());
+
+    // Submission with invalid optional files, wrong genre/mapper/levels, failing build & level lint.
+    let t_err_dir = subs.join("t_err");
+    fs::create_dir_all(t_err_dir.join("assets")).unwrap();
+    let mut bad_sp = spec::plan("platformer cat", Some(1));
+    bad_sp.genre = "top-down".into();
+    bad_sp.mirroring = "horizontal".into();
+    bad_sp.levels = 1;
+    fs::write(t_err_dir.join("spec.json"), serde_json::to_string(&bad_sp).unwrap()).unwrap();
+    fs::write(t_err_dir.join("music.json"), "{").unwrap();
+    fs::write(t_err_dir.join("levels.txt"), "bad").unwrap();
+    fs::write(t_err_dir.join("assets/player.png"), "notpng").unwrap();
+    fs::write(t_err_dir.join("replay.json"), "{").unwrap();
+    let s_err = bench::score_task_with_mesen(&suite.tasks[1], Some(&t_err_dir), None);
+    assert!(!s_err.passed);
+
+    // Invalid GameSpec validation failing build.
+    let t_inv_dir = subs.join("t_inv");
+    fs::create_dir_all(&t_inv_dir).unwrap();
+    let mut inv_sp = spec::plan("platformer cat", Some(2));
+    inv_sp.levels = 99;
+    fs::write(t_inv_dir.join("spec.json"), serde_json::to_string(&inv_sp).unwrap()).unwrap();
+    let s_inv = bench::score_task_with_mesen(&suite.tasks[0], Some(&t_inv_dir), None);
+    assert!(!s_inv.passed && s_inv.rom_sha256.is_none());
+
+    // Level lint failure + emulator failure via fake failing mesen script.
+    let t_lint_dir = subs.join("t_lint");
+    fs::create_dir_all(&t_lint_dir).unwrap();
+    let lint_sp = spec::plan("platformer cat", Some(5));
+    fs::write(t_lint_dir.join("spec.json"), serde_json::to_string(&lint_sp).unwrap()).unwrap();
+    let bad_lvl = "...............X\n".to_string() + &"................\n".repeat(13) + "P...............\n";
+    fs::write(t_lint_dir.join("levels.txt"), bad_lvl).unwrap();
+    let fake_fail = dir.join("fake_mesen_fail.sh");
+    fs::write(&fake_fail, "#!/bin/sh\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&fake_fail, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let s_lint = bench::score_task_with_mesen(&suite.tasks[0], Some(&t_lint_dir), Some(&fake_fail));
+    assert!(!s_lint.passed);
+    assert!(s_lint.notes.iter().any(|n| n.contains("level_lint:")));
+
+    // CLI bench errors + planner baseline JSON & MD output + no-output + submissions mode.
+    let suite_path = dir.join("suite.json");
+    fs::write(
+        &suite_path,
+        r#"{"name":"cli-s","tasks":[{"id":"p1","title":"P1","idea":"side-scrolling platformer with a cat","genre":"platformer"}]}"#,
+    )
+    .unwrap();
+    assert!(cli::run_args(&[OsString::from("nes-forge"), OsString::from("bench"), OsString::from("--tasks"), suite_path.clone().into_os_string()]).is_err());
+    assert!(cli::run_args(&[OsString::from("nes-forge"), OsString::from("bench"), OsString::from("--tasks"), suite_path.clone().into_os_string(), OsString::from("--planner-baseline")]).unwrap());
+
+    let out_md = dir.join("score.md");
+    let ok_md = cli::run_args(&[
+        OsString::from("nes-forge"),
+        OsString::from("bench"),
+        OsString::from("--tasks"),
+        suite_path.clone().into_os_string(),
+        OsString::from("--planner-baseline"),
+        OsString::from("-o"),
+        out_md.clone().into_os_string(),
+    ])
+    .unwrap();
+    assert!(ok_md && fs::read_to_string(&out_md).unwrap().contains("makeNES Benchmark Scorecard"));
+
+    let out_json = dir.join("score.json");
+    let ok_json = cli::run_args(&[
+        OsString::from("nes-forge"),
+        OsString::from("bench"),
+        OsString::from("--tasks"),
+        suite_path.into_os_string(),
+        OsString::from("--submissions"),
+        subs.into_os_string(),
+        OsString::from("-o"),
+        out_json.clone().into_os_string(),
+    ])
+    .unwrap();
+    assert!(!ok_json && fs::read_to_string(&out_json).unwrap().contains("submissions"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+

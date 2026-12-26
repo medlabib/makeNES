@@ -1,5 +1,5 @@
 //! CLI command parsing and dispatch (separated from `main.rs` for full test coverage).
-use crate::{art, art_gen, build, hardware, level, mcp, png_import, preview, spec, validate};
+use crate::{art, art_gen, bench, build, hardware, level, mcp, png_import, preview, spec, validate};
 use clap::{Parser, Subcommand};
 use std::ffi::OsString;
 use std::fs;
@@ -131,6 +131,17 @@ enum Commands {
     Mcp {
         #[arg(long)]
         root: Option<PathBuf>,
+    },
+    /// Score starter-planner baseline or agent submissions against a benchmark task suite
+    Bench {
+        #[arg(long)]
+        tasks: PathBuf,
+        #[arg(long, conflicts_with = "planner_baseline")]
+        submissions: Option<PathBuf>,
+        #[arg(long, conflicts_with = "submissions")]
+        planner_baseline: bool,
+        #[arg(long, short)]
+        output: Option<PathBuf>,
     },
 }
 
@@ -402,6 +413,26 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             let stdout = io::stdout();
             mcp::serve_in_root(&mut stdin.lock(), &mut stdout.lock(), &root_dir)?;
             Ok(true)
+        }
+        Commands::Bench { tasks, submissions, planner_baseline, output } => {
+            if !planner_baseline && submissions.is_none() {
+                return Err("provide either --planner-baseline or --submissions <dir>".into());
+            }
+            let suite = bench::parse_suite(&read_text(&tasks)?)?;
+            let rep = bench::run_suite_with_mesen(&suite, submissions.as_deref(), validate::find_mesen().as_deref());
+            println!("Benchmark '{}': {}/{} passed (mean {:.1}/100)", rep.suite_name, rep.tasks_passed, rep.tasks_total, rep.mean_score);
+            for r in &rep.results {
+                println!("  [{}] {}: {}/100 (spec={} build={} emu={} replay={})", if r.passed { "PASS" } else { "FAIL" }, r.task_id, r.total_points, r.spec_points, r.build_points, r.emu_points, r.replay_points);
+            }
+            if let Some(ref p) = output {
+                let text = if p.extension().and_then(|e| e.to_str()) == Some("md") {
+                    bench::format_bench_markdown(&rep)
+                } else {
+                    serde_json::to_string_pretty(&rep).unwrap()
+                };
+                write_bytes(p, text.as_bytes())?;
+            }
+            Ok(rep.tasks_passed == rep.tasks_total)
         }
     }
 }

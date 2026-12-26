@@ -57,10 +57,20 @@ cargo run -- validate out.nes --genre platformer --replay replay.json --screensh
 
 ## `preview`
 
-Capture a PNG screenshot or animated GIF preview from headless Mesen 2.
+Capture a PNG screenshot, animated GIF, or token-light 4-column contact-sheet strip from headless Mesen 2.
 
 ```bash
+cargo run -- preview out.nes -o strip.png --format strip --replay replay.json --genre shmup --frames 8
 cargo run -- preview out.nes -o preview.gif --genre shmup --frames 24
+```
+
+## `bench`
+
+Score the built-in starter-planner baseline or a directory of AI agent submissions against a standardized task suite using a deterministic 100-point rubric.
+
+```bash
+cargo run -- bench --tasks bench/tasks.json --planner-baseline -o bench/baseline_scorecard.md
+cargo run -- bench --tasks bench/tasks.json --submissions path/to/run -o scorecard.json
 ```
 
 ## `flash`

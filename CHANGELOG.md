@@ -6,6 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Added
+- Deterministic AI agent benchmark suite (`src/bench.rs`, `nes-forge bench`, `bench/tasks.json`, `bench/README.md`, `bench/baseline_scorecard.md`) scoring planner baseline or external agent submissions on a 100-point rubric.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added
