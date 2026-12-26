@@ -110,6 +110,11 @@ shot_active:   .res 1
 level:         .res 1
 next_state:    .res 1
 two_player:    .res 1
+sports_side:   .res 1           ; 0=P1 attacking, 1=CPU or P2 attacking
+offense_cur:   .res 1
+offense_new:   .res 1
+defense_cur:   .res 1
+defense_new:   .res 1
 oam_i:         .res 1
 ent_rot:       .res 1
 meta_x:        .res 1
@@ -538,9 +543,24 @@ show_message:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    lda next_state
+    bne @won
+    lda two_player
+    beq @lost
+    lda #<STR_P2_WIN
+    sta ptr
+    lda #>STR_P2_WIN
+    jmp @draw
+@lost:
+    lda #<STR_LOSS
+    sta ptr
+    lda #>STR_LOSS
+    jmp @draw
+@won:
     lda #<STR_CLEAR
     sta ptr
     lda #>STR_CLEAR
+@draw:
     sta ptr+1
     lda #12
     jsr print_center
@@ -675,6 +695,7 @@ start_level:
     sta bb_p1_pts
     sta bb_cpu_pts
     sta bb_dunk_t
+    sta sports_side
     sta reset_t
     jsr reset_possession
     jsr draw_court
@@ -1012,7 +1033,43 @@ get_mt:
     ldx tmp+1
     rts
 
+; Drive into two-point range, charge for a clean release, then shoot.
+; Feed the same movement, contest and arc logic as a human attack.
+cpu_offense:
+    lda #0
+    sta offense_new
+    sta offense_cur
+    lda shot_active
+    ora reset_t
+    bne @done
+    lda act_x_hi
+    beq @drive
+    lda act_x_lo
+    cmp #64
+    bcc @drive
+    lda bb_shot_meter
+    cmp #18
+    bcs @done
+    lda #PAD_A
+    sta offense_cur
+    rts
+@drive:
+    lda #PAD_R
+    sta offense_cur
+@done:
+    rts
+
+change_possession:
+    lda sports_side
+    eor #1
+    sta sports_side
+    jsr reset_possession
+    lda #1
+    sta hud_dirty
+    jmp draw_sprites
+
 play_frame:
+    jsr sports_controls
     lda bb_dunk_t
     beq @no_dk
     dec bb_dunk_t
@@ -1026,9 +1083,7 @@ play_frame:
     beq @no_rst
     dec reset_t
     bne @rst_dr
-    jsr reset_possession
-    lda #1
-    sta hud_dirty
+    jmp change_possession
 @rst_dr:
     jmp draw_sprites
 @no_rst:
@@ -1036,28 +1091,25 @@ play_frame:
     beq @no_pcd
     dec pass_cd
 @no_pcd:
-    ; 24s shot clock countdown
+    ; A released ball beats the buzzer. Expire on the tick reaching zero.
+    lda shot_active
+    beq @clock
+    jmp step_ball_arc
+@clock:
     dec bb_clk_tick
     bne @clk_ok
     lda #60
     sta bb_clk_tick
-    lda bb_shot_clk
-    beq @sc_vio
     dec bb_shot_clk
+    beq @sc_vio
     lda #1
     sta hud_dirty
     jmp @clk_ok
 @sc_vio:
     lda #SFX_RIM
     jsr play_sfx
-    jsr reset_possession
-    lda #1
-    sta hud_dirty
-    jmp draw_sprites
+    jmp change_possession
 @clk_ok:
-    lda shot_active
-    beq @off_ctrl
-    jmp step_ball_arc
 
 @off_ctrl:
     ldx bb_owner
@@ -1065,7 +1117,7 @@ play_frame:
     bcc @move_p1
     ldx #0
 @move_p1:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_R
     beq @ml
     lda act_x_lo,x
@@ -1085,7 +1137,7 @@ play_frame:
     lda #224
     sta act_x_lo,x
 @ml:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_L
     beq @mu
     lda act_x_lo,x
@@ -1100,7 +1152,7 @@ play_frame:
     sta act_x_lo,x
     sta act_x_hi,x
 @mu:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_U
     beq @md
     lda act_y,x
@@ -1110,7 +1162,7 @@ play_frame:
     bcc @md
     sta act_y,x
 @md:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_D
     beq @dribble
     lda act_y,x
@@ -1130,7 +1182,7 @@ play_frame:
     sta ball_z
 
     ; B passes to next offense teammate
-    lda joy1_new
+    lda offense_new
     and #PAD_B
     beq @shot_btn
     lda pass_cd
@@ -1142,6 +1194,9 @@ play_frame:
     lda #0
     sta bb_owner
 @p_ok:
+    lda #0
+    sta bb_charging
+    sta bb_shot_meter
     lda #12
     sta pass_cd
     lda #SFX_PASS
@@ -1149,7 +1204,7 @@ play_frame:
     jmp @def_ai
 
 @shot_btn:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_A
     beq @rel_a
     lda #1
@@ -1192,10 +1247,11 @@ play_frame:
     bne @tm
 
 @run_def:
-    ; Defense (3..5): in 2P mode P2 steers def_idx; in 1P mode CPU shadows offense
-    lda two_player
+    ; The human defender can select any guard on either port.
+    lda sports_side
+    ora two_player
     beq @cpu_d
-    lda joy2_new
+    lda defense_new
     and #PAD_B
     beq @p2m
     inc def_idx
@@ -1206,7 +1262,7 @@ play_frame:
     sta def_idx
 @p2m:
     ldx def_idx
-    lda joy2_cur
+    lda defense_cur
     and #PAD_R
     beq @p2l
     lda act_x_hi,x
@@ -1220,7 +1276,7 @@ play_frame:
     bne @p2l
     inc act_x_hi,x
 @p2l:
-    lda joy2_cur
+    lda defense_cur
     and #PAD_L
     beq @p2u
     lda act_x_hi,x
@@ -1235,7 +1291,7 @@ play_frame:
 @p2ld:
     dec act_x_lo,x
 @p2u:
-    lda joy2_cur
+    lda defense_cur
     and #PAD_U
     beq @p2d
     lda act_y,x
@@ -1243,7 +1299,7 @@ play_frame:
     bcc @p2d
     dec act_y,x
 @p2d:
-    lda joy2_cur
+    lda defense_cur
     and #PAD_D
     beq @p2_end
     lda act_y,x
@@ -1264,6 +1320,11 @@ play_frame:
     lda act_x_hi,x
     sbc ball_x_hi
     bcc @dinc
+    bne @left
+    lda act_x_lo,x
+    cmp ball_x_lo
+    beq @dn
+@left:
     lda act_x_lo,x
     bne @ddec
     dec act_x_hi,x
@@ -1282,6 +1343,46 @@ play_frame:
 @end_f:
     jsr sync_cam
     jmp draw_sprites
+
+; X is the shooter. A defender within 16 pixels on both axes contests a jumper.
+; Compare full court coordinates so crossing x=256 cannot evade the check.
+shot_is_open:
+    ldy #3
+@guard:
+    lda act_x_lo,y
+    sec
+    sbc act_x_lo,x
+    sta tmp
+    lda act_x_hi,y
+    sbc act_x_hi,x
+    beq @positive
+    cmp #$FF
+    bne @next
+    lda tmp
+    cmp #$F0
+    bcc @next
+    jmp @vertical
+@positive:
+    lda tmp
+    cmp #17
+    bcs @next
+@vertical:
+    lda act_y,y
+    sec
+    sbc act_y,x
+    clc
+    adc #16
+    cmp #33
+    bcc @blocked
+@next:
+    iny
+    cpy #6
+    bne @guard
+    sec
+    rts
+@blocked:
+    clc
+    rts
 
 launch_shot:
     ldx bb_owner
@@ -1304,6 +1405,8 @@ launch_shot:
     bcc @launch
     cmp #25
     bcs @launch
+    jsr shot_is_open
+    bcc @launch
     lda #1
     sta shot_sweet
 @launch:
@@ -1367,14 +1470,34 @@ step_ball_arc:
     dec ball_vz
 @chk_rim:
     lda ball_z
-    bpl @arc_dr
+    bmi @landed
+    jmp @arc_dr
+@landed:
     lda #0
     sta ball_z
     sta shot_active
     sta bb_shot_meter
     lda shot_sweet
-    beq @miss
-    ; Score!
+    bne @made
+    jmp @miss
+@made:
+    lda sports_side
+    beq @home
+    lda bb_cpu_pts
+    clc
+    adc shot_val
+    sta bb_cpu_pts
+    lda #SFX_SWISH
+    jsr play_sfx
+    lda #1
+    sta hud_dirty
+    lda bb_cpu_pts
+    cmp #10
+    bcs @lost
+    jmp @rst
+@lost:
+    jmp sports_loss
+@home:
     lda bb_p1_pts
     clc
     adc shot_val
@@ -1493,12 +1616,7 @@ build_hud_buf:
     lda tmp+1
     ora #'0'
     sta hud_buf+8
-    lda #'C'
-    sta hud_buf+10
-    lda #'P'
-    sta hud_buf+11
-    lda #'U'
-    sta hud_buf+12
+    jsr sports_hud
     lda #'S'
     sta hud_buf+16
     lda #'C'
@@ -1585,7 +1703,8 @@ draw_sprites:
     sta meta_flip
     cpx #3
     bcc @off_p
-    lda #1
+    lda sports_side
+    eor #1
     sta meta_pal
     lda #<META_DEF
     sta meta_ptr
@@ -1593,7 +1712,7 @@ draw_sprites:
     sta meta_ptr+1
     jmp @dr_a
 @off_p:
-    lda #0
+    lda sports_side
     sta meta_pal
     lda frame
     and #8

@@ -113,6 +113,11 @@ ball_vy:       .res 1
 level:         .res 1
 next_state:    .res 1
 two_player:    .res 1
+sports_side:   .res 1           ; 0=P1 attacking, 1=CPU or P2 attacking
+offense_cur:   .res 1
+offense_new:   .res 1
+defense_cur:   .res 1
+defense_new:   .res 1
 oam_i:         .res 1
 ent_rot:       .res 1
 meta_x:        .res 1
@@ -544,9 +549,24 @@ show_message:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    lda next_state
+    bne @won
+    lda two_player
+    beq @lost
+    lda #<STR_P2_WIN
+    sta ptr
+    lda #>STR_P2_WIN
+    jmp @draw
+@lost:
+    lda #<STR_LOSS
+    sta ptr
+    lda #>STR_LOSS
+    jmp @draw
+@won:
     lda #<STR_CLEAR
     sta ptr
     lda #>STR_CLEAR
+@draw:
     sta ptr+1
     lda #12
     jsr print_center
@@ -682,6 +702,7 @@ start_level:
     sta fb_qtr
     lda #0
     sta fb_play
+    sta sports_side
     sta burst_on
     sta p1_pts
     sta fb_cpu_pts
@@ -1023,6 +1044,7 @@ setup_formation:
     sta ball_vx
     sta ball_vy
     sta fb_phase
+    lda #30
     sta fb_timer
     jsr sync_player_cam
     rts
@@ -1031,7 +1053,14 @@ sync_player_cam:
     ldx ball_owner
     cpx #5
     bcc @use_own
-    ldx #0
+    ; Track the flight without snapping the ball back to the QB every frame.
+    lda ball_x_lo
+    sta px_lo
+    lda ball_x_hi
+    sta px_hi
+    lda ball_y
+    sta py
+    jmp @camera
 @use_own:
     lda act_x_lo,x
     sta px_lo
@@ -1042,6 +1071,7 @@ sync_player_cam:
     lda act_y,x
     sta py
     sta ball_y
+@camera:
     ; Camera tracks px - 96, clamped to 0..255
     lda px_lo
     sec
@@ -1067,7 +1097,26 @@ sync_player_cam:
     sta play_scroll_y
     rts
 
+; Allow a half-second to position the defense before an automatic snap.
+cpu_offense:
+    lda #0
+    sta offense_cur
+    sta offense_new
+    lda fb_phase
+    beq @snap
+    lda #PAD_R
+    sta offense_cur
+    rts
+@snap:
+    dec fb_timer
+    bne @done
+    lda #PAD_A
+    sta offense_new
+@done:
+    rts
+
 play_frame:
+    jsr sports_controls
     lda fb_phase
     cmp #PH_PLAYCALL
     bne @not_pc
@@ -1084,7 +1133,7 @@ play_frame:
     jmp step_td
 
 step_playcall:
-    lda joy1_new
+    lda offense_new
     and #PAD_U
     beq @nd
     dec fb_play
@@ -1095,7 +1144,7 @@ step_playcall:
     lda #1
     sta hud_dirty
 @nd:
-    lda joy1_new
+    lda offense_new
     and #PAD_D
     beq @ns
     inc fb_play
@@ -1108,7 +1157,7 @@ step_playcall:
     lda #1
     sta hud_dirty
 @ns:
-    lda joy1_new
+    lda offense_new
     and #(PAD_A | PAD_B)
     beq @dr
     lda #PH_LIVE
@@ -1135,13 +1184,13 @@ step_live:
     tax
     lda #1
     sta tmp                     ; speed
-    lda joy1_cur
+    lda offense_cur
     and #PAD_A
     beq @nosp
     lda #2
     sta tmp
 @nosp:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_R
     beq @nl
     lda act_x_lo,x
@@ -1152,7 +1201,7 @@ step_live:
     adc #0
     sta act_x_hi,x
 @nl:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_L
     beq @nu
     lda act_x_lo,x
@@ -1176,7 +1225,7 @@ step_live:
     lda #16
     sta act_x_lo,x
 @nu:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_U
     beq @nd2
     lda act_y,x
@@ -1186,7 +1235,7 @@ step_live:
     bcc @nd2
     sta act_y,x
 @nd2:
-    lda joy1_cur
+    lda offense_cur
     and #PAD_D
     beq @chk_throw
     lda act_y,x
@@ -1197,7 +1246,7 @@ step_live:
     sta act_y,x
 @chk_throw:
     ; B throws a 2.5D parabolic pass downfield to WR1 (act 2) or WR2 (act 3)
-    lda joy1_new
+    lda offense_new
     and #PAD_B
     beq @routes
     lda ball_owner
@@ -1272,10 +1321,11 @@ step_live:
     bne @rl
 
 @def_ai:
-    ; Defense (5..9): in 2P mode P2 steers act 5; in 1P mode CPU tracks the ball
-    lda two_player
+    ; The defending human controls actor 5. CPU defense tracks the ball.
+    lda sports_side
+    ora two_player
     beq @cpu_def
-    lda joy2_cur
+    lda defense_cur
     and #PAD_R
     beq @p2l
     lda act_x_hi+5
@@ -1289,7 +1339,7 @@ step_live:
     bne @p2l
     inc act_x_hi+5
 @p2l:
-    lda joy2_cur
+    lda defense_cur
     and #PAD_L
     beq @p2u
     lda act_x_hi+5
@@ -1304,7 +1354,7 @@ step_live:
 @p2ld:
     dec act_x_lo+5
 @p2u:
-    lda joy2_cur
+    lda defense_cur
     and #PAD_U
     beq @p2d
     lda act_y+5
@@ -1312,7 +1362,7 @@ step_live:
     bcc @p2d
     dec act_y+5
 @p2d:
-    lda joy2_cur
+    lda defense_cur
     and #PAD_D
     beq @p2_end
     lda act_y+5
@@ -1326,6 +1376,16 @@ step_live:
     lda frame
     and #3
     bne @chk_td
+    ; The lead defender closes the vertical gap while the others cover lanes.
+    lda act_y+5
+    cmp ball_y
+    beq @track_x
+    bcc @down
+    dec act_y+5
+    jmp @track_x
+@down:
+    inc act_y+5
+@track_x:
     ldx #5
 @dl:
     lda act_x_lo,x
@@ -1372,11 +1432,20 @@ step_live:
     sta fb_timer
     lda #1
     sta burst_on
+    lda sports_side
+    beq @home_td
+    lda fb_cpu_pts
+    clc
+    adc #TD_POINTS
+    sta fb_cpu_pts
+    jmp @celebrate
+@home_td:
     lda p1_pts
     clc
     adc #TD_POINTS
     sta p1_pts
-    jsr add_score_7
+    jsr add_score_td
+@celebrate:
 .ifdef MAPPER_4
     lda #15
     jsr mmc3_chr_spr_hi
@@ -1463,12 +1532,22 @@ throw_pass:
 
 step_whistle:
     dec fb_timer
-    bne @w_done
+    beq @resolve
+    jmp @w_done
+@resolve:
     ; Update LOS to tackled position; reset down on first down (ball_x >= first_x)
     lda ball_x_lo
     sta los_lo
     lda ball_x_hi
     sta los_hi
+    ; Leave room behind the line of scrimmage for the next quarterback.
+    bne @check_first
+    lda los_lo
+    cmp #40
+    bcs @check_first
+    lda #40
+    sta los_lo
+@check_first:
     lda ball_x_lo
     cmp first_lo
     lda ball_x_hi
@@ -1489,20 +1568,7 @@ step_whistle:
     lda fb_down
     cmp #5
     bcc @next_p
-    lda #1
-    sta fb_down
-    lda #144
-    sta los_lo
-    lda #0
-    sta los_hi
-    lda #224
-    sta first_lo
-    lda #0
-    sta first_hi
-    lda fb_cpu_pts
-    clc
-    adc #3
-    sta fb_cpu_pts
+    jmp change_drive
 @next_p:
     jsr setup_formation
     lda #1
@@ -1512,16 +1578,25 @@ step_whistle:
 
 step_td:
     dec fb_timer
-    bne @td_done
+    beq @resolve
+    jmp draw_sprites
+@resolve:
     lda #0
     sta burst_on
 .ifdef MAPPER_4
     lda #7
     jsr mmc3_chr_spr_hi
 .endif
+    lda sports_side
+    beq @check_p1
+    lda fb_cpu_pts
+    cmp #14
+    bcc change_drive
+    jmp sports_loss
+@check_p1:
     lda p1_pts
     cmp #14
-    bcc @new_drive
+    bcc change_drive
     inc level
     lda level
     cmp #NUM_LEVELS
@@ -1541,7 +1616,12 @@ step_td:
     jmp show_message
 @win_all:
     jmp show_ending
-@new_drive:
+change_drive:
+    lda sports_side
+    eor #1
+    sta sports_side
+    lda #0
+    sta fb_play
     lda #1
     sta fb_down
     lda #144
@@ -1555,10 +1635,9 @@ step_td:
     jsr setup_formation
     lda #1
     sta hud_dirty
-@td_done:
     jmp draw_sprites
 
-add_score_7:
+add_score_td:
     lda score+3
     clc
     adc #TD_POINTS
@@ -1630,12 +1709,7 @@ build_hud_buf:
     lda tmp+1
     ora #'0'
     sta hud_buf+8
-    lda #'C'
-    sta hud_buf+10
-    lda #'P'
-    sta hud_buf+11
-    lda #'U'
-    sta hud_buf+12
+    jsr sports_hud
     lda #'Q'
     sta hud_buf+15
     lda level
@@ -1726,7 +1800,8 @@ draw_sprites:
     sta meta_flip
     cpx #5
     bcc @off_p
-    lda #1
+    lda sports_side
+    eor #1
     sta meta_pal
     lda #<META_DEF
     sta meta_ptr
@@ -1734,7 +1809,7 @@ draw_sprites:
     sta meta_ptr+1
     jmp @dr_a
 @off_p:
-    lda #0
+    lda sports_side
     sta meta_pal
     lda frame
     and #8

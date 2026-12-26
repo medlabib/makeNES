@@ -174,3 +174,69 @@ COS_16:
 SIN_16:
     .byte    0,   49,   90,  117,  127,  117,   90,   49
     .byte    0, $CF, $A6, $8B,  $81, $8B, $A6, $CF
+
+; Both sports engines keep a rightward attack and swap the teams' roles.
+; Physical controller samples stay intact for pause/menu and replay inspection.
+.ifdef sports_side
+sports_controls:
+    lda sports_side
+    bne @away
+    lda joy1_cur
+    sta offense_cur
+    lda joy1_new
+    sta offense_new
+    lda joy2_cur
+    sta defense_cur
+    lda joy2_new
+    sta defense_new
+    rts
+@away:
+    lda joy1_cur
+    sta defense_cur
+    lda joy1_new
+    sta defense_new
+    lda two_player
+    beq @cpu
+    lda joy2_cur
+    sta offense_cur
+    lda joy2_new
+    sta offense_new
+    rts
+@cpu:
+    jmp cpu_offense
+
+; HUD columns 3 and 9 mark the team attacking. The score order never changes.
+sports_hud:
+    lda two_player
+    beq @cpu
+    lda #'P'
+    sta hud_buf+10
+    lda #'2'
+    sta hud_buf+11
+    jmp @mark
+@cpu:
+    lda #'C'
+    sta hud_buf+10
+    lda #'P'
+    sta hud_buf+11
+    lda #'U'
+    sta hud_buf+12
+@mark:
+    lda #'*'
+    ldx sports_side
+    bne @right
+    sta hud_buf+3
+    rts
+@right:
+    sta hud_buf+9
+    rts
+
+; Loss ends the match without advancing the campaign or awarding P1 points.
+sports_loss:
+    lda #0
+    sta next_state
+    jmp show_message
+
+STR_LOSS: .byte "MATCH LOST", 0
+STR_P2_WIN: .byte "P2 WINS!", 0
+.endif

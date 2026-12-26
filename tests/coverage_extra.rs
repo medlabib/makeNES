@@ -1125,6 +1125,16 @@ fn showcase_games_regression() {
         let os_args: Vec<OsString> = args.iter().map(OsString::from).collect();
         let ok = cli::run_args(&os_args).unwrap_or_else(|e| panic!("showcase {name} build failed: {e}"));
         assert!(ok, "showcase {name} validation or replay failed");
+
+        // Run the longer campaign on the actual showcase ROM, including its assets,
+        // level data and dialogue. Keep the existing short replay for previews.
+        if matches!(name, "gridiron_blitz" | "hoop_dynasty") {
+            let raw = fs::read_to_string(base.join("campaign.json")).unwrap();
+            let campaign = validate::parse_replay(&raw).unwrap();
+            let dbg = fs::read_to_string(rom_out.with_extension("dbg")).unwrap();
+            let result = validate::validate_replay(&rom_out, Some(&dbg), &campaign).unwrap();
+            assert_eq!(result.status, "pass", "{name} campaign: {result:?}");
+        }
     }
     let _ = fs::remove_dir_all(&dir);
 }
@@ -2182,6 +2192,105 @@ end, emu.eventType.endFrame)
         let message = fs::read_to_string(&result).unwrap_or_else(|_| format!("no metrics: stdout={} stderr={}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)));
         assert_eq!(message, "pass", "{genre}: {message}");
         assert!(out.status.success(), "{genre}: {out:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sports_opponents_and_possession() {
+    let dir = tmp_dir("sports_opponents");
+    for genre in ["basketball", "football"] {
+        let mut sp = spec::plan(genre, Some(7));
+        sp.cutscenes.clear();
+        let built = build::build_rom(&sp, None, None).unwrap();
+        let rom = dir.join(format!("{genre}.nes"));
+        fs::write(&rom, &built.rom).unwrap();
+        let run = |raw: serde_json::Value| {
+            let replay = validate::parse_replay(&raw.to_string()).unwrap();
+            let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+            assert_eq!(result.status, "pass", "{genre}: {result:?}");
+        };
+        if genre == "basketball" {
+            // Miss five early releases. The CPU has to earn ten points on court.
+            let mut shots = vec![json!({"from":15,"to":20,"buttons":["start"]})];
+            for i in 0..5 {
+                shots.push(json!({"from":35+360*i,"to":37+360*i,"buttons":["a"]}));
+            }
+            run(json!({
+                "frames":1800,"inputs":shots,
+                "assertions":[
+                    {"frame":160,"symbol":"sports_side","equals":1},
+                    {"frame":315,"symbol":"bb_cpu_pts","equals":2},
+                    {"frame":1760,"symbol":"state","equals":3},
+                    {"frame":1760,"symbol":"next_state","equals":0},
+                    {"frame":1760,"symbol":"bb_cpu_pts","equals":10},
+                    {"frame":1760,"symbol":"bb_p1_pts","equals":0},
+                    {"frame":1760,"symbol":"level","equals":0}
+                ],"expect":{"state_in":[3],"max_lag":0,"max_sprites":8}
+            }));
+            // P1 can run alongside the CPU and contest its release.
+            run(json!({
+                "frames":330,"inputs":[
+                    {"from":15,"to":20,"buttons":["start"]},
+                    {"from":35,"to":37,"buttons":["a"]},
+                    {"from":110,"to":270,"buttons":["right"]}
+                ],"assertions":[
+                    {"frame":260,"symbol":"shot_active","equals":1},
+                    {"frame":260,"symbol":"shot_sweet","equals":0},
+                    {"frame":310,"symbol":"bb_cpu_pts","equals":0}
+                ]
+            }));
+            // A second human now attacks with the same meter as P1.
+            run(json!({
+                "frames":270,"inputs":[
+                    {"from":12,"to":14,"buttons":["select"]},
+                    {"from":20,"to":25,"buttons":["start"]},
+                    {"from":35,"to":37,"buttons":["a"]}
+                ],"inputs_p2":[{"from":160,"to":177,"buttons":["a"]}],
+                "assertions":[
+                    {"frame":170,"symbol":"sports_side","equals":1},
+                    {"frame":240,"symbol":"bb_cpu_pts","equals":3},
+                    {"frame":240,"symbol":"bb_p1_pts","equals":0}
+                ]
+            }));
+            // A shot clock violation hands the ball over without awarding points.
+            run(json!({
+                "frames":1510,"inputs":[{"from":15,"to":20,"buttons":["start"]}],
+                "assertions":[
+                    {"frame":1430,"symbol":"sports_side","equals":0},
+                    {"frame":1490,"symbol":"sports_side","equals":1},
+                    {"frame":1490,"symbol":"bb_cpu_pts","equals":0}
+                ]
+            }));
+        } else {
+            // A human opponent calls the next play, runs it and scores.
+            run(json!({
+                "frames":610,"inputs":[
+                    {"from":12,"to":14,"buttons":["select"]},
+                    {"from":20,"to":25,"buttons":["start"]},
+                    {"from":35,"to":225,"buttons":["a","right","up"]}
+                ],"inputs_p2":[{"from":330,"to":520,"buttons":["a","right","up"]}],
+                "assertions":[
+                    {"frame":310,"symbol":"sports_side","equals":1},
+                    {"frame":310,"symbol":"fb_cpu_pts","equals":0},
+                    {"frame":540,"symbol":"fb_cpu_pts","equals":7},
+                    {"frame":590,"symbol":"sports_side","equals":0},
+                    {"frame":590,"symbol":"p1_pts","equals":7}
+                ],"expect":{"state_in":[1],"min_score":7,"max_lag":0,"max_sprites":8}
+            }));
+            // A forward pass must travel while airborne and reach a receiver.
+            run(json!({
+                "frames":115,"inputs":[
+                    {"from":15,"to":20,"buttons":["start"]},
+                    {"from":35,"to":38,"buttons":["a"]},
+                    {"from":50,"to":52,"buttons":["b"]}
+                ],"assertions":[
+                    {"frame":65,"symbol":"ball_owner","equals":255},
+                    {"frame":105,"symbol":"ball_owner","equals":2},
+                    {"frame":105,"symbol":"ball_x_hi","equals":1}
+                ]
+            }));
+        }
     }
     let _ = fs::remove_dir_all(&dir);
 }
