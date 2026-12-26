@@ -1,5 +1,6 @@
 /target
 /_site
+/web/emu/target
 *.nes
 *.dbg
 *.profraw

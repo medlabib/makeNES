@@ -40,15 +40,12 @@ jobs:
           cp web/index.html web/nes-emulator.js web/nes-emulator_bg.wasm web/favicon.svg _site/
           touch _site/.nojekyll
 
-          # Build iNES 1.0 showcase games supported by the WASM core (NROM / MMC3).
+          # Build all showcase games (NROM, MMC3, and UNROM 512 / NES 2.0).
           MANIFEST='[]'
           for spec in games/*/spec.json; do
             dir="$(dirname "$spec")"
             name="$(basename "$dir")"
             mapper="$(jq -r '.mapper // "nrom"' "$spec")"
-            if [[ "$mapper" != "nrom" && "$mapper" != "mmc3" ]]; then
-              continue
-            fi
             title="$(jq -r '.title' "$spec")"
             genre="$(jq -r '.genre' "$spec")"
             lvl_args=()

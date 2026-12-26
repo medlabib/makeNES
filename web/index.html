@@ -32,7 +32,7 @@
 
     main { display: flex; flex-direction: column; gap: 10px; }
 
-    /* Lock viewport to native NES 256:240 aspect ratio so egui fills cleanly with no side bar */
+    /* Native NES 256:240 viewport with nearest-neighbor scaling */
     .screen-wrap {
       position: relative;
       width: min(100%, 512px, calc(55vh * 256 / 240));
@@ -43,6 +43,20 @@
       overflow: hidden;
       border: 8px solid #1d1f2b;
       box-shadow: inset 0 0 24px #000, 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--border);
+    }
+    .screen-wrap:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      max-width: none;
+      border: 0;
+      border-radius: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .screen-wrap:fullscreen #nes_canvas {
+      width: min(100vw, calc(100vh * 256 / 240));
+      height: min(100vh, calc(100vw * 240 / 256));
     }
     #nes_canvas {
       display: block;
@@ -60,7 +74,6 @@
     }
     .scanlines[hidden] { display: none; }
 
-    /* User-gesture gate required by WebAudio / eframe so ?rom= games start at 60 fps */
     .play-overlay {
       position: absolute;
       inset: 0;
@@ -94,8 +107,8 @@
       color: var(--text);
       border: 1px solid #3c4258;
       border-radius: 8px;
-      padding: 8px 11px;
-      font-size: 0.78rem;
+      padding: 8px 10px;
+      font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
       touch-action: manipulation;
@@ -118,7 +131,7 @@
     }
 
     .sys-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .sys-row .btn { flex: 1 1 auto; min-width: 68px; text-align: center; }
+    .sys-row .btn { flex: 1 1 auto; min-width: 64px; text-align: center; }
 
     /* Retro controller */
     .controller {
@@ -221,6 +234,7 @@
     .compat-note { font-size: 0.72rem; color: var(--muted); line-height: 1.45; }
     .compat-note a { color: var(--text); }
     footer { font-size: 0.7rem; color: var(--muted); text-align: center; line-height: 1.5; max-width: 560px; }
+    footer a { color: var(--text); }
 
     .drag-overlay {
       position: fixed;
@@ -256,16 +270,16 @@
   <div class="app">
     <header>
       <h1>makeNES</h1>
-      <span class="sub">Rust/WASM Player · <a href="https://github.com/medlabib/makeNES">GitHub</a></span>
+      <span class="sub">WASM NES Player · <a href="https://github.com/medlabib/makeNES">GitHub</a></span>
     </header>
 
     <main>
       <div class="screen-wrap" id="screen-wrap">
-        <canvas id="nes_canvas" width="512" height="480" tabindex="0" aria-label="NES game screen"></canvas>
+        <canvas id="nes_canvas" width="256" height="240" tabindex="0" aria-label="NES game screen"></canvas>
         <div class="scanlines" id="scanlines"></div>
         <div class="play-overlay" id="play-overlay">
           <div class="play-title" id="play-title">Insert a .nes Cartridge</div>
-          <p id="play-desc">Choose a showcase game below, drop a <code>.nes</code> file here, or pass <code>?rom=&lt;url&gt;</code>.</p>
+          <p id="play-desc">Choose a showcase game below, drop any iNES / NES 2.0 <code>.nes</code> file here, or pass <code>?rom=&lt;url&gt;</code>.</p>
           <button type="button" class="btn primary" id="play-btn" hidden>▶ Click to Play</button>
           <button type="button" class="btn" id="overlay-pick-btn">Choose .nes File</button>
         </div>
@@ -275,8 +289,9 @@
 
       <div class="sys-row">
         <button type="button" class="btn" id="pick">Load ROM</button>
-        <button type="button" class="btn" id="pause">Pause</button>
+        <button type="button" class="btn" id="pause" aria-pressed="false">Pause</button>
         <button type="button" class="btn" id="reset">Reset</button>
+        <button type="button" class="btn" id="mute" aria-pressed="false">Mute</button>
         <button type="button" class="btn" id="scan-toggle" aria-pressed="true">Scanlines</button>
         <button type="button" class="btn" id="full">Fullscreen</button>
         <input type="file" id="file" accept=".nes" hidden>
@@ -309,50 +324,72 @@
     </main>
 
     <footer>
-      Keyboard: <code>WASD</code> or Arrows (D-Pad) · <code>J</code>/<code>Z</code> (B) · <code>K</code>/<code>X</code> (A) · <code>Space</code> (Select) · <code>Enter</code> (Start) · <code>P</code> (Pause).<br>
-      Browser core supports iNES 1.0 mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), and 4 (MMC3).
+      Keyboard: <code>WASD</code> or Arrows (D-Pad) · <code>J</code>/<code>Z</code> (B) · <code>K</code>/<code>X</code> (A) · <code>Space</code>/<code>Shift</code> (Select) · <code>Enter</code> (Start) · <code>P</code> (Pause).<br>
+      Supports iNES 1.0 &amp; NES 2.0 (NROM, MMC1, UxROM, CNROM, MMC3, UNROM 512 / Mapper 30, and 30+ mappers) via <a href="https://github.com/lukexor/tetanes">tetanes-core</a>.
     </footer>
   </div>
 
   <script type="module">
-    import init, { start_emulator } from './nes-emulator.js';
+    import init, { NesEmulator } from './nes-emulator.js';
 
+    const NES_W = 256;
+    const NES_H = 240;
+    const NTSC_FRAME_MS = 1000 / 60.0988;
     const MAX_ROM_BYTES = 4 * 1024 * 1024;
-    const SUPPORTED_MAPPERS = new Map([
+
+    const MAPPER_NAMES = new Map([
       [0, 'NROM'],
       [1, 'MMC1'],
       [2, 'UxROM'],
       [3, 'CNROM'],
       [4, 'MMC3'],
+      [7, 'AxROM'],
+      [9, 'MMC2'],
+      [10, 'MMC4'],
+      [11, 'Color Dreams'],
+      [24, 'VRC6a'],
+      [26, 'VRC6b'],
+      [30, 'UNROM 512'],
+      [66, 'GxROM'],
+      [69, 'FME-7'],
+      [71, 'Camerica'],
     ]);
 
-    // Empirical key map expected by nes-emulator_bg.wasm (eframe reads event.key).
-    const CORE_KEYS = {
-      up: { key: 'w', code: 'KeyW', keyCode: 87 },
-      down: { key: 's', code: 'KeyS', keyCode: 83 },
-      left: { key: 'a', code: 'KeyA', keyCode: 65 },
-      right: { key: 'd', code: 'KeyD', keyCode: 68 },
-      b: { key: 'j', code: 'KeyJ', keyCode: 74 },
-      a: { key: 'k', code: 'KeyK', keyCode: 75 },
-      select: { key: ' ', code: 'Space', keyCode: 32 },
-      start: { key: 'Enter', code: 'Enter', keyCode: 13 },
-      pause: { key: 'p', code: 'KeyP', keyCode: 80 },
+    // Button indices matching web/emu/src/lib.rs: 0=A, 1=B, 2=Select, 3=Start, 4=Up, 5=Down, 6=Left, 7=Right
+    const BTN_ID = {
+      a: 0,
+      b: 1,
+      select: 2,
+      start: 3,
+      up: 4,
+      down: 5,
+      left: 6,
+      right: 7,
     };
 
-    // Allow classic Arrows + Z/X keyboard controls by forwarding to the core's WASD + J/K map.
-    const KEY_ALIAS = {
+    const CODE_TO_BTN = {
       ArrowUp: 'up',
+      KeyW: 'up',
       ArrowDown: 'down',
+      KeyS: 'down',
       ArrowLeft: 'left',
+      KeyA: 'left',
       ArrowRight: 'right',
-      z: 'b',
-      Z: 'b',
-      x: 'a',
-      X: 'a',
+      KeyD: 'right',
+      KeyJ: 'b',
+      KeyZ: 'b',
+      KeyK: 'a',
+      KeyX: 'a',
+      Space: 'select',
+      ShiftLeft: 'select',
+      ShiftRight: 'select',
+      Enter: 'start',
     };
 
     const statusEl = document.getElementById('status');
     const canvas = document.getElementById('nes_canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const imageData = ctx.createImageData(NES_W, NES_H);
     const screenWrap = document.getElementById('screen-wrap');
     const scanlines = document.getElementById('scanlines');
     const playOverlay = document.getElementById('play-overlay');
@@ -364,6 +401,7 @@
     const pickBtn = document.getElementById('pick');
     const pauseBtn = document.getElementById('pause');
     const resetBtn = document.getElementById('reset');
+    const muteBtn = document.getElementById('mute');
     const scanToggle = document.getElementById('scan-toggle');
     const fullBtn = document.getElementById('full');
     const dragOverlay = document.getElementById('overlay');
@@ -371,19 +409,32 @@
     const gamesGrid = document.getElementById('games-grid');
     const compatNote = document.getElementById('compat-note');
 
-    let wasmReady = false;
-    let started = false;
+    let wasmExports = null;
+    let emu = null;
+    let romLoaded = false;
+    let paused = false;
+    let muted = false;
     let pendingRom = null;
     let activeRomName = '';
-    let activeRomBytes = null;
-    const targetOrigin = location.origin === 'null' ? '*' : location.origin;
+    let activeMapperLabel = '';
+    let rafId = 0;
+    let lastTs = 0;
+    let accMs = 0;
+
+    let audioCtx = null;
+    let audioNode = null;
+    let gainNode = null;
+    let audioInitPromise = null;
+
+    // Track active press sources (keyboard codes / pointer IDs) per NES button.
+    const pressedSources = new Map(Object.keys(BTN_ID).map((name) => [name, new Set()]));
 
     function setStatus(text, kind = 'ok') {
       statusEl.textContent = text;
       statusEl.className = 'status' + (kind === 'ok' ? '' : ' ' + kind);
     }
 
-    function parseInesHeader(bytes) {
+    function parseRomHeader(bytes) {
       if (bytes.length < 16) {
         return { ok: false, error: 'File is too small to be a valid .nes ROM.' };
       }
@@ -391,79 +442,272 @@
         return { ok: false, error: 'ROM exceeds the 4 MiB browser limit.' };
       }
       if (bytes[0] !== 0x4E || bytes[1] !== 0x45 || bytes[2] !== 0x53 || bytes[3] !== 0x1A) {
-        return { ok: false, error: 'Invalid iNES header (missing NES\\x1A magic).' };
+        return { ok: false, error: 'Invalid iNES / NES 2.0 header (missing NES\\x1A magic).' };
       }
       const isNes2 = (bytes[7] & 0x0C) === 0x08;
-      const mapper = (bytes[6] >> 4) | (bytes[7] & 0xF0);
-      if (isNes2) {
-        const extra = mapper === 30 ? ' (UNROM 512)' : '';
-        return {
-          ok: false,
-          error: `NES 2.0 ROM detected (mapper ${mapper}${extra}). This browser core only supports iNES 1.0 (mappers 0-4). Play UNROM 512 / NES 2.0 builds in Mesen 2 or on an EverDrive.`,
-        };
-      }
-      const mapperName = SUPPORTED_MAPPERS.get(mapper);
-      if (!mapperName) {
-        return {
-          ok: false,
-          error: `Unsupported mapper ${mapper}. Browser core supports NROM (0), MMC1 (1), UxROM (2), CNROM (3), and MMC3 (4).`,
-        };
-      }
-      return { ok: true, mapper, mapperName };
+      const mapper = isNes2
+        ? ((bytes[6] >> 4) | (bytes[7] & 0xF0) | ((bytes[8] & 0x0F) << 8))
+        : ((bytes[6] >> 4) | (bytes[7] & 0xF0));
+      const baseName = MAPPER_NAMES.get(mapper) || `Mapper ${mapper}`;
+      const label = isNes2 ? `${baseName} · NES 2.0` : baseName;
+      return { ok: true, mapper, isNes2, label };
     }
 
-    function ensureStarted() {
-      if (!wasmReady) return false;
-      if (!started) {
-        start_emulator();
-        started = true;
+    const AUDIO_WORKLET_SOURCE = `
+const RING_SIZE = 8192;
+class NesAudioProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.ring = new Float32Array(RING_SIZE);
+    this.readPos = 0;
+    this.writePos = 0;
+    this.count = 0;
+    this.lastSample = 0;
+    this.port.onmessage = (event) => {
+      const msg = event.data;
+      if (msg === 'clear') {
+        this.readPos = this.writePos = this.count = this.lastSample = 0;
+        return;
       }
-      return true;
+      if (!(msg instanceof Float32Array) || msg.length === 0) return;
+      for (let i = 0; i < msg.length; i++) {
+        if (this.count >= RING_SIZE) {
+          this.readPos = (this.readPos + 1) % RING_SIZE;
+          this.count--;
+        }
+        this.ring[this.writePos] = msg[i];
+        this.writePos = (this.writePos + 1) % RING_SIZE;
+        this.count++;
+      }
+    };
+  }
+  process(_inputs, outputs) {
+    const out = outputs[0];
+    if (!out || out.length === 0) return true;
+    const ch0 = out[0];
+    for (let i = 0; i < ch0.length; i++) {
+      let sample;
+      if (this.count > 0) {
+        sample = this.ring[this.readPos];
+        this.readPos = (this.readPos + 1) % RING_SIZE;
+        this.count--;
+        this.lastSample = sample;
+      } else {
+        this.lastSample *= 0.96;
+        sample = this.lastSample;
+      }
+      ch0[i] = sample;
+      for (let c = 1; c < out.length; c++) out[c][i] = sample;
+    }
+    return true;
+  }
+}
+registerProcessor('nes-audio-processor', NesAudioProcessor);
+`;
+
+    async function ensureAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') {
+          try { await audioCtx.resume(); } catch { /* ignore */ }
+        }
+        return;
+      }
+      if (audioInitPromise) return audioInitPromise;
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+
+      audioInitPromise = (async () => {
+        try {
+          const ctxAudio = new AudioCtor();
+          audioCtx = ctxAudio;
+          if (emu) emu.set_sample_rate(ctxAudio.sampleRate);
+          gainNode = ctxAudio.createGain();
+          gainNode.gain.value = muted ? 0 : 0.7;
+          gainNode.connect(ctxAudio.destination);
+
+          if (ctxAudio.audioWorklet) {
+            const blobUrl = URL.createObjectURL(
+              new Blob([AUDIO_WORKLET_SOURCE], { type: 'application/javascript' }),
+            );
+            try {
+              await ctxAudio.audioWorklet.addModule(blobUrl);
+            } finally {
+              URL.revokeObjectURL(blobUrl);
+            }
+            audioNode = new AudioWorkletNode(ctxAudio, 'nes-audio-processor', {
+              numberOfInputs: 0,
+              numberOfOutputs: 1,
+              outputChannelCount: [2],
+            });
+            audioNode.connect(gainNode);
+          }
+          if (ctxAudio.state === 'suspended') {
+            await ctxAudio.resume();
+          }
+        } catch (err) {
+          console.warn('WebAudio init skipped:', err);
+        }
+      })();
+      return audioInitPromise;
     }
 
-    function showPendingOverlay(name, mapperName) {
+    function clearAudioBuffer() {
+      audioNode?.port.postMessage('clear');
+    }
+
+    function renderFrame() {
+      if (!emu || !wasmExports) return;
+      const ptr = emu.frame_ptr();
+      const len = emu.frame_len();
+      if (len !== imageData.data.length) return;
+      const view = new Uint8ClampedArray(wasmExports.memory.buffer, ptr, len);
+      imageData.data.set(view);
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    function tick(now) {
+      rafId = requestAnimationFrame(tick);
+      if (!romLoaded || paused || !emu) return;
+
+      if (lastTs === 0) {
+        lastTs = now;
+        return;
+      }
+      accMs += Math.min(now - lastTs, NTSC_FRAME_MS * 3);
+      lastTs = now;
+
+      let stepped = false;
+      while (accMs >= NTSC_FRAME_MS) {
+        accMs -= NTSC_FRAME_MS;
+        try {
+          emu.step_frame();
+          const samples = emu.drain_audio();
+          if (audioNode && !muted && samples.length > 0) {
+            audioNode.port.postMessage(samples, [samples.buffer]);
+          }
+          stepped = true;
+        } catch (err) {
+          paused = true;
+          pauseBtn.setAttribute('aria-pressed', 'true');
+          pauseBtn.textContent = 'Resume';
+          setStatus(`Emulation halted: ${err}`, 'error');
+          return;
+        }
+      }
+      if (stepped) {
+        renderFrame();
+      }
+    }
+
+    function ensureLoop() {
+      if (!rafId) {
+        lastTs = 0;
+        accMs = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function showPendingOverlay(name, label) {
       playTitle.textContent = name;
-      playDesc.textContent = `Ready (${mapperName}). Click Play to unlock audio and start at 60 fps.`;
+      playDesc.textContent = `Ready (${label}). Click Play to unlock audio and start at 60 fps.`;
       playBtn.hidden = false;
       playOverlay.hidden = false;
-      setStatus(`Ready: ${name} (${mapperName}) — click Play`, 'warn');
+      setStatus(`Ready: ${name} (${label}) — click Play`, 'warn');
+    }
+
+    function setButtonState(btnName, sourceId, pressed) {
+      const set = pressedSources.get(btnName);
+      if (!set) return;
+      const before = set.size > 0;
+      if (pressed) set.add(sourceId);
+      else set.delete(sourceId);
+      const after = set.size > 0;
+      if (emu && before !== after) {
+        emu.set_button(0, BTN_ID[btnName], after);
+      }
+    }
+
+    function releaseAllButtons() {
+      for (const set of pressedSources.values()) set.clear();
+      document.querySelectorAll('[data-btn].active').forEach((el) => el.classList.remove('active'));
+      emu?.clear_buttons();
     }
 
     function mountRom(bytes, name, fromUserGesture) {
-      const info = parseInesHeader(bytes);
+      const info = parseRomHeader(bytes);
       if (!info.ok) {
         setStatus(info.error, 'error');
-        playTitle.textContent = 'Cannot Play in Browser';
+        playTitle.textContent = 'Cannot Play ROM';
         playDesc.textContent = info.error;
         playBtn.hidden = true;
         playOverlay.hidden = false;
         pendingRom = null;
-        activeRomBytes = null;
         return false;
       }
-      if (!wasmReady) {
-        pendingRom = { bytes, name, mapperName: info.mapperName };
-        showPendingOverlay(name, info.mapperName);
+      if (!emu) {
+        pendingRom = { bytes, name, label: info.label };
+        showPendingOverlay(name, info.label);
         return false;
       }
-      // start_emulator() must run inside a real user gesture so audio and frame pacing unlock.
-      if (!started && !fromUserGesture) {
-        pendingRom = { bytes, name, mapperName: info.mapperName };
-        showPendingOverlay(name, info.mapperName);
+      if (!romLoaded && !fromUserGesture) {
+        pendingRom = { bytes, name, label: info.label };
+        showPendingOverlay(name, info.label);
         return false;
       }
-      ensureStarted();
+
+      try {
+        emu.load_rom(name, bytes);
+        emu.clear_buttons();
+        emu.step_frame();
+        emu.drain_audio();
+        renderFrame();
+      } catch (err) {
+        const msg = `Failed to start ${name} (${info.label}): ${err}`;
+        setStatus(msg, 'error');
+        playTitle.textContent = 'Unsupported ROM';
+        playDesc.textContent = msg;
+        playBtn.hidden = true;
+        playOverlay.hidden = false;
+        pendingRom = null;
+        return false;
+      }
+
       pendingRom = null;
+      romLoaded = true;
+      paused = false;
       activeRomName = name;
-      activeRomBytes = bytes;
-      window.postMessage({ type: 'LoadRom', rom: Array.from(bytes) }, targetOrigin);
+      activeMapperLabel = info.label;
+      pauseBtn.setAttribute('aria-pressed', 'false');
+      pauseBtn.textContent = 'Pause';
       playOverlay.hidden = true;
-      setStatus(`Playing: ${name} (${info.mapperName})`);
+      lastTs = 0;
+      accMs = 0;
+      clearAudioBuffer();
+      if (fromUserGesture) ensureAudio();
+      ensureLoop();
+      setStatus(`Playing: ${name} (${info.label})`);
       canvas.focus();
       return true;
     }
 
-    async function handleFile(file, fromUserGesture = false) {
+    function togglePause() {
+      if (!romLoaded) return;
+      paused = !paused;
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+      if (paused) {
+        clearAudioBuffer();
+        setStatus(`Paused: ${activeRomName}`, 'warn');
+      } else {
+        lastTs = 0;
+        accMs = 0;
+        ensureAudio();
+        setStatus(`Playing: ${activeRomName} (${activeMapperLabel})`);
+      }
+      canvas.focus();
+    }
+
+    async function handleFile(file, fromUserGesture = true) {
       if (!file.name.toLowerCase().endsWith('.nes')) {
         setStatus('Please select a .nes ROM file.', 'error');
         return;
@@ -503,12 +747,13 @@
       }
     }
 
-    // LoadRom buttons & Play gate
+    // Play gate & file picker
     playBtn.addEventListener('click', () => {
+      ensureAudio();
       if (pendingRom) {
         const { bytes, name } = pendingRom;
         mountRom(bytes, name, true);
-      } else if (ensureStarted()) {
+      } else if (romLoaded) {
         playOverlay.hidden = true;
         canvas.focus();
       }
@@ -518,30 +763,41 @@
     overlayPickBtn.addEventListener('click', openPicker);
     fileInput.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
-      if (file) handleFile(file, false);
+      if (file) handleFile(file, true);
       fileInput.value = '';
     });
 
-    // Pause, Reset, Scanlines, Fullscreen
-    pauseBtn.addEventListener('click', () => {
-      if (!started) return;
-      window.postMessage({ type: 'Pause' }, targetOrigin);
+    // Pause, Reset, Mute, Scanlines, Fullscreen
+    pauseBtn.addEventListener('click', togglePause);
+    resetBtn.addEventListener('click', () => {
+      if (!romLoaded || !emu) return;
+      ensureAudio();
+      releaseAllButtons();
+      emu.reset(true);
+      paused = false;
+      pauseBtn.setAttribute('aria-pressed', 'false');
+      pauseBtn.textContent = 'Pause';
+      lastTs = 0;
+      accMs = 0;
+      clearAudioBuffer();
+      setStatus(`Reset: ${activeRomName} (${activeMapperLabel})`);
       canvas.focus();
     });
-    resetBtn.addEventListener('click', () => {
-      if (!started) return;
-      if (activeRomBytes) {
-        window.postMessage({ type: 'LoadRom', rom: Array.from(activeRomBytes) }, targetOrigin);
-      } else {
-        window.postMessage({ type: 'Reset' }, targetOrigin);
+    muteBtn.addEventListener('click', () => {
+      muted = !muted;
+      muteBtn.setAttribute('aria-pressed', String(muted));
+      muteBtn.textContent = muted ? 'Unmute' : 'Mute';
+      if (gainNode && audioCtx) {
+        gainNode.gain.setValueAtTime(muted ? 0 : 0.7, audioCtx.currentTime);
       }
-      setStatus(activeRomName ? `Reset: ${activeRomName}` : 'Reset');
+      if (muted) clearAudioBuffer();
       canvas.focus();
     });
     scanToggle.addEventListener('click', () => {
       const on = scanlines.hidden;
       scanlines.hidden = !on;
       scanToggle.setAttribute('aria-pressed', String(on));
+      canvas.focus();
     });
     fullBtn.addEventListener('click', () => {
       if (!document.fullscreenElement) {
@@ -555,7 +811,7 @@
       if (document.fullscreenElement) canvas.focus();
     });
 
-    // Drag & drop with depth tracking so child transitions don't flicker overlay
+    // Drag & drop with depth tracking
     let dragDepth = 0;
     document.addEventListener('dragenter', (e) => {
       e.preventDefault();
@@ -574,55 +830,37 @@
       dragDepth = 0;
       dragOverlay.hidden = true;
       const file = e.dataTransfer?.files?.[0];
-      if (file) handleFile(file, false);
+      if (file) handleFile(file, true);
     });
 
-    // Single-target synthetic keyboard event dispatch (matches eframe/nes-emulator_bg.wasm)
-    function dispatchCoreKey(type, btnName) {
-      const spec = CORE_KEYS[btnName];
-      if (!spec) return;
-      const ev = new KeyboardEvent(type, {
-        key: spec.key,
-        code: spec.code,
-        keyCode: spec.keyCode,
-        which: spec.keyCode,
-        bubbles: true,
-        cancelable: true,
-      });
-      canvas.dispatchEvent(ev);
-    }
-
-    // Forward Arrow keys and Z/X to the core's WASD + J/K bindings
-    const activeAliases = new Set();
+    // Keyboard controls
     window.addEventListener('keydown', (e) => {
-      if (!e.isTrusted || !started) return;
+      if (!romLoaded) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      const mapped = KEY_ALIAS[e.key];
-      if (!mapped) return;
-      e.preventDefault();
-      if (!activeAliases.has(mapped)) {
-        activeAliases.add(mapped);
-        dispatchCoreKey('keydown', mapped);
+
+      if (e.code === 'KeyP' && !e.repeat) {
+        e.preventDefault();
+        togglePause();
+        return;
       }
-    }, { capture: true });
+      const btnName = CODE_TO_BTN[e.code];
+      if (!btnName) return;
+      e.preventDefault();
+      ensureAudio();
+      setButtonState(btnName, `key:${e.code}`, true);
+    });
 
     window.addEventListener('keyup', (e) => {
-      if (!e.isTrusted) return;
-      const mapped = KEY_ALIAS[e.key];
-      if (!mapped) return;
+      const btnName = CODE_TO_BTN[e.code];
+      if (!btnName) return;
       e.preventDefault();
-      if (activeAliases.has(mapped)) {
-        activeAliases.delete(mapped);
-        dispatchCoreKey('keyup', mapped);
-      }
-    }, { capture: true });
+      setButtonState(btnName, `key:${e.code}`, false);
+    });
 
-    window.addEventListener('blur', () => {
-      for (const mapped of activeAliases) {
-        dispatchCoreKey('keyup', mapped);
-      }
-      activeAliases.clear();
+    window.addEventListener('blur', releaseAllButtons);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) releaseAllButtons();
     });
 
     // On-screen controller buttons with multi-touch pointer capture
@@ -630,19 +868,21 @@
       const name = btn.dataset.btn;
       let pointerId = null;
       const press = (e) => {
-        if (!started) return;
+        if (!romLoaded) return;
         e.preventDefault();
         if (pointerId !== null) return;
         pointerId = e.pointerId;
         btn.setPointerCapture?.(e.pointerId);
         btn.classList.add('active');
-        dispatchCoreKey('keydown', name);
+        ensureAudio();
+        setButtonState(name, `ptr:${pointerId}`, true);
       };
       const release = (e) => {
         if (pointerId === null || (e.pointerId !== undefined && e.pointerId !== pointerId)) return;
+        const pid = pointerId;
         pointerId = null;
         btn.classList.remove('active');
-        dispatchCoreKey('keyup', name);
+        setButtonState(name, `ptr:${pid}`, false);
       };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
@@ -667,13 +907,13 @@
           meta.textContent = `${g.genre || 'nes'} · ${g.mapper || 'iNES'}`;
           b.append(title, meta);
           b.addEventListener('click', () => {
-            ensureStarted();
+            ensureAudio();
             fetchAndLoadRom(`./roms/${encodeURIComponent(g.file)}`, String(g.title || g.file), true);
           });
           gamesGrid.appendChild(b);
         }
         if (gamesGrid.children.length === 0) return;
-        compatNote.innerHTML = 'UNROM 512 (Mapper 30 / NES 2.0) games such as <em>Starlight Paws</em>, <em>Crypt of Embers</em>, and <em>Turbo Drift</em> are available on <a href="https://github.com/medlabib/makeNES/releases/latest">GitHub Releases</a> for Mesen 2 and EverDrive.';
+        compatNote.innerHTML = 'All 8 showcase ROMs (NROM, MMC3, and UNROM 512 / Mapper 30) run directly in the browser, or download them from <a href="https://github.com/medlabib/makeNES/releases/latest">GitHub Releases</a> for Mesen 2 and flash carts.';
         showcasePanel.hidden = false;
       } catch {
         // Optional manifest absent in standalone mode.
@@ -682,11 +922,11 @@
 
     // Boot WASM core and handle ?rom=<url>
     try {
-      await init();
-      wasmReady = true;
-      setStatus('WASM ready — select a game or load a .nes file');
+      wasmExports = await init();
+      emu = new NesEmulator(44100);
+      setStatus('WASM ready — select a game or load any .nes ROM');
       if (pendingRom) {
-        showPendingOverlay(pendingRom.name, pendingRom.mapperName);
+        showPendingOverlay(pendingRom.name, pendingRom.label);
       }
     } catch (err) {
       setStatus('WASM failed to load: ' + err.message, 'error');

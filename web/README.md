@@ -1,29 +1,38 @@
 # makeNES Browser Player
 
-Static WebAssembly NES player deployed to GitHub Pages via [`.github/workflows/pages.yml`](../.github/workflows/pages.yml).
+Static WebAssembly NES player deployed to GitHub Pages via [`.github/workflows/pages.yml`](../.github/workflows/pages.yml), powered by [`tetanes-core`](https://github.com/lukexor/tetanes) 1.0.0 (`MIT OR Apache-2.0`; see [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)).
 
 ## Features
 
 - Direct ROM launching via `?rom=<url>` (relative, `http:`, or `https:`), file picker, drag-and-drop, or one-click showcase cartridges (`roms/manifest.json`).
-- Click-to-Play overlay that unlocks WebAudio and 60 fps emulation inside a user gesture before calling `start_emulator()`.
-- Controls matching `nes-emulator_bg.wasm` (`WASD`, `J`/`K`, `Space` = Select, `Enter` = Start, `P` = Pause) plus automatic `Arrow` and `Z`/`X` forwarding.
-- Header validation (`NES\x1a`, 4 MiB limit) with clear errors for NES 2.0 / unsupported mappers.
-- Exact `256:240` viewport scaling, scanlines toggle, fullscreen mode, reset, and pause controls.
+- Full **iNES 1.0 & NES 2.0** support, including all 8 makeNES showcase ROMs (`nrom`, `mmc3`, and `unrom512` / Mapper 30 with 32 KB CHR-RAM).
+- Native `256×240` pixel-art rendering (`image-rendering: pixelated`), fixed-timestep 60.0988 Hz pacing, and inline WebAudio `AudioWorklet` playback.
+- Keyboard controls (`WASD` or Arrow keys, `J`/`Z` = B, `K`/`X` = A, `Space`/`Shift` = Select, `Enter` = Start, `P` = Pause) plus multi-touch on-screen buttons, `Mute`, `Pause`, hard `Reset`, `Scanlines` toggle, and `Fullscreen`.
 
 ## Supported Mappers
 
-The bundled Rust/WASM core (`nes-emulator.js` + `nes-emulator_bg.wasm`) supports **iNES 1.0** ROMs using:
+The bundled `tetanes-core` 1.0.0 WebAssembly core (`nes-emulator.js` + `nes-emulator_bg.wasm`) supports **iNES 1.0** and **NES 2.0** headers across 30+ mappers, including all makeNES targets:
 - Mapper 0 (`NROM`)
 - Mapper 1 (`MMC1`)
 - Mapper 2 (`UxROM`)
 - Mapper 3 (`CNROM`)
-- Mapper 4 (`MMC3`)
-
-NES 2.0 / UNROM 512 (Mapper 30) ROMs such as `starlight_paws`, `crypt_of_embers`, and `turbo_drift` are rejected by this core (`Unsupported ROM version: v2`); play them in Mesen 2 or on a flash cart from [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest).
+- Mapper 4 (`MMC3` — scanline IRQs, 1 KB / 2 KB CHR swaps, DMC audio, SRAM)
+- Mapper 30 (`UNROM 512` / NES 2.0 — 32 KB CHR-RAM, PRG banking, mirroring, flash save)
 
 ## Local Preview
 
 ```bash
 python3 -m http.server 8000 --directory web
-# Then open http://localhost:8000/ (or ?rom=roms/solar_drift.nes)
+# Then open http://localhost:8000/ (or ?rom=roms/starlight_paws.nes)
+```
+
+## Rebuilding the WASM Core
+
+The minimal `wasm-bindgen` wrapper lives in `web/emu/` (standalone from the root `makenes` Cargo package):
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo build --manifest-path web/emu/Cargo.toml --target wasm32-unknown-unknown --release
+wasm-bindgen --target web --no-typescript --out-dir web --out-name nes-emulator \
+  web/emu/target/wasm32-unknown-unknown/release/makenes_web_emu.wasm
 ```

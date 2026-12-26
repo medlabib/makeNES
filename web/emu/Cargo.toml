@@ -1,0 +1,21 @@
+[package]
+name = "makenes-web-emu"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Minimal WebAssembly NES emulator wrapper over tetanes-core for the makeNES browser player"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
+tetanes-core = "1.0.0"
+wasm-bindgen = "=0.2.131"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

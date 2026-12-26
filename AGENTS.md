@@ -6,7 +6,7 @@ makeNES (`makenes`) turns a one-line idea or `GameSpec` JSON into a deterministi
 - Mappers: `nrom` (Mapper 0, max 4 levels), `unrom512` (Mapper 30, CHR-RAM, max 16 levels), `mmc3` (Mapper 4, 64 KB PRG + 16 KB CHR-ROM, IRQs, battery PRG-RAM, DMC)
 - MCP: `cargo run -q -- mcp --root .` (`makenes_plan`, `makenes_build`, `makenes_validate`, `makenes_preview`, `makenes_story`, `makenes_level`)
 - Skills (`skills/`): `nes-pixel-art`, `nes-music`, `nes-level-design`, `nes-6502-physics`, `nes-game-logic`, `nes-game-qa`, `nes-storytelling`, `nes-arcade-genres`
-- Web player (`web/`): `https://medlabib.github.io/makeNES/?rom=<url>` (GitHub Pages via `.github/workflows/pages.yml`). Use `nrom` or `mmc3` (iNES 1.0) when the user wants instant browser play; `unrom512` (Mapper 30 / NES 2.0) runs in Mesen 2 / EverDrive.
+- Web player (`web/`): `https://medlabib.github.io/makeNES/?rom=<url>` (GitHub Pages via `.github/workflows/pages.yml`, powered by `tetanes-core`). Plays all makeNES mappers (`nrom`, `mmc3`, and `unrom512` / Mapper 30 / NES 2.0) directly in the browser.
 
 ## Commands
 
