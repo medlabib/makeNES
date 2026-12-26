@@ -211,6 +211,9 @@ fn print_report(rep: &validate::ValidationReport) {
     println!("Validation: {}", if rep.passed { "PASS" } else { "FAIL" });
     for c in &rep.checks {
         println!("  [{}] {}: {}", c.status.to_uppercase(), c.name, c.detail);
+        for sample in &c.samples {
+            println!("    frame {} {}={}", sample.frame, sample.symbol, sample.value);
+        }
     }
     if let Some(ref p) = rep.screenshot {
         println!("  Screenshot: {p}");

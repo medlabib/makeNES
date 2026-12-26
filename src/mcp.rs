@@ -127,7 +127,10 @@ fn tool_definitions() -> Value {
                             "type": "string",
                             "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
                         },
-                        "replay": { "type": "string" },
+                        "replay": { "oneOf": [
+                            { "type": "string", "description": "Replay path under the MCP root" },
+                            { "type": "object", "required": ["frames"], "description": "Inline replay with frames, inputs, inputs_p2, assertions, watch and expect" }
+                        ] },
                         "strict": { "type": "boolean", "default": false },
                         "screenshot": { "type": "string" }
                     },
@@ -147,7 +150,10 @@ fn tool_definitions() -> Value {
                             "type": "string",
                             "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
                         },
-                        "replay": { "type": "string" },
+                        "replay": { "oneOf": [
+                            { "type": "string", "description": "Replay path under the MCP root" },
+                            { "type": "object", "required": ["frames"], "description": "Inline replay with frames, inputs, inputs_p2, assertions, watch and expect" }
+                        ] },
                         "frames": { "type": "integer" },
                         "inline_image": { "type": "boolean" }
                     },
@@ -223,6 +229,20 @@ fn err_text(msg: String) -> Value {
         "content": [{ "type": "text", "text": msg }],
         "isError": true
     })
+}
+
+// Inline and file-based replays use the same bounded, button-only parser.
+fn replay_argument(root: &Path, args: &Value) -> Result<Option<validate::ReplaySpec>, String> {
+    let raw = match args.get("replay") {
+        None => return Ok(None),
+        Some(Value::String(path)) => {
+            let path = resolve_in_root(root, path, true)?;
+            crate::read_text_bounded(&path, crate::MAX_TEXT_FILE_BYTES)?
+        }
+        Some(value @ Value::Object(_)) => value.to_string(),
+        Some(_) => return Err("replay must be a workspace path or replay object".into()),
+    };
+    validate::parse_replay(&raw).map(Some)
 }
 
 fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
@@ -353,15 +373,9 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 },
                 None => None,
             };
-            let replay_spec = match args.get("replay").and_then(|v| v.as_str()) {
-                Some(p) => match resolve_in_root(root, p, true)
-                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
-                    .and_then(|raw| validate::parse_replay(&raw))
-                {
-                    Ok(r) => Some(r),
-                    Err(e) => return err_text(e),
-                },
-                None => None,
+            let replay_spec = match replay_argument(root, args) {
+                Ok(r) => r,
+                Err(e) => return err_text(e),
             };
             match validate::validate_rom_with_mesen(
                 &rom_path,
@@ -415,15 +429,9 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Ok(g) => g,
                 Err(e) => return err_text(e),
             };
-            let replay_spec = match args.get("replay").and_then(|v| v.as_str()) {
-                Some(p) => match resolve_in_root(root, p, true)
-                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
-                    .and_then(|raw| validate::parse_replay(&raw))
-                {
-                    Ok(r) => Some(r),
-                    Err(e) => return err_text(e),
-                },
-                None => None,
+            let replay_spec = match replay_argument(root, args) {
+                Ok(r) => r,
+                Err(e) => return err_text(e),
             };
             let frames = args.get("frames").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
             let inline_image = args.get("inline_image").and_then(|v| v.as_bool());

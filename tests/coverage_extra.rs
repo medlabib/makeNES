@@ -733,6 +733,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
         inputs: vec![],
         inputs_p2: vec![],
         assertions: vec![],
+        watch: vec![validate::ReplayWatch { frame: 10, symbol: "state".into() }],
         expect: validate::ReplayExpect {
             min_score: Some(10),
             level_at_least: Some(1),
@@ -747,6 +748,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     };
     let fail_chk = validate::validate_replay_with_mesen(&rom_path, Some(&built.dbg), &strict_rep, Some(&fake_fail)).unwrap();
     assert_eq!(fail_chk.status, "fail");
+    assert!(fail_chk.detail.contains("missing sample for state"));
     for needle in ["illegal palette", "score=", "level=", "state=", "lag=", "max_spr=", "apu_writes=", "visual_change="] {
         assert!(fail_chk.detail.contains(needle), "missing {needle} in {}", fail_chk.detail);
     }
@@ -1171,11 +1173,19 @@ fn milestone1_qa_strip_and_commit_coverage() {
 
     // Replay min_unique_frames & min_distinct_colors pass + fail.
     let rp_ok = validate::parse_replay(
-        r#"{"frames":90,"inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":35,"to":80,"buttons":["right"]}],"expect":{"min_unique_frames":2,"min_distinct_colors":2}}"#,
+        r#"{"frames":90,"inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":35,"to":80,"buttons":["right"]}],"assertions":[{"frame":30,"symbol":"state","equals":1}],"watch":[{"frame":10,"symbol":"state"},{"frame":40,"symbol":"state"}],"expect":{"min_unique_frames":2,"min_distinct_colors":2}}"#,
     )
     .unwrap();
     let chk_ok = validate::validate_replay(&rom, Some(&out.dbg), &rp_ok).unwrap();
     assert_eq!(chk_ok.status, "pass", "{}", chk_ok.detail);
+    assert_eq!(chk_ok.samples.len(), 2);
+    assert_eq!(chk_ok.samples[0].value, 0);
+    assert_eq!(chk_ok.samples[1].value, 1);
+    assert!(validate::parse_replay(r#"{"frames":10,"watch":[{"frame":1,"symbol":"bad|name"}]}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"watch":[{"frame":11,"symbol":"state"}]}"#).is_err());
+    let mut no_ram = rp_ok.clone();
+    no_ram.watch[0].symbol = "main_loop".into();
+    assert!(validate::validate_replay(&rom, Some(&out.dbg), &no_ram).is_err());
 
     let rp_bad = validate::parse_replay(
         r#"{"frames":60,"inputs":[{"from":15,"to":20,"buttons":["start"]}],"expect":{"min_unique_frames":999,"min_distinct_colors":999}}"#,
@@ -1219,12 +1229,31 @@ fn milestone1_qa_strip_and_commit_coverage() {
         OsString::from("platformer"),
         OsString::from("--commit"),
         OsString::from("deadbeef"),
+        OsString::from("--replay"),
+        rp_path.clone().into_os_string(),
         OsString::from("--report"),
         rep_path.clone().into_os_string(),
     ])
     .unwrap();
     assert!(val_ok);
     assert!(fs::read_to_string(&rep_path).unwrap().contains("Commit: `deadbeef`"));
+    assert!(fs::read_to_string(&rep_path).unwrap().contains("| 40 | state | 1 |"));
+
+    let inline = |replay: serde_json::Value| {
+        let req = json!({"jsonrpc":"2.0","id":42,"method":"tools/call","params":{
+            "name":"makenes_validate","arguments":{"rom":"p.nes","replay":replay}
+        }});
+        let reply = mcp::handle_line_in_root(&req.to_string(), &dir).unwrap();
+        serde_json::from_str::<serde_json::Value>(&reply).unwrap()["result"].clone()
+    };
+    let data = inline(json!(rp_ok));
+    let report: serde_json::Value = serde_json::from_str(data["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(report["checks"].as_array().unwrap().last().unwrap()["samples"][1],
+        json!({"frame":40,"symbol":"state","value":1}));
+    for bad in [json!(true), json!({"frames":0}), json!("../outside.json"),
+        json!({"frames":20,"inputs_p2":[{"from":1,"to":4,"buttons":["invalid"]}]})] {
+        assert_eq!(inline(bad)["isError"], true);
+    }
 
     let mcp_ok = mcp::handle_line_in_root(
         r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"makenes_preview","arguments":{"rom":"p.nes","output":"mcp_strip.png","format":"strip","replay":"rp.json","frames":4}}}"#,
@@ -2056,6 +2085,7 @@ fn audit_fixes_regression_and_coverage() {
         inputs: vec![validate::ReplaySegment { from: 10, to: 15, buttons: vec!["start".into()] }],
         inputs_p2: vec![validate::ReplaySegment { from: 10, to: 15, buttons: vec!["right".into()] }],
         assertions: vec![],
+        watch: vec![],
         expect: validate::ReplayExpect::default(),
     };
     let short_gif = dir.join("short.gif");

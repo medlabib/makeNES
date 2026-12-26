@@ -29,3 +29,21 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 Tool results are compact JSON to keep token use low. Use `strict: true` to require runtime verification with makeNES debug symbols and fail on warnings. Replay JSON supports `inputs_p2` for the second controller.
 
 `makenes_validate` and `makenes_preview` do not default to `platformer`: when `genre` is omitted, they infer it from unique symbols in the sibling `.dbg` file (`coyote`, `interact_cnt`, `shots_fired`, `race_lap`, `fight_hp1`, `road_dist`, `fb_down`, `bb_owner`) or return an error.
+
+## Inspect a replay
+
+`makenes_validate` and `makenes_preview` accept either a workspace-relative replay file or an inline object. This validation request reads two RAM bytes at frame 40 of a basketball game.
+
+```json
+{
+  "rom": "hoops.nes",
+  "strict": true,
+  "replay": {
+    "frames": 90,
+    "inputs": [{"from": 15, "to": 20, "buttons": ["start"]}],
+    "watch": [{"frame": 40, "symbol": "state"}, {"frame": 40, "symbol": "sports_side"}]
+  }
+}
+```
+
+Find the `emu_replay` check in the validation result. Each requested `samples` entry contains `frame`, `symbol` and `value`. Missing samples fail the check. Use the same replay for preview to see the controller timeline. Preview only captures images. Watches and assertions together are limited to 128 reads of one byte each in internal RAM and require matching debug symbols.

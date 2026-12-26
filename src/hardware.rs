@@ -1,6 +1,6 @@
 //! CRT safety checks (palette, outline contrast, overscan) and flash-cart guides.
 use crate::palette::{is_legal_color, luminance};
-use crate::validate::CheckResult;
+use crate::validate::{check, CheckResult};
 use serde::Serialize;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -44,10 +44,6 @@ pub struct FlashGuide {
     pub warnings: Vec<String>,
     pub steps: Vec<String>,
     pub crt: CrtReport,
-}
-
-fn check(name: &str, status: &str, detail: impl Into<String>) -> CheckResult {
-    CheckResult { name: name.into(), status: status.into(), detail: detail.into() }
 }
 
 /// Evaluate CRT-safe palette rules, sprite outline contrast against backdrop, and HUD overscan bounds.

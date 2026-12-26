@@ -14,6 +14,8 @@ pub struct CheckResult {
     pub name: String,
     pub status: String, // "pass" | "warn" | "fail"
     pub detail: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub samples: Vec<ReplaySample>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -98,8 +100,8 @@ pub struct ValidationReport {
     pub commit: Option<String>,
 }
 
-fn check(name: &str, status: &str, detail: impl Into<String>) -> CheckResult {
-    CheckResult { name: name.into(), status: status.into(), detail: detail.into() }
+pub(crate) fn check(name: &str, status: &str, detail: impl Into<String>) -> CheckResult {
+    CheckResult { name: name.into(), status: status.into(), detail: detail.into(), samples: Vec::new() }
 }
 
 /// Parse ld65 `.dbg` symbols into a name -> address map.
@@ -1106,6 +1108,20 @@ pub struct ReplayAssertion {
     pub equals: u8,
 }
 
+/// A read-only byte request. Values come from the debug symbol map, never Lua source.
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct ReplayWatch {
+    pub frame: u32,
+    pub symbol: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct ReplaySample {
+    pub frame: u32,
+    pub symbol: String,
+    pub value: u8,
+}
+
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ReplaySpec {
     pub frames: u32,
@@ -1117,6 +1133,8 @@ pub struct ReplaySpec {
     /// Optional intermediate observations for progression and gameplay regression tests.
     #[serde(default)]
     pub assertions: Vec<ReplayAssertion>,
+    #[serde(default)]
+    pub watch: Vec<ReplayWatch>,
     #[serde(default)]
     pub expect: ReplayExpect,
 }
@@ -1167,14 +1185,22 @@ pub fn parse_replay(raw: &str) -> Result<ReplaySpec, String> {
     Ok(spec)
 }
 
+fn replay_requests(replay: &ReplaySpec) -> impl Iterator<Item = (u32, &str)> {
+    replay.assertions.iter().map(|a| (a.frame, a.symbol.as_str()))
+        .chain(replay.watch.iter().map(|w| (w.frame, w.symbol.as_str())))
+}
+
 /// Bound the amount of scripted observation and reject unreachable frame numbers.
 fn validate_replay_assertions(replay: &ReplaySpec) -> Result<(), String> {
-    if replay.assertions.len() > 128 {
-        return Err("replay supports at most 128 assertions".into());
+    if replay.assertions.len() + replay.watch.len() > 128 {
+        return Err("replay supports at most 128 assertions and watches combined".into());
     }
-    for assertion in &replay.assertions {
-        if assertion.frame == 0 || assertion.frame > replay.frames {
-            return Err(format!("assertion frame {} is outside 1..={}", assertion.frame, replay.frames));
+    for (frame, symbol) in replay_requests(replay) {
+        if frame == 0 || frame > replay.frames {
+            return Err(format!("observation frame {frame} is outside 1..={}", replay.frames));
+        }
+        if symbol.is_empty() || symbol.len() > 64 || !symbol.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+            return Err("expected a 1..=64 byte ASCII symbol using letters, digits or underscores".into());
         }
     }
     Ok(())
@@ -1245,10 +1271,10 @@ emu.addEventCallback(function()
   f = f + 1
 "#
     );
-    for (i, assertion) in replay.assertions.iter().enumerate() {
-        let addr = syms.get(&assertion.symbol).copied().filter(|&a| a < 0x800)
-            .ok_or_else(|| format!("replay assertion requires a matching internal RAM symbol '{}'", assertion.symbol))?;
-        let _ = writeln!(lua, "  if f == {} then observations[{i}] = rb({addr}) end", assertion.frame);
+    for (i, (frame, symbol)) in replay_requests(replay).enumerate() {
+        let addr = syms.get(symbol).copied().filter(|&a| a < 0x800)
+            .ok_or_else(|| format!("replay requires a matching internal RAM symbol '{symbol}'"))?;
+        let _ = writeln!(lua, "  if f == {frame} then observations[{i}] = rb({addr}) end");
     }
     let _ = write!(lua, r#"  if {ppu_gate} then
     local line = {{}}
@@ -1308,7 +1334,7 @@ emu.addEventCallback(function()
     if let Some(&a) = syms.get("lag_count") {
         let _ = writeln!(lua, "      out:write(\"lag=\" .. tostring(rb({a})) .. \"\\n\")");
     }
-    for i in 0..replay.assertions.len() {
+    for i in 0..replay.assertions.len() + replay.watch.len() {
         let _ = writeln!(lua, "      if observations[{i}] ~= nil then out:write(\"assertion_{i}=\" .. tostring(observations[{i}]) .. \"\\n\") end");
     }
     lua.push_str("      out:close()\n    end\n    emu.stop(0)\n  end\nend, emu.eventType.endFrame)\n");
@@ -1452,18 +1478,29 @@ pub fn validate_replay_with_mesen(
         }
     }
 
-    if fails.is_empty() {
-        Ok(check(
+    let mut samples = Vec::with_capacity(replay.watch.len());
+    for (i, watch) in replay.watch.iter().enumerate() {
+        let key = format!("assertion_{}", i + replay.assertions.len());
+        if let Some(value) = observed.get(key.as_str()).and_then(|v| v.parse::<u8>().ok()) {
+            samples.push(ReplaySample { frame: watch.frame, symbol: watch.symbol.clone(), value });
+        } else {
+            fails.push(format!("frame {}: missing sample for {}", watch.frame, watch.symbol));
+        }
+    }
+    let mut result = if fails.is_empty() {
+        check(
             "emu_replay",
             "pass",
             format!(
                 "frames={} score={score:?} level={level:?} state={state:?} lag={lag:?} max_spr={max_spr} apu={apu} unique_frames={unique_frames} colors={max_colors} assertions={}",
                 replay.frames, replay.assertions.len()
             ),
-        ))
+        )
     } else {
-        Ok(check("emu_replay", "fail", fails.join("; ")))
-    }
+        check("emu_replay", "fail", fails.join("; "))
+    };
+    result.samples = samples;
+    Ok(result)
 }
 
 /// Attach static reachability/placement lint results (all genres) to a validation report.
@@ -1495,6 +1532,14 @@ pub fn format_markdown(report: &ValidationReport) -> String {
     s.push_str("| Check | Status | Detail |\n|-------|--------|--------|\n");
     for c in &report.checks {
         let _ = writeln!(s, "| {} | {} | {} |", c.name, c.status.to_uppercase(), c.detail);
+    }
+    for c in &report.checks {
+        if !c.samples.is_empty() {
+            s.push_str("\n| Frame | RAM symbol | Value |\n|---:|---|---:|\n");
+            for sample in &c.samples {
+                let _ = writeln!(s, "| {} | {} | {} |", sample.frame, sample.symbol, sample.value);
+            }
+        }
     }
     if let Some(ref p) = report.screenshot {
         let _ = writeln!(s, "\nScreenshot: `{p}`");
