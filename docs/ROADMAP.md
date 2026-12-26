@@ -6,7 +6,7 @@ makeNES is an agent-oriented compiler for authentic NES games. The agent authors
 
 - Repair existing engine and game-rule defects. Keep engine templates small and preserve existing specs.
 - Make configurable fields effective or document their limited role. No silent claims of implemented mechanics.
-- Make saved progress resumable with an explicit new-game/continue distinction.
+- Make saved progress resumable with an explicit new-game/continue distinction. MMC3 uses stage checkpoints, not exact mid-stage save states.
 - Verify that sports modes honor the selected controls and include viable opponent gameplay.
 
 ## P1 — Verification

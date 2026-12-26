@@ -59,6 +59,8 @@ All eight example games below are regression-tested in CI (`showcase_games_regre
 
 Play directly in your browser at [medlabib.github.io/makeNES](https://medlabib.github.io/makeNES/) (NROM and MMC3 games), or download all eight `.nes` ROMs / `makeNES_showcase_roms.zip` (with `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest). ROM binaries are attached to releases and deployed via GitHub Pages rather than committed to git.
 
+MMC3 ROMs use a checksummed battery-backed stage checkpoint. On the title screen, press **START** for a new campaign or **B** to continue a valid unfinished campaign (the prompt appears only when a checkpoint is available). The current stage, high score and story flags persist; the resumed stage starts a fresh attempt with default lives, score and match state. NROM and UNROM 512 do not use this battery-save path.
+
 <table>
   <tr>
     <td align="center" width="25%">

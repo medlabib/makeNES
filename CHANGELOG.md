@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Restore checksummed MMC3 stage checkpoints through an explicit title-screen B Continue action across all eight engines; START continues to start a new campaign. Save at actual stage entry and campaign victory.
 - Fix grounded jump handling when coyote time or jump buffering is disabled.
 - Honor the selected 1P/2P control mode in football and basketball.
 - Add opt-in strict CLI and MCP validation, with strict showcase regression tests. Fail warnings and missing runtime game checks.

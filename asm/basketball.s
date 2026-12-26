@@ -240,6 +240,13 @@ main_loop:
     eor #1
     sta two_player
 @tspr:
+.ifdef MAPPER_4
+    jsr sram_continue_pressed
+    bcc @draw_title
+    jsr resume_checkpoint
+    jmp @done
+@draw_title:
+.endif
     jsr draw_title_sprite
     jmp @wait_start
 @not_title:
@@ -502,6 +509,9 @@ goto_title:
     sta ptr+1
     lda #20
     jsr print_center
+.ifdef MAPPER_4
+    jsr sram_draw_continue
+.endif
     lda #ST_TITLE
     sta state
     jmp screen_common
@@ -546,6 +556,9 @@ show_message:
 
 show_ending:
     jsr ppu_off
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     lda #$FF
     jsr clear_nt
     jsr draw_ending_art
@@ -586,6 +599,12 @@ screen_common:
     jsr hide_sprites
     jmp ppu_on
 
+.ifdef MAPPER_4
+; Restore the saved stage and flags, then initialise a fresh attempt.
+resume_checkpoint:
+    jmp start_level
+.endif
+
 start_pressed:
     lda state
     cmp #ST_TITLE
@@ -615,6 +634,9 @@ start_pressed:
 
 start_level:
     jsr ppu_off
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     lda level
     jsr load_level_palette
 .ifdef MAPPER_30
@@ -1371,9 +1393,6 @@ step_ball_arc:
     cmp #10
     bcc @rst
     inc level
-.ifdef MAPPER_4
-    jsr sram_save
-.endif
     lda level
     cmp #NUM_LEVELS
     bcc @next_lvl

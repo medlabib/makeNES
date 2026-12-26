@@ -2100,3 +2100,88 @@ fn replay_campaign_progression_and_controller_modes() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn mmc3_stage_checkpoint_resume_and_new_game() {
+    let dir = tmp_dir("sram_resume");
+    let mesen = validate::find_mesen().expect("Mesen is required for checkpoint tests");
+    // Exercise each engine's actual SRAM/6502 path, not a Rust save-format mock.
+    for genre in ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"] {
+        let mut sp = spec::plan(genre, Some(17));
+        sp.genre = genre.into();
+        sp.mapper = "mmc3".into();
+        sp.levels = 2;
+        sp.cutscenes.clear();
+        let built = build::build_rom(&sp, None, None).unwrap();
+        let rom = dir.join(format!("{genre}.nes"));
+        let script = dir.join(format!("{genre}.lua"));
+        let result = dir.join(format!("{genre}.txt"));
+        fs::write(&rom, &built.rom).unwrap();
+        let syms = validate::parse_dbg_symbols(&built.dbg);
+        let lua = format!(r#"
+local f = 0
+local function ram(a) return emu.read(a, emu.memType.nesInternalRam) end
+local function save(a) return emu.read(a, emu.memType.nesSaveRam) end
+local function put(a, v) emu.write(a, v, emu.memType.nesSaveRam) end
+local function checksum()
+  local v = 0x5a
+  for i = 0, 14 do v = ((v ~ save(i)) + 0x13) & 0xff end
+  return v
+end
+local function finish(msg, code)
+  local out = assert(io.open("{path}", "w"))
+  out:write(msg)
+  out:close()
+  emu.stop(code)
+end
+local function assert_stage(stage, flag)
+  if ram({state}) ~= 1 or ram({level}) ~= stage or ram({flags}) ~= flag
+    or save(6) ~= stage or save(7) ~= flag or save(15) ~= checksum() then
+    finish("expected stage "..stage.." flag "..flag.." got state "..ram({state})..
+      " level "..ram({level}).." flag "..ram({flags}).." SRAM stage "..save(6)..
+      " SRAM flag "..save(7).." SRAM checksum "..save(15).." expected checksum "..checksum(), 1)
+    return false
+  end
+  return true
+end
+emu.addEventCallback(function()
+  local inp = {{}}
+  if (f >= 25 and f <= 29) or (f >= 155 and f <= 159) or (f >= 285 and f <= 289) then
+    inp.b = true
+  end
+  if f >= 335 and f <= 339 then inp.start = true end
+  emu.setInput(inp, 0, 0)
+end, emu.eventType.inputPolled)
+emu.addEventCallback(function()
+  f = f + 1
+  if f == 6 then
+    -- A valid older-format checkpoint with stage 2 and story flag 3.
+    for i = 0, 15 do put(i, 0) end
+    put(0, 0x4d); put(1, 0x4e); put(6, 1); put(7, 8); put(15, checksum())
+  elseif f == 90 then
+    if not assert_stage(1, 8) then return end
+  elseif f == 110 then
+    -- This time the ROM itself produced the saved record.
+    emu.reset()
+  elseif f == 220 then
+    if not assert_stage(1, 8) then return end
+  elseif f == 240 then
+    -- A checksum error must never route the title to a stage.
+    put(15, save(15) ~ 1)
+    emu.reset()
+  elseif f == 320 then
+    if ram({state}) ~= 0 then finish("corrupt checkpoint accepted", 1); return end
+  elseif f == 400 then
+    if assert_stage(0, 0) then finish("pass", 0) end
+  end
+end, emu.eventType.endFrame)
+"#, path = result.display(), state = syms["state"], level = syms["level"], flags = syms["story_flags"]);
+        fs::write(&script, lua).unwrap();
+        let out = validate::mesen_command(&mesen, &rom, &script, &dir.join(format!("xdg_{genre}")))
+            .output().unwrap();
+        let message = fs::read_to_string(&result).unwrap_or_else(|_| format!("no metrics: stdout={} stderr={}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)));
+        assert_eq!(message, "pass", "{genre}: {message}");
+        assert!(out.status.success(), "{genre}: {out:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

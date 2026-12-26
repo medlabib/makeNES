@@ -296,6 +296,13 @@ main_loop:
     eor #1
     sta two_player
 @t_spr:
+.ifdef MAPPER_4
+    jsr sram_continue_pressed
+    bcc @draw_title
+    jsr resume_checkpoint
+    jmp @done
+@draw_title:
+.endif
     jsr draw_title_sprite
     jmp @wait_start
 @msg_chk:
@@ -1243,6 +1250,9 @@ goto_title:
     lda #0
     sta fade_level
     sta fade_dirty
+.ifdef MAPPER_4
+    jsr sram_draw_continue
+.endif
     lda #ST_TITLE
     sta state
     jsr screen_common
@@ -1361,6 +1371,9 @@ print_score_line:
 
 show_ending:
     jsr ppu_off
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     lda #$FF
     jsr clear_nt
     jsr draw_ending_art
@@ -1401,6 +1414,19 @@ screen_common:
     sta fade_dirty
     jsr hide_sprites
     jmp ppu_on
+
+.ifdef MAPPER_4
+; Restore the saved stage and flags, then initialise a fresh attempt.
+resume_checkpoint:
+    lda #0
+    sta cur_player
+    sta weapon_lvl
+    sta shield
+    sta shots_fired
+    lda #START_LIVES
+    sta lives
+    jmp start_level
+.endif
 
 start_pressed:
     lda state
@@ -1447,6 +1473,9 @@ start_pressed:
 
 start_level:
     jsr ppu_off
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     lda level
     jsr load_level_palette
     lda #0
@@ -2718,9 +2747,6 @@ reach_exit:
     lda #1
     jsr start_jingle
     inc level
-.ifdef MAPPER_4
-    jsr sram_save
-.endif
     jsr try_start_cutscene
     bcc @no_cut
     rts

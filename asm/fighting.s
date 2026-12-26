@@ -279,6 +279,13 @@ main_loop:
     eor #1
     sta two_player
 @tspr:
+.ifdef MAPPER_4
+    jsr sram_continue_pressed
+    bcc @draw_title
+    jsr resume_checkpoint
+    jmp @done
+@draw_title:
+.endif
     jsr draw_title_sprite
     jmp @wait_start
 @not_title:
@@ -680,6 +687,9 @@ goto_title:
     lda #0
     sta cur_song
     sta mus_idx
+.ifdef MAPPER_4
+    jsr sram_draw_continue
+.endif
     lda #ST_TITLE
     sta state
     jsr screen_common
@@ -744,6 +754,9 @@ show_message:
 
 show_ending:
     jsr ppu_off
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     lda #$FF
     jsr clear_nt
     jsr draw_ending_art
@@ -782,6 +795,14 @@ screen_common:
     jsr hide_sprites
     jmp ppu_on
 
+.ifdef MAPPER_4
+; Restore the saved stage and flags, then initialise a fresh attempt.
+resume_checkpoint:
+    lda #0
+    sta fight_hits
+    jmp start_level
+.endif
+
 start_pressed:
     lda state
     cmp #ST_TITLE
@@ -810,6 +831,10 @@ start_pressed:
 
 ; ---------------------------------------------------------------- match / round init
 start_level:
+.ifdef MAPPER_4
+    jsr ppu_off
+    jsr sram_save
+.endif
     lda #0
     sta f_wins
     sta f_wins+1
@@ -1852,9 +1877,6 @@ reach_exit:
     ldx #0
     jsr add_score
     inc level
-.ifdef MAPPER_4
-    jsr sram_save
-.endif
     jsr try_start_cutscene
     bcc @no_cut
     rts
