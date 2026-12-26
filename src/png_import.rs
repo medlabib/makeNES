@@ -6,6 +6,20 @@ use std::path::Path;
 
 pub const MAX_PNG_DIM: u32 = 2048;
 
+pub const MAX_SCREEN_ART_W: u32 = 128;
+pub const MAX_SCREEN_ART_H: u32 = 64;
+pub const MAX_SCREEN_ART_TILES: usize = 48;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScreenArt {
+    pub width_tiles: u8,
+    pub height_tiles: u8,
+    /// Unique non-blank 8x8 2bpp tiles; index 0 in `map` denotes blank tile `$00`.
+    pub tiles: Vec<[u8; 16]>,
+    /// Row-major indices into `tiles` (1-based) or `0` for blank tile `$00`.
+    pub map: Vec<u8>,
+}
+
 #[derive(Default, Clone, Debug)]
 pub struct AssetOverrides {
     pub player_frames: Option<[[[u8; 16]; 4]; 2]>,
@@ -21,6 +35,8 @@ pub struct AssetOverrides {
     pub item_colors: Option<[u8; 3]>,
     pub metatile_overrides: [Option<[[u8; 16]; 4]>; 9],
     pub extra_bg_tiles: Vec<[u8; 16]>,
+    pub title_art: Option<ScreenArt>,
+    pub ending_art: Option<ScreenArt>,
 }
 
 /// Decode any PNG (RGB, RGBA, Grayscale, GrayscaleAlpha, Indexed) into RGBA8 pixels.
@@ -147,8 +163,51 @@ fn import_sheet_png(path: &Path, backdrop: u8) -> Result<SheetImport, String> {
     Ok((extra_tiles, metatile_overrides))
 }
 
+/// Import a start (`title.png`) or end (`ending.png`) banner/emblem PNG (max 128x64,
+/// multiples of 8) and deduplicate it into at most `MAX_SCREEN_ART_TILES` 2bpp tiles.
+pub fn import_screen_art(path: &Path, backdrop: u8) -> Result<ScreenArt, String> {
+    let (w, h, rgba) = load_png_rgba(path)?;
+    if w == 0 || h == 0 || w % 8 != 0 || h % 8 != 0 || w > MAX_SCREEN_ART_W || h > MAX_SCREEN_ART_H {
+        return Err(format!(
+            "{} dimensions {w}x{h} must be multiples of 8 within {MAX_SCREEN_ART_W}x{MAX_SCREEN_ART_H}",
+            path.display()
+        ));
+    }
+    let (_colors, idx) = extract_subpalette(&rgba, Some(backdrop));
+    let wt = (w / 8) as usize;
+    let ht = (h / 8) as usize;
+    let blank = [0u8; 16];
+    let mut tiles: Vec<[u8; 16]> = Vec::new();
+    let mut map = Vec::with_capacity(wt * ht);
+    for ty in 0..ht {
+        for tx in 0..wt {
+            let tile = slice_tile(&idx, w as usize, tx * 8, ty * 8);
+            if tile == blank {
+                map.push(0);
+            } else if let Some(pos) = tiles.iter().position(|t| *t == tile) {
+                map.push((pos + 1) as u8);
+            } else {
+                if tiles.len() >= MAX_SCREEN_ART_TILES {
+                    return Err(format!(
+                        "{} uses more than {MAX_SCREEN_ART_TILES} unique tiles",
+                        path.display()
+                    ));
+                }
+                tiles.push(tile);
+                map.push(tiles.len() as u8);
+            }
+        }
+    }
+    Ok(ScreenArt {
+        width_tiles: wt as u8,
+        height_tiles: ht as u8,
+        tiles,
+        map,
+    })
+}
+
 /// Load PNG asset overrides from either a single PNG file or a directory containing
-/// optional `player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, and `tiles.png`.
+/// optional `player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`, `title.png`, and `ending.png`.
 pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> {
     if !path.exists() {
         return Err(format!("asset path does not exist: {}", path.display()));
@@ -199,9 +258,19 @@ pub fn load_assets(path: &Path, backdrop: u8) -> Result<AssetOverrides, String> 
             ov.metatile_overrides = mts;
             loaded = true;
         }
+        let title_p = path.join("title.png");
+        if title_p.is_file() {
+            ov.title_art = Some(import_screen_art(&title_p, backdrop)?);
+            loaded = true;
+        }
+        let ending_p = path.join("ending.png");
+        if ending_p.is_file() {
+            ov.ending_art = Some(import_screen_art(&ending_p, backdrop)?);
+            loaded = true;
+        }
         if !loaded {
             return Err(format!(
-                "no recognized PNGs (player.png, enemy.png, flyer.png, boss.png, item.png, tiles.png) in {}",
+                "no recognized PNGs (player.png, enemy.png, flyer.png, boss.png, item.png, tiles.png, title.png, ending.png) in {}",
                 path.display()
             ));
         }

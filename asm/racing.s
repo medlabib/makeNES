@@ -42,7 +42,6 @@ ST_END      = 5
 ST_CUTSCENE = 6
 
 NUM_CARS    = 2
-TOTAL_LAPS  = 3
 
 SPR_CURSOR  = $AF
 SPR_HUD_S0  = $2D
@@ -548,6 +547,7 @@ goto_title:
     jsr load_level_palette
     lda #$FF
     jsr clear_nt
+    jsr draw_title_art
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -651,6 +651,7 @@ show_ending:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr draw_ending_art
     lda #<STR_CONGRATS
     sta ptr
     lda #>STR_CONGRATS
@@ -709,6 +710,9 @@ start_pressed:
     sta score+2
     sta score+3
     jsr clear_story_flags
+    jsr try_start_intro_cutscene
+    bcc @go_lvl
+    rts
 @go_lvl:
     jmp start_level
 
@@ -1303,8 +1307,8 @@ step_car_physics:
 @p1_win:
     jmp reach_exit
 @chk_done:
-    ; Enforce speed cap (40 normal, 56 boosted)
-    lda #40
+    ; Enforce speed cap (TOP_SPEED normal, 56 boosted)
+    lda #TOP_SPEED
     ldy car_boost,x
     beq @cap
     lda #56

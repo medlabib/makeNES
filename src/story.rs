@@ -37,13 +37,16 @@ fn default_any_room() -> u8 {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct CutsceneBeat {
-    /// 1-indexed stage cleared before showing this cutscene (1..=16).
+    /// Stage cleared before showing this cutscene (`0` = opening intro before level 1, `1..=16` = after stage).
     pub after_level: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speaker: Option<String>,
     /// Optional song index to trigger (0=main, 1=alt, 2=boss).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub song: Option<u8>,
+    /// Optional 64-bit `story_flags` bit (0..=63) to set when this cutscene plays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag_set: Option<u8>,
     pub text: String,
 }
 
@@ -144,14 +147,15 @@ pub fn validate_story_spec(spec: &GameSpec) -> Result<(), String> {
         return Err(format!("at most {MAX_CUTSCENES} cutscenes supported, got {}", spec.cutscenes.len()));
     }
     for (i, c) in spec.cutscenes.iter().enumerate() {
-        if !(1..=16).contains(&c.after_level) {
-            return Err(format!("cutscene[{i}].after_level must be 1..=16, got {}", c.after_level));
+        if c.after_level > 16 {
+            return Err(format!("cutscene[{i}].after_level must be 0..=16, got {}", c.after_level));
         }
         if let Some(song) = c.song {
             if song > 2 {
                 return Err(format!("cutscene[{i}].song must be 0..=2, got {song}"));
             }
         }
+        validate_flag(c.flag_set, &format!("cutscene[{i}].flag_set"))?;
         if let Some(ref spk) = c.speaker {
             if spk.is_empty() || spk.chars().count() > DIALOG_BOX_WIDTH {
                 return Err(format!("cutscene[{i}].speaker must be 1..={DIALOG_BOX_WIDTH} chars"));
@@ -176,6 +180,222 @@ pub fn validate_story_spec(spec: &GameSpec) -> Result<(), String> {
         validate_text_chars(&e.text, &format!("ending[{i}].text"))?;
     }
     Ok(())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoryIssue {
+    pub kind: &'static str,
+    pub message: String,
+}
+
+impl StoryIssue {
+    pub fn format_issue(&self) -> String {
+        format!("[{}] {}", self.kind, self.message)
+    }
+}
+
+/// Static graph lint over dialogues, cutscenes, endings, and 64-bit story flags.
+pub fn analyze_story_graph(spec: &GameSpec) -> Vec<StoryIssue> {
+    let mut issues = Vec::new();
+    let mut set_flags = [false; 64];
+    let mut req_flags = [false; 64];
+
+    for d in &spec.dialogues {
+        if let Some(f) = d.flag_set.filter(|&f| f < 64) {
+            set_flags[f as usize] = true;
+        }
+        if let Some(f) = d.flag_req.filter(|&f| f < 64) {
+            req_flags[f as usize] = true;
+        }
+    }
+    for c in &spec.cutscenes {
+        if let Some(f) = c.flag_set.filter(|&f| f < 64) {
+            set_flags[f as usize] = true;
+        }
+    }
+    for e in &spec.endings {
+        if let Some(f) = e.flag_req.filter(|&f| f < 64) {
+            req_flags[f as usize] = true;
+        }
+    }
+
+    for (i, d) in spec.dialogues.iter().enumerate() {
+        if let Some(f) = d.flag_req.filter(|&f| f < 64) {
+            if !set_flags[f as usize] {
+                issues.push(StoryIssue {
+                    kind: "unreachable_dialogue",
+                    message: format!("dialogue[{i}] requires flag {f}, which nothing sets"),
+                });
+            }
+        }
+        if d.room != 0xFF && spec.genre == "top-down" && d.room >= spec.screens {
+            issues.push(StoryIssue {
+                kind: "orphan_dialogue_room",
+                message: format!("dialogue[{i}] targets room {}, but screens={}", d.room, spec.screens),
+            });
+        }
+    }
+
+    let mut seen_lvls = [false; 17];
+    for (i, c) in spec.cutscenes.iter().enumerate() {
+        if c.after_level <= 16 {
+            if seen_lvls[c.after_level as usize] {
+                issues.push(StoryIssue {
+                    kind: "duplicate_cutscene",
+                    message: format!("cutscene[{i}] duplicates after_level={}", c.after_level),
+                });
+            }
+            seen_lvls[c.after_level as usize] = true;
+        }
+        if c.after_level > spec.levels {
+            issues.push(StoryIssue {
+                kind: "cutscene_after_end",
+                message: format!("cutscene[{i}] has after_level={}, exceeding levels={}", c.after_level, spec.levels),
+            });
+        }
+    }
+
+    let mut unconditional_seen = false;
+    for (i, e) in spec.endings.iter().enumerate() {
+        if unconditional_seen {
+            issues.push(StoryIssue {
+                kind: "shadowed_ending",
+                message: format!("ending[{i}] is shadowed by an earlier unconditional ending"),
+            });
+        }
+        if let Some(f) = e.flag_req.filter(|&f| f < 64) {
+            if !set_flags[f as usize] {
+                issues.push(StoryIssue {
+                    kind: "unreachable_ending",
+                    message: format!("ending[{i}] requires flag {f}, which nothing sets"),
+                });
+            }
+        } else if e.min_score_thousands == 0 {
+            unconditional_seen = true;
+        }
+    }
+
+    for f in 0..64u8 {
+        if set_flags[f as usize] && !req_flags[f as usize] {
+            issues.push(StoryIssue {
+                kind: "unused_flag",
+                message: format!("story flag {f} is set but never checked by any dialogue or ending"),
+            });
+        }
+    }
+    issues
+}
+
+/// Starter multi-act story arc bundle (story_line, ending_text, dialogues, cutscenes, endings).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct StoryTemplate {
+    pub story_line: String,
+    pub ending_text: String,
+    pub dialogues: Vec<DialogueEntry>,
+    pub cutscenes: Vec<CutsceneBeat>,
+    pub endings: Vec<EndingVariant>,
+}
+
+/// Build a font-safe, graph-valid starter story arc for a genre.
+pub fn template_story(genre: &str, levels: u8) -> StoryTemplate {
+    let last = levels.clamp(1, 16);
+    let (hook, end_ok, speaker, intro, finale) = match genre {
+        "top-down" => (
+            "SEAL THE ANCIENT VAULT",
+            "LIGHT RETURNS TO THE KEEP",
+            "ELDER",
+            "THE SEAL IS BROKEN. FIND THE IRON KEY AND DESCEND.",
+            "THE GUARDIAN FALLS. THE VAULT IS SILENT AT LAST!",
+        ),
+        "shmup" => (
+            "DEFEND THE STAR FRONTIER",
+            "THE FLEET STANDS DOWN!",
+            "CONTROL",
+            "HOSTILES INBOUND. HOLD THE LANE TO THE DREADNOUGHT.",
+            "CORE DESTROYED. ALL SECTORS REPORT CLEAR SKIES!",
+        ),
+        "racing" | "pseudo3d" => (
+            "CHASE THE GRAND PRIX CUP",
+            "CHAMPION OF THE CIRCUIT!",
+            "PIT CREW",
+            "WARM TIRES AND CLEAN APEXES WIN THIS TOUR.",
+            "CHECKERED FLAG! THE CUP BELONGS TO YOU!",
+        ),
+        "fighting" => (
+            "WIN THE DOJO TOURNAMENT",
+            "GRAND MASTER CROWNED!",
+            "SENSEI",
+            "READ THEIR GUARD. STRIKE WHEN THEY OPEN UP.",
+            "YOUR LAST STRIKE ECHOED ACROSS THE DOJO!",
+        ),
+        "football" | "basketball" => (
+            "CLAIM THE SEASON TROPHY",
+            "DYNASTY CHAMPIONS!",
+            "COACH",
+            "PLAY SMART, PROTECT THE BALL, AND FINISH STRONG.",
+            "THE CROWD ROARS! THE TITLE IS YOURS!",
+        ),
+        _ => (
+            "RECOVER THE STOLEN STARS",
+            "THE NIGHT SKY SHINES!",
+            "GUIDE",
+            "DARK CLOUDS TOOK THE STARS. LEAP ACROSS THE SKY!",
+            "EVERY STAR IS HOME. DAWN BREAKS IN PEACE!",
+        ),
+    };
+    let dialogues = if genre == "top-down" {
+        vec![
+            DialogueEntry {
+                room: 0,
+                flag_req: None,
+                flag_set: Some(0),
+                text: "TAKE THE KEY IN THIS HALL. THE LOCKED GATE LIES EAST.".into(),
+            },
+            DialogueEntry {
+                room: 0,
+                flag_req: Some(0),
+                flag_set: None,
+                text: "BRAVE HEART! PRESS ON AND SEAL THE VAULT.".into(),
+            },
+        ]
+    } else {
+        vec![]
+    };
+    let cutscenes = vec![
+        CutsceneBeat {
+            after_level: 0,
+            speaker: Some(speaker.into()),
+            song: Some(0),
+            flag_set: Some(1),
+            text: intro.into(),
+        },
+        CutsceneBeat {
+            after_level: last,
+            speaker: Some(speaker.into()),
+            song: Some(1),
+            flag_set: Some(2),
+            text: finale.into(),
+        },
+    ];
+    let endings = vec![
+        EndingVariant {
+            min_score_thousands: 1,
+            flag_req: Some(2),
+            text: "TRUE HERO OF THE REALM!".into(),
+        },
+        EndingVariant {
+            min_score_thousands: 0,
+            flag_req: Some(1),
+            text: end_ok.into(),
+        },
+    ];
+    StoryTemplate {
+        story_line: hook.into(),
+        ending_text: end_ok.into(),
+        dialogues,
+        cutscenes,
+        endings,
+    }
 }
 
 fn fmt_bytes(out: &mut String, label: &str, data: &[u8]) {
@@ -236,11 +456,12 @@ pub fn emit_story_inc(spec: &GameSpec) -> Result<String, String> {
     }
     s.push('\n');
 
-    // 2. Between-stage cutscenes (`ST_CUTSCENE`).
+    // 2. Opening intro (`after_level == 0`) & between-stage cutscenes (`ST_CUTSCENE`).
     let _ = writeln!(s, "CUTSCENE_COUNT = {}", spec.cutscenes.len());
     if spec.cutscenes.is_empty() {
         s.push_str("CUTSCENE_LVL: .byte $FF\n");
         s.push_str("CUTSCENE_SONG: .byte $FF\n");
+        s.push_str("CUTSCENE_FSET: .byte $FF\n");
         s.push_str("CUTSCENE_SPK_LO: .byte <CUTSCENE_EMPTY\n");
         s.push_str("CUTSCENE_SPK_HI: .byte >CUTSCENE_EMPTY\n");
         s.push_str("CUTSCENE_TXT_LO: .byte <CUTSCENE_EMPTY\n");
@@ -249,8 +470,10 @@ pub fn emit_story_inc(spec: &GameSpec) -> Result<String, String> {
     } else {
         let lvls: Vec<u8> = spec.cutscenes.iter().map(|c| c.after_level).collect();
         let songs: Vec<u8> = spec.cutscenes.iter().map(|c| c.song.unwrap_or(0xFF)).collect();
+        let fsets: Vec<u8> = spec.cutscenes.iter().map(|c| c.flag_set.unwrap_or(0xFF)).collect();
         fmt_bytes(&mut s, "CUTSCENE_LVL", &lvls);
         fmt_bytes(&mut s, "CUTSCENE_SONG", &songs);
+        fmt_bytes(&mut s, "CUTSCENE_FSET", &fsets);
         fmt_sym_table(&mut s, "CUTSCENE_SPK_LO", spec.cutscenes.len(), "CUT_SPK_", false);
         fmt_sym_table(&mut s, "CUTSCENE_SPK_HI", spec.cutscenes.len(), "CUT_SPK_", true);
         fmt_sym_table(&mut s, "CUTSCENE_TXT_LO", spec.cutscenes.len(), "CUT_TXT_", false);

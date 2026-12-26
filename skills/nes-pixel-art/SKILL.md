@@ -57,5 +57,9 @@ Ask for these constraints explicitly:
 | `boss.png` | `16x16` or `32x16` | Stage boss (2 frames, slots `$B0..=$B7`) |
 | `item.png` | `16x16` | Collectible tile (sets BG palette 2; overrides metatile slot 6 on `platformer` and `top-down` only) |
 | `tiles.png` | `144x16` | 9 horizontal 16x16 metatiles (slot 5 transparent preserves `item.png`) |
+| `title.png` | up to `128x64` | Optional title-screen emblem/banner (multiples of 8, `<= 48` unique non-blank 8x8 tiles, BG2 palette); falls back to built-in 32x32 genre emblem |
+| `ending.png` | up to `128x64` | Optional victory-screen emblem/banner (multiples of 8, `<= 48` unique non-blank 8x8 tiles, BG2 palette); falls back to built-in 32x32 genre emblem |
 
 Set per-level palettes with `level_themes` (e.g. `["castle", "twilight", "cave", "snow", "citadel"]`) and per-metatile palette banks with `mt_palettes` (10 to 13 entries, `0..=3`) in `spec.json`. Keep `mt_palettes[0] = 3` so reserved backdrop tiles (`$E0..=$EF` in Pattern Table 0) render in the muted `BG3` sky palette.
+
+Screen art (`title.png` and `ending.png`) is quantized against the backdrop color into 3 opaque colors plus transparent blank tile `$00`, deduplicated up to `48` unique 8x8 tiles, and packed into Pattern Table 0 free slots (keeping `$C0..=$C7` last so MMC3 Bank 1 pseudo-3D road tiles stay clear). Keep height at `32..=48` px on title screens so centered emblems leave breathing room above `TITLE_STR` and `STORY_STR`.

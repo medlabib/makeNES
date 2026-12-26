@@ -1,0 +1,179 @@
+//! Game logic & tuning rules: validated `GameSpec.rules` schema emitted as compile-time
+//! 6502 constants in `config.inc` across all 8 engines.
+use crate::spec::GameSpec;
+use serde::{Deserialize, Serialize};
+use std::fmt::Write as _;
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(default)]
+pub struct GameRules {
+    /// Cross-genre difficulty preset (`"easy"`, `"normal"`, `"hard"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub difficulty: Option<String>,
+    /// Starting lives for `platformer`, `top-down`, and `shmup` (1..=9, default 3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lives: Option<u8>,
+    /// Starting HP for `platformer` and `top-down` (1..=5, default 3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub player_hp: Option<u8>,
+    /// Optional score-thousands victory threshold (1..=9) exposed as `WIN_SCORE_THOUS`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub win_score_thousands: Option<u8>,
+    /// Platformer gravity fixed-point accel per frame ($28..=$78, default $50).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gravity: Option<u8>,
+    /// Platformer jump preset (`"low"`, `"normal"`, `"high"`, `"moon"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub jump_power: Option<String>,
+    /// Platformer coyote time in frames (0..=12, default 6).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coyote_frames: Option<u8>,
+    /// Platformer jump input buffer in frames (0..=12, default 6).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub jump_buffer_frames: Option<u8>,
+    /// Movement speed preset for `top-down` and `shmup` (`"slow"`, `"normal"`, `"fast"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speed_preset: Option<String>,
+    /// Shmup fire cooldown in frames (4..=20, default 10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fire_cooldown: Option<u8>,
+    /// Racing lap count (1..=5, default 3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_laps: Option<u8>,
+    /// Racing top speed (28..=56, default 40).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top_speed: Option<u8>,
+    /// Fighting max HP per fighter (8..=24, default 16).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fighter_hp: Option<u8>,
+    /// Fighting round clock in decimal seconds (30..=99, default 99).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round_seconds: Option<u8>,
+    /// Fighting AI skill preset (`"calm"`, `"normal"`, `"fierce"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_skill: Option<String>,
+    /// Basketball shot clock in seconds (12..=35, default 24).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shot_clock: Option<u8>,
+    /// Football touchdown points (3..=9, default 7).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub td_points: Option<u8>,
+}
+
+fn check_range(val: Option<u8>, lo: u8, hi: u8, name: &str) -> Result<(), String> {
+    if let Some(v) = val {
+        if v < lo || v > hi {
+            return Err(format!("rules.{name} must be {lo}..={hi}, got {v}"));
+        }
+    }
+    Ok(())
+}
+
+fn check_enum(val: Option<&str>, allowed: &[&str], name: &str) -> Result<(), String> {
+    if let Some(s) = val {
+        if !allowed.contains(&s) {
+            return Err(format!("rules.{name} '{s}' invalid (expected: {})", allowed.join(", ")));
+        }
+    }
+    Ok(())
+}
+
+/// Validate `spec.rules` against safe NES physics and gameplay bounds.
+pub fn validate_rules(spec: &GameSpec) -> Result<(), String> {
+    let Some(ref r) = spec.rules else {
+        return Ok(());
+    };
+    check_enum(r.difficulty.as_deref(), &["easy", "normal", "hard"], "difficulty")?;
+    check_range(r.lives, 1, 9, "lives")?;
+    check_range(r.player_hp, 1, 5, "player_hp")?;
+    check_range(r.win_score_thousands, 1, 9, "win_score_thousands")?;
+    check_range(r.gravity, 0x28, 0x78, "gravity")?;
+    check_enum(r.jump_power.as_deref(), &["low", "normal", "high", "moon"], "jump_power")?;
+    check_range(r.coyote_frames, 0, 12, "coyote_frames")?;
+    check_range(r.jump_buffer_frames, 0, 12, "jump_buffer_frames")?;
+    check_enum(r.speed_preset.as_deref(), &["slow", "normal", "fast"], "speed_preset")?;
+    check_range(r.fire_cooldown, 4, 20, "fire_cooldown")?;
+    check_range(r.total_laps, 1, 5, "total_laps")?;
+    check_range(r.top_speed, 28, 56, "top_speed")?;
+    check_range(r.fighter_hp, 8, 24, "fighter_hp")?;
+    check_range(r.round_seconds, 30, 99, "round_seconds")?;
+    check_enum(r.ai_skill.as_deref(), &["calm", "normal", "fierce"], "ai_skill")?;
+    check_range(r.shot_clock, 12, 35, "shot_clock")?;
+    check_range(r.td_points, 3, 9, "td_points")?;
+    if r.jump_power.as_deref() == Some("low") && r.gravity.unwrap_or(0x50) > 0x68 {
+        return Err("rules combination jump_power='low' with gravity > 104 cannot clear standard 3-tile jumps".into());
+    }
+    Ok(())
+}
+
+/// Convert decimal seconds (0..=99) into packed BCD (`0x99`).
+pub fn to_bcd(v: u8) -> u8 {
+    ((v / 10) << 4) | (v % 10)
+}
+
+/// Emit `config.inc` constants for the game engine's physics, pacing, and rules.
+pub fn emit_rules_config(spec: &GameSpec) -> String {
+    let r = spec.rules.clone().unwrap_or_default();
+    let diff = r.difficulty.as_deref().unwrap_or("normal");
+    let (def_lives, def_hp, def_ai_p, def_ai_k) = match diff {
+        "easy" => (5u8, 4u8, 30u8, 34u8),
+        "hard" => (2u8, 2u8, 16u8, 20u8),
+        _ => (3u8, 3u8, 22u8, 26u8),
+    };
+    let lives = r.lives.unwrap_or(def_lives);
+    let hp = r.player_hp.unwrap_or(def_hp);
+    let win_score = r.win_score_thousands.unwrap_or(0);
+    let grav = r.gravity.unwrap_or(0x50);
+    let (jump_hi, jump_lo, grav_hold) = match r.jump_power.as_deref().unwrap_or("normal") {
+        "low" => (0xFCu8, 0xC0u8, (grav / 2).max(0x18)),
+        "high" => (0xF9u8, 0x40u8, (grav / 2).max(0x18)),
+        "moon" => (0xFBu8, 0x80u8, 0x18u8),
+        _ => (0xFBu8, 0x80u8, (grav / 2).max(0x18)),
+    };
+    let coyote = r.coyote_frames.unwrap_or(6);
+    let jbuf = r.jump_buffer_frames.unwrap_or(6);
+    let (td_card_sub, td_diag_int, sh_card_int, sh_diag_int, sh_diag_sub) =
+        match r.speed_preset.as_deref().unwrap_or("normal") {
+            "slow" => (0x20u8, 0xC0u8, 1u8, 1u8, 0x10u8),
+            "fast" => (0xC0u8, 0x40u8, 3u8, 2u8, 0x20u8),
+            _ => (0x80u8, 0x00u8, 2u8, 1u8, 0x6Au8),
+        };
+    let fire_cd = r.fire_cooldown.unwrap_or(10);
+    let laps = r.total_laps.unwrap_or(3);
+    let top_spd = r.top_speed.unwrap_or(40);
+    let f_hp = r.fighter_hp.unwrap_or(16);
+    let round_bcd = to_bcd(r.round_seconds.unwrap_or(99));
+    let (ai_punch_cd, ai_kick_cd) = match r.ai_skill.as_deref() {
+        Some("calm") => (32u8, 36u8),
+        Some("fierce") => (14u8, 18u8),
+        _ => (def_ai_p, def_ai_k),
+    };
+    let shot_clock = r.shot_clock.unwrap_or(24);
+    let td_pts = r.td_points.unwrap_or(7);
+
+    let mut out = String::new();
+    let _ = writeln!(out, "START_LIVES = {lives}");
+    let _ = writeln!(out, "START_HP = {hp}");
+    let _ = writeln!(out, "WIN_SCORE_THOUS = {win_score}");
+    let _ = writeln!(out, "GRAV = ${grav:02X}");
+    let _ = writeln!(out, "GRAV_HOLD = ${grav_hold:02X}");
+    let _ = writeln!(out, "JUMP_VY_HI = ${jump_hi:02X}");
+    let _ = writeln!(out, "JUMP_VY_LO = ${jump_lo:02X}");
+    let _ = writeln!(out, "COYOTE_FRAMES = {coyote}");
+    let _ = writeln!(out, "JUMP_BUF_FRAMES = {jbuf}");
+    let _ = writeln!(out, "TD_SPD_SUB = ${td_card_sub:02X}");
+    let _ = writeln!(out, "TD_DIAG_SUB = ${td_diag_int:02X}");
+    let _ = writeln!(out, "SH_SPD_INT = {sh_card_int}");
+    let _ = writeln!(out, "SH_DIAG_INT = {sh_diag_int}");
+    let _ = writeln!(out, "SH_DIAG_SUB = ${sh_diag_sub:02X}");
+    let _ = writeln!(out, "FIRE_CD = {fire_cd}");
+    let _ = writeln!(out, "TOTAL_LAPS = {laps}");
+    let _ = writeln!(out, "TOP_SPEED = {top_spd}");
+    let _ = writeln!(out, "MAX_HP = {f_hp}");
+    let _ = writeln!(out, "ROUND_TIME_BCD = ${round_bcd:02X}");
+    let _ = writeln!(out, "AI_PUNCH_CD = {ai_punch_cd}");
+    let _ = writeln!(out, "AI_KICK_CD = {ai_kick_cd}");
+    let _ = writeln!(out, "SHOT_CLOCK_INIT = {shot_clock}");
+    let _ = writeln!(out, "TD_POINTS = {td_pts}");
+    out
+}

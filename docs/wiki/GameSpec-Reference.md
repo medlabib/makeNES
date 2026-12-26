@@ -40,8 +40,9 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `npc_text` | `string` | Optional 1..=28 char fallback line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
 | `ending_text` | `string` | Optional 1..=28 char fallback epilogue shown on victory screen (`ST_END`) |
 | `dialogues` | `DialogueEntry[]` | Optional up to 16 multi-page wrapped (`26x3`) NPC scripts (`room`, `flag_req`, `flag_set`, `text`) |
-| `cutscenes` | `CutsceneBeat[]` | Optional, up to 16 between-level `ST_CUTSCENE` beats (`after_level`, `speaker`, `song`, `text`) |
+| `cutscenes` | `CutsceneBeat[]` | Optional, up to 16 opening intro (`after_level: 0`) & between-level `ST_CUTSCENE` beats (`after_level` `0..=16`, `speaker`, `song`, `flag_set`, `text`) |
 | `endings` | `EndingVariant[]` | Optional, up to 8 conditional endings (`min_score_thousands`, `flag_req`, `text`) |
+| `rules` | `GameRules` | Optional physics, difficulty, pacing, and scoring knobs compiled into `config.inc` (`difficulty`, `lives`, `player_hp`, `win_score_thousands`, `gravity`, `jump_power`, `coyote_frames`, `jump_buffer_frames`, `speed_preset`, `fire_cooldown`, `total_laps`, `top_speed`, `fighter_hp`, `round_seconds`, `ai_skill`, `shot_clock`, `td_points`) |
 | `room_cols` | `u8` | Optional `1..=4` column count for 2D `top-down` room grids (`room_cols x N` rooms) |
 | `music` | `MusicSpec` | Optional 3-song (`main`, `alt`, `boss`) 64-step soundtrack + jingles |
 | `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"`, `"car"`, `"fighter"`, `"footballer"`, `"hooper"` (or override via `player.png`) |

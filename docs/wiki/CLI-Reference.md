@@ -33,7 +33,7 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 | Flag | Description |
 |---|---|
 | `--idea <TEXT>` / `--spec <PATH>` | Mutually exclusive game source |
-| `--assets <PATH>` | Single PNG or directory (`player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`) |
+| `--assets <PATH>` | Single PNG or directory (`player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`, `title.png`, `ending.png`) |
 | `--levels <PATH>` | ASCII `.txt` or `.json` levels file |
 | `--music <PATH>` | Optional `MusicSpec` JSON soundtrack (3 songs x 64 steps + jingles) |
 | `--replay <PATH>` | Optional deterministic Mesen 2 input replay JSON (`emu_replay`) |
@@ -43,7 +43,7 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 | `--mapper <NAME>` | Override mapper (`nrom`, `unrom512`, `mmc3`) |
 | `--seed <U64>` | Override deterministic seed |
 | `--source <DIR>` | Keep generated `engine.s`, `data.inc`, `chr.bin`, and linker config |
-| `--validate` | Run static, CRT, `level_lint`, `emu_audio`, and headless Mesen 2 checks |
+| `--validate` | Run static, CRT, `level_lint` (all 8 genres), `story_lint`, `emu_audio`, and headless Mesen 2 checks |
 | `--screenshot <PATH>` | Capture gameplay screenshot via Mesen 2 |
 | `--report <PATH>` | Write validation report (`.md` or `.json`) |
 | `--commit <SHA>` | Record a git commit SHA in the validation report |
@@ -120,6 +120,45 @@ cargo run -- art assets/player.png --audit-only --frames 3 --anchor bottom
 | `--preview <PATH>` | Write integer-scaled preview over dark checkerboard |
 | `--scale <N>` | Preview scale factor (`1..=16`, default `6`) |
 | `--audit-only` | Check palette count, fill ratio, grounding, orphans, and tile wrap without writing output |
+
+## `story`
+
+Lint `GameSpec` story graphs (`story_lint`), preview `26x3` word-wrapping, or emit a starter multi-act story template.
+
+```bash
+cargo run -- story --spec games/crypt_of_embers/spec.json
+cargo run -- story --template top-down --levels 3 -o story_template.json
+cargo run -- story --wrap "FIND THE IRON KEY AND DESCEND."
+```
+
+| Flag | Description |
+|---|---|
+| `--spec <PATH>` | Validate `GameSpec` JSON and run `analyze_story_graph` (`story_lint`) |
+| `--template <GENRE>` | Emit a graph-valid starter `StoryTemplate` JSON for a genre |
+| `--levels <N>` | Campaign level count used for `--template` (default `3`) |
+| `--wrap <TEXT>` | Preview `26x3` dialog pagination using the 43-glyph font |
+| `-o, --output <PATH>` | Write `--template` JSON to file instead of stdout |
+
+## `level`
+
+Generate paced multi-stage ASCII or JSON level campaigns or lint existing level files across all 8 genres.
+
+```bash
+cargo run -- level --genre platformer --levels 3 --screens 4 --seed 42 --format txt -o levels.txt
+cargo run -- level --genre top-down --levels 2 --screens 4 --format json -o levels.json
+cargo run -- level --genre racing --levels 4 --lint levels.txt
+```
+
+| Flag | Description |
+|---|---|
+| `--genre <NAME>` | Target genre (default `platformer`) |
+| `--levels <N>` | Number of stages to generate (`1..=16`, default `3`) |
+| `--screens <N>` | Screens per generated level (`2..=8`, default `4`) |
+| `--room-cols <N>` | Optional 2D room grid columns for `top-down` linting |
+| `--seed <U64>` | Deterministic PRNG seed (default `1`) |
+| `--format <FMT>` | Output format: `txt` or `json` (default `txt`) |
+| `--lint <PATH>` | Parse and run `lint_levels_for_genre` on an existing level file |
+| `-o, --output <PATH>` | Write generated output to file instead of stdout |
 
 ## `mcp`
 

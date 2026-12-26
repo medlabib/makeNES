@@ -231,7 +231,10 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
             let ov = match args.get("assets").and_then(|v| v.as_str()) {
                 Some(p) => match resolve_in_root(root, p, true).and_then(|rp| {
                     if rp.is_dir() {
-                        for name in ["player.png", "enemy.png", "flyer.png", "boss.png", "item.png", "tiles.png"] {
+                        for name in [
+                            "player.png", "enemy.png", "flyer.png", "boss.png",
+                            "item.png", "tiles.png", "title.png", "ending.png",
+                        ] {
                             let child = rp.join(name);
                             if fs::symlink_metadata(&child).is_ok() {
                                 resolve_in_root(root, &child.to_string_lossy(), true)?;
@@ -263,7 +266,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                     if let Some(dbg_p) = crate::dbg_path_for(&out_path).and_then(|p| resolve_in_root(root, &p.to_string_lossy(), false).ok()) {
                         let _ = fs::write(dbg_p, &out.dbg);
                     }
-                    ok_text(json!({
+                    let mut payload = json!({
                         "output": output,
                         "bytes": out.rom.len(),
                         "sha256": out.sha256,
@@ -272,7 +275,14 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                         "levels": out.levels,
                         "bg_tiles": out.bg_tiles,
                         "spr_tiles": out.spr_tiles
-                    }))
+                    });
+                    if !out.level_issues.is_empty() {
+                        payload["level_issues"] = json!(out.level_issues);
+                    }
+                    if !out.story_issues.is_empty() {
+                        payload["story_issues"] = json!(out.story_issues);
+                    }
+                    ok_text(payload)
                 }
                 Err(e) => err_text(e),
             }

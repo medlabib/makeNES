@@ -515,6 +515,7 @@ end
 emu.addEventCallback(function()
   local inp = {{}}
 {input_body}
+  if ST ~= nil and f >= 22 and f <= 26 and (f % 2 == 0) and rb(ST) >= 6 then inp.a = true end
   emu.setInput(inp, 0, 0)
   local inp2 = {{}}
   if f >= 40 and f <= 70 then inp2.a = true; inp2.right = true end
@@ -1311,12 +1312,22 @@ pub fn validate_replay_with_mesen(
     }
 }
 
-/// Attach static reachability/placement lint results (platformer or top-down) to a validation report.
+/// Attach static reachability/placement lint results (all genres) to a validation report.
 pub fn append_level_lint(rep: &mut ValidationReport, issues: &[String]) {
     if issues.is_empty() {
         rep.checks.push(check("level_lint", "pass", "all levels pass reachability and placement checks"));
     } else {
         rep.checks.push(check("level_lint", "fail", issues.join("; ")));
+        rep.passed = false;
+    }
+}
+
+/// Attach story graph lint results (unreachable dialogues/endings, unused flags, duplicate cutscenes).
+pub fn append_story_lint(rep: &mut ValidationReport, issues: &[String]) {
+    if issues.is_empty() {
+        rep.checks.push(check("story_lint", "pass", "story graph has no unreachable or duplicate beats"));
+    } else {
+        rep.checks.push(check("story_lint", "fail", issues.join("; ")));
         rep.passed = false;
     }
 }

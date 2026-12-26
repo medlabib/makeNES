@@ -467,6 +467,7 @@ goto_title:
     jsr load_level_palette
     lda #$FF
     jsr clear_nt
+    jsr draw_title_art
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -537,6 +538,7 @@ show_ending:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr draw_ending_art
     jsr select_ending_ptr
     lda #10
     jsr print_center
@@ -595,6 +597,9 @@ start_pressed:
     sta bb_p1_pts
     sta bb_cpu_pts
     jsr clear_story_flags
+    jsr try_start_intro_cutscene
+    bcc @go_lvl
+    rts
 @go_lvl:
     jmp start_level
 
@@ -690,7 +695,7 @@ reset_possession:
     sta pass_cd
     lda #3
     sta def_idx
-    lda #24
+    lda #SHOT_CLOCK_INIT
     sta bb_shot_clk
     lda #60
     sta bb_clk_tick

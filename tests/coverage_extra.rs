@@ -822,11 +822,12 @@ fn stage_a_storytelling_coverage() {
         after_level: 1,
         speaker: Some("ELDER".into()),
         song: Some(1),
+        flag_set: None,
         text: "YOU SURVIVED, KNIGHT? NOW DESCEND INTO THE INNER VAULT!".into(),
     };
     sp.cutscenes = vec![good_cut.clone(); story::MAX_CUTSCENES + 1];
     assert!(sp.validate().is_err());
-    sp.cutscenes = vec![story::CutsceneBeat { after_level: 0, ..good_cut.clone() }];
+    sp.cutscenes = vec![story::CutsceneBeat { after_level: 17, ..good_cut.clone() }];
     assert!(sp.validate().is_err());
     sp.cutscenes = vec![story::CutsceneBeat { song: Some(3), ..good_cut.clone() }];
     assert!(sp.validate().is_err());
@@ -875,6 +876,7 @@ fn stage_a_storytelling_coverage() {
             after_level: 2,
             speaker: None,
             song: None,
+            flag_set: None,
             text: "THE FINAL GATE FALLS SILENT.".into(),
         },
     ];
@@ -1355,4 +1357,389 @@ fn security_and_hardening_coverage() {
     nes_forge::art_gen::write_preview_png(&png, 4, 4, &[[0, 0, 0, 255]; 16], 1).unwrap();
     assert!(cli::run_args(&os(&["nes-forge", "art", png.to_str().unwrap(), "--audit-only", "--frames", "99"])).is_err());
     assert!(cli::run_args(&os(&["nes-forge", "art", png.to_str().unwrap(), "-o", dir.join("o.png").to_str().unwrap(), "--backdrop", "0X0D"])).is_err());
+}
+
+#[test]
+fn engines_story_level_art_and_rules_coverage() {
+    use nes_forge::{art, chr, rules};
+    let dir = tmp_dir("engines");
+
+    // 1. Rules engine: validation bounds, presets, BCD, config.inc emission, and ROM build.
+    assert_eq!(rules::to_bcd(0), 0x00);
+    assert_eq!(rules::to_bcd(45), 0x45);
+    assert_eq!(rules::to_bcd(99), 0x99);
+    let mut sp = spec::plan("cat platformer", Some(10));
+    sp.rules = Some(rules::GameRules {
+        difficulty: Some("easy".into()),
+        lives: Some(5),
+        player_hp: Some(4),
+        win_score_thousands: Some(2),
+        gravity: Some(0x50),
+        jump_power: Some("low".into()),
+        coyote_frames: Some(8),
+        jump_buffer_frames: Some(8),
+        speed_preset: Some("slow".into()),
+        fire_cooldown: Some(8),
+        total_laps: Some(2),
+        top_speed: Some(44),
+        fighter_hp: Some(20),
+        round_seconds: Some(60),
+        ai_skill: Some("calm".into()),
+        shot_clock: Some(18),
+        td_points: Some(6),
+    });
+    assert!(sp.validate().is_ok());
+    let cfg_easy = rules::emit_rules_config(&sp);
+    assert!(cfg_easy.contains("START_LIVES = 5") && cfg_easy.contains("ROUND_TIME_BCD = $60"));
+
+    sp.rules = Some(rules::GameRules {
+        difficulty: Some("hard".into()),
+        jump_power: Some("high".into()),
+        speed_preset: Some("fast".into()),
+        ai_skill: Some("fierce".into()),
+        ..Default::default()
+    });
+    let cfg_hard = rules::emit_rules_config(&sp);
+    assert!(cfg_hard.contains("START_LIVES = 2") && cfg_hard.contains("AI_PUNCH_CD = 14"));
+
+    sp.rules = Some(rules::GameRules {
+        difficulty: Some("normal".into()),
+        jump_power: Some("moon".into()),
+        speed_preset: Some("normal".into()),
+        ai_skill: Some("normal".into()),
+        ..Default::default()
+    });
+    let cfg_moon = rules::emit_rules_config(&sp);
+    assert!(cfg_moon.contains("GRAV_HOLD = $18") && cfg_moon.contains("START_LIVES = 3"));
+
+    // Invalid rules: bad enums, out-of-range numbers, and low jump + high gravity combination.
+    for bad in [
+        rules::GameRules { difficulty: Some("insane".into()), ..Default::default() },
+        rules::GameRules { lives: Some(0), ..Default::default() },
+        rules::GameRules { lives: Some(10), ..Default::default() },
+        rules::GameRules { player_hp: Some(6), ..Default::default() },
+        rules::GameRules { win_score_thousands: Some(0), ..Default::default() },
+        rules::GameRules { gravity: Some(0x10), ..Default::default() },
+        rules::GameRules { jump_power: Some("turbo".into()), ..Default::default() },
+        rules::GameRules { coyote_frames: Some(20), ..Default::default() },
+        rules::GameRules { jump_buffer_frames: Some(20), ..Default::default() },
+        rules::GameRules { speed_preset: Some("warp".into()), ..Default::default() },
+        rules::GameRules { fire_cooldown: Some(2), ..Default::default() },
+        rules::GameRules { total_laps: Some(9), ..Default::default() },
+        rules::GameRules { top_speed: Some(90), ..Default::default() },
+        rules::GameRules { fighter_hp: Some(4), ..Default::default() },
+        rules::GameRules { round_seconds: Some(10), ..Default::default() },
+        rules::GameRules { ai_skill: Some("godlike".into()), ..Default::default() },
+        rules::GameRules { shot_clock: Some(40), ..Default::default() },
+        rules::GameRules { td_points: Some(2), ..Default::default() },
+        rules::GameRules { jump_power: Some("low".into()), gravity: Some(0x70), ..Default::default() },
+    ] {
+        sp.rules = Some(bad);
+        assert!(rules::validate_rules(&sp).is_err());
+    }
+    sp.rules = Some(rules::GameRules {
+        difficulty: Some("normal".into()),
+        coyote_frames: Some(7),
+        jump_buffer_frames: Some(7),
+        ..Default::default()
+    });
+
+    // 2. Story engine: intro cutscene (after_level 0) with flag_set, graph lint (all 7 issue kinds), templates.
+    sp.genre = "top-down".into();
+    sp.screens = 2;
+    sp.levels = 2;
+    sp.dialogues = vec![
+        story::DialogueEntry { room: 0, flag_req: Some(9), flag_set: Some(10), text: "LOCKED".into() },
+        story::DialogueEntry { room: 5, flag_req: None, flag_set: None, text: "ORPHAN".into() },
+    ];
+    sp.cutscenes = vec![
+        story::CutsceneBeat { after_level: 0, speaker: Some("GUIDE".into()), song: Some(0), flag_set: Some(11), text: "BEGIN!".into() },
+        story::CutsceneBeat { after_level: 0, speaker: None, song: None, flag_set: None, text: "DUP!".into() },
+        story::CutsceneBeat { after_level: 4, speaker: None, song: None, flag_set: None, text: "LATE!".into() },
+    ];
+    sp.endings = vec![
+        story::EndingVariant { min_score_thousands: 0, flag_req: None, text: "PLAIN END".into() },
+        story::EndingVariant { min_score_thousands: 0, flag_req: Some(12), text: "NEVER".into() },
+    ];
+    let sissues = story::analyze_story_graph(&sp);
+    let skinds: Vec<&str> = sissues.iter().map(|i| i.kind).collect();
+    for k in [
+        "unreachable_dialogue",
+        "orphan_dialogue_room",
+        "duplicate_cutscene",
+        "cutscene_after_end",
+        "shadowed_ending",
+        "unreachable_ending",
+        "unused_flag",
+    ] {
+        assert!(skinds.contains(&k), "missing {k} in {skinds:?}");
+    }
+    assert!(sissues.iter().all(|i| i.format_issue().starts_with('[')));
+    let mut sp_oob = sp.clone();
+    sp_oob.cutscenes.push(story::CutsceneBeat { after_level: 17, speaker: None, song: None, flag_set: None, text: "OOB".into() });
+    assert!(story::analyze_story_graph(&sp_oob).iter().any(|i| i.kind == "cutscene_after_end"));
+    let mut dummy_rep = validate::ValidationReport {
+        passed: true,
+        checks: vec![],
+        metrics: None,
+        screenshot: None,
+        commit: None,
+    };
+    validate::append_story_lint(&mut dummy_rep, &[]);
+    assert!(dummy_rep.passed);
+    validate::append_story_lint(&mut dummy_rep, &["[unused_flag] test".into()]);
+    assert!(!dummy_rep.passed);
+
+    for g in ["platformer", "top-down", "shmup", "racing", "pseudo3d", "fighting", "football", "basketball"] {
+        let tmpl = story::template_story(g, 3);
+        let mut tsp = spec::plan("cat platformer", Some(1));
+        tsp.genre = g.into();
+        tsp.levels = 3;
+        tsp.screens = 2;
+        tsp.mapper = if g == "pseudo3d" { "mmc3".into() } else { "nrom".into() };
+        tsp.story_line = Some(tmpl.story_line);
+        tsp.ending_text = Some(tmpl.ending_text);
+        tsp.dialogues = tmpl.dialogues;
+        tsp.cutscenes = tmpl.cutscenes;
+        tsp.endings = tmpl.endings;
+        assert!(tsp.validate().is_ok(), "{g}");
+        assert!(story::analyze_story_graph(&tsp).is_empty(), "{g}: {:?}", story::analyze_story_graph(&tsp));
+    }
+
+    // Build platformer ROM with rules + intro cutscene (after_level: 0) + flag_set.
+    let mut intro_sp = spec::plan("cat platformer", Some(7));
+    intro_sp.cutscenes = vec![story::CutsceneBeat {
+        after_level: 0,
+        speaker: Some("GUIDE".into()),
+        song: Some(0),
+        flag_set: Some(3),
+        text: "START THE RUN!".into(),
+    }];
+    intro_sp.endings = vec![story::EndingVariant {
+        min_score_thousands: 0,
+        flag_req: Some(3),
+        text: "INTRO FLAG WORKED!".into(),
+    }];
+    intro_sp.rules = Some(rules::GameRules {
+        difficulty: Some("easy".into()),
+        coyote_frames: Some(8),
+        ..Default::default()
+    });
+    let intro_out = build::build_rom(&intro_sp, None, None).unwrap();
+    assert!(intro_out.story_issues.is_empty());
+    let intro_rom = dir.join("intro.nes");
+    fs::write(&intro_rom, &intro_out.rom).unwrap();
+    let intro_rep = validate::validate_rom(&intro_rom, Some(&intro_out.dbg), Some(&intro_sp), Some(intro_out.bg_tiles), None).unwrap();
+    assert!(intro_rep.passed, "{:?}", intro_rep.checks);
+
+    // 3. Levels engine: 4 racing layouts, campaign gen across genres, ASCII/JSON export, all-genre linter.
+    let mut racing_layouts = Vec::new();
+    for s in 0..4u64 {
+        let lv = level::Level::generate_racing(s, 0);
+        assert!(level::lint_levels_for_genre(std::slice::from_ref(&lv), "racing", None).is_empty());
+        let txt = lv.to_ascii("racing");
+        assert!(level::Level::parse_for_genre(&txt, "racing").is_ok());
+        racing_layouts.push(txt);
+    }
+    assert_ne!(racing_layouts[0], racing_layouts[1]);
+    assert_ne!(racing_layouts[1], racing_layouts[2]);
+    assert_ne!(racing_layouts[2], racing_layouts[3]);
+
+    for g in ["platformer", "top-down", "shmup", "racing", "pseudo3d", "fighting", "football", "basketball"] {
+        let lv0 = level::Level::generate_campaign_level(g, 3, 0, 2, 2, true);
+        let lv1 = level::Level::generate_campaign_level(g, 3, 1, 2, 2, true);
+        let lv_no_e = level::Level::generate_campaign_level(g, 3, 0, 1, 2, false);
+        assert!(level::lint_levels_for_genre(&[lv0.clone(), lv1.clone(), lv_no_e], g, None).is_empty(), "{g}");
+        let ascii = lv1.to_ascii(g);
+        let _ = level::Level::parse_for_genre(&ascii, g).unwrap();
+        let _ = lv1.to_json_obj();
+    }
+    // Exercise remaining tile_to_char & ent_kind_char variants and to_json_obj entity kinds 0..=4.
+    let mut plat_all = level::Level::generate_campaign_level("platformer", 1, 0, 1, 3, true);
+    plat_all.grid[5][2] = art::MT_USED;
+    plat_all.grid[6][2] = art::MT_QBLOCK;
+    plat_all.grid[7][2] = art::MT_CHECKPOINT;
+    plat_all.grid[8][2] = art::MT_CLOUD;
+    plat_all.grid[9][12] = art::MT_BUSH;
+    plat_all.grid[10][12] = art::MT_SPIKES;
+    plat_all.ents = vec![(10, 10), (12, 6 | 0x80), (14, 10 | 0x40), (16, 10 | 0x20), (18, 8 | 0x60), (255, 0)];
+    plat_all.start = (255, 0);
+    let pa = plat_all.to_ascii("platformer");
+    assert!(pa.contains('U') && pa.contains('?') && pa.contains('C') && pa.contains('M') && pa.contains('G') && pa.contains('J') && pa.contains('F'));
+    let mut fg_brick = level::Level::generate_fighting(0, 0);
+    fg_brick.grid[5][10] = art::MT_BRICK;
+    assert!(fg_brick.to_ascii("fighting").contains('B'));
+    let pj = plat_all.to_json_obj();
+    assert_eq!(pj.entities.len(), 6);
+    assert_eq!(pj.entities.iter().take(5).map(|e| e.kind).collect::<Vec<_>>(), vec![0, 1, 2, 3, 4]);
+
+    let mut td_all = level::Level::generate_campaign_level("top-down", 1, 0, 1, 2, true);
+    td_all.grid[5][5] = art::TD_CHEST;
+    td_all.grid[6][5] = art::TD_WATER;
+    td_all.grid[7][5] = art::TD_DOOR;
+    td_all.grid[8][5] = art::TD_TREE;
+    td_all.grid[9][5] = art::TD_NPC;
+    td_all.grid[10][5] = art::TD_ITEM;
+    td_all.grid[11][5] = art::TD_KEY;
+    td_all.grid[12][5] = art::TD_DECOR;
+    assert!(td_all.to_ascii("top-down").contains('C'));
+
+    // Fail cases for all-genre linter.
+    let mut bad_rc = level::Level::generate_racing(0, 0);
+    bad_rc.grid[bad_rc.start.0 as usize][bad_rc.start.1 as usize] = art::RC_WALL;
+    for col in &mut bad_rc.grid {
+        for c in col.iter_mut() {
+            if *c == art::RC_FINISH {
+                *c = 0;
+            }
+        }
+    }
+    assert_eq!(level::lint_levels_for_genre(&[bad_rc], "racing", None).len(), 2);
+
+    let mut bad_fg = level::Level::generate_fighting(0, 0);
+    for col in &mut bad_fg.grid {
+        col[13] = 0;
+        col[14] = 0;
+    }
+    assert!(!level::lint_levels_for_genre(&[bad_fg], "fighting", None).is_empty());
+
+    let mut bad_sh = level::Level::generate_shmup(0, 0, 2, false);
+    bad_sh.grid.truncate(16);
+    assert!(!level::lint_levels_for_genre(&[bad_sh], "shmup", None).is_empty());
+
+    let mut bad_fb = level::Level::generate_football(0, 0);
+    for col in &mut bad_fb.grid {
+        for c in col.iter_mut() {
+            if *c == art::FB_ENDZONE {
+                *c = art::FB_TURF;
+            }
+        }
+    }
+    assert!(!level::lint_levels_for_genre(&[bad_fb], "football", None).is_empty());
+
+    let mut bad_bb = level::Level::generate_basketball(0, 0);
+    for col in &mut bad_bb.grid {
+        for c in col.iter_mut() {
+            if *c == art::BB_HOOP {
+                *c = art::BB_WOOD;
+            }
+        }
+    }
+    assert!(!level::lint_levels_for_genre(&[bad_bb.clone()], "basketball", None).is_empty());
+    assert!(level::lint_levels_for_genre(&[bad_bb], "unknown", None).is_empty());
+
+    // 4. Start/end screen art: built-in emblems, PNG import, dedup/errors, load_assets, build_chr.
+    for g in ["platformer", "top-down", "shmup", "racing", "pseudo3d", "fighting", "football", "basketball"] {
+        let te = art::title_emblem(g);
+        let ee = art::ending_emblem(g);
+        assert!(te.iter().flatten().any(|&p| p != 0));
+        assert!(ee.iter().flatten().any(|&p| p != 0));
+    }
+    let sa_dir = dir.join("sa");
+    fs::create_dir_all(&sa_dir).unwrap();
+    // 32x16 PNG with blank tiles, duplicate non-blank tiles, and solid tiles (opaque backdrop = $0F).
+    let mut px = vec![[0u8, 0, 0, 255]; 32 * 16];
+    for y in 0..8 {
+        for x in 0..8 {
+            px[y * 32 + x] = [255, 255, 255, 255];
+            px[y * 32 + (x + 8)] = [255, 255, 255, 255]; // duplicate of tile (0,0)
+        }
+    }
+    nes_forge::art_gen::write_preview_png(&sa_dir.join("title.png"), 32, 16, &px, 1).unwrap();
+    nes_forge::art_gen::write_preview_png(&sa_dir.join("ending.png"), 32, 16, &px, 1).unwrap();
+    let ov = png_import::load_assets(&sa_dir, 0x0F).unwrap();
+    assert!(ov.title_art.is_some() && ov.ending_art.is_some());
+    assert_eq!(ov.title_art.as_ref().unwrap().tiles.len(), 1);
+    let chr_ov = chr::build_chr(&intro_sp, Some(&ov)).unwrap();
+    assert_eq!(chr_ov.title_art_w, 4);
+    assert_eq!(chr_ov.ending_art_h, 2);
+    // Bad dimensions.
+    let bad_dim = dir.join("bad_dim.png");
+    nes_forge::art_gen::write_preview_png(&bad_dim, 10, 8, &[[0, 0, 0, 255]; 80], 1).unwrap();
+    assert!(png_import::import_screen_art(&bad_dim, 0x0F).is_err());
+    // Too many unique tiles (> 48 in a 64x64 = 64-tile PNG).
+    let mut many = vec![[0u8, 0, 0, 255]; 64 * 64];
+    for ty in 0..8 {
+        for tx in 0..8 {
+            let idx = ty * 8 + tx;
+            for bit in 0..6 {
+                if (idx & (1 << bit)) != 0 {
+                    many[(ty * 8) * 64 + (tx * 8 + bit)] = [255, 255, 255, 255];
+                }
+            }
+            many[(ty * 8 + 1) * 64 + (tx * 8)] = [180, 180, 180, 255];
+        }
+    }
+    let too_many = dir.join("too_many.png");
+    nes_forge::art_gen::write_preview_png(&too_many, 64, 64, &many, 1).unwrap();
+    assert!(png_import::import_screen_art(&too_many, 0x0F).unwrap_err().contains("more than 48"));
+
+    // 5. CLI `story` and `level` subcommands.
+    assert!(cli::run_args(&os(&[
+        "nes-forge", "story", "--wrap",
+        "WELCOME, HERO? TAKE THE IRON KEY IN THIS HALL AND OPEN THE EAST GATE TO FACE THE LORD!"
+    ])).unwrap());
+    let tmpl_out = dir.join("tmpl.json");
+    assert!(cli::run_args(&os(&["nes-forge", "story", "--template", "top-down", "--levels", "2"])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "story", "--template", "shmup", "--levels", "2", "-o", tmpl_out.to_str().unwrap()])).unwrap());
+    assert!(tmpl_out.exists());
+    assert!(cli::run_args(&os(&["nes-forge", "story"])).is_err());
+    let good_spec_p = dir.join("good_spec.json");
+    let bad_spec_p = dir.join("bad_spec.json");
+    let junk_spec_p = dir.join("junk_spec.json");
+    fs::write(&good_spec_p, serde_json::to_string(&intro_sp).unwrap()).unwrap();
+    fs::write(&bad_spec_p, serde_json::to_string(&sp).unwrap()).unwrap();
+    fs::write(&junk_spec_p, "{not json").unwrap();
+    assert!(cli::run_args(&os(&["nes-forge", "story", "--spec", good_spec_p.to_str().unwrap()])).unwrap());
+    assert!(!cli::run_args(&os(&["nes-forge", "story", "--spec", bad_spec_p.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "story", "--spec", junk_spec_p.to_str().unwrap()])).is_err());
+
+    let lvl_txt = dir.join("gen_lv.txt");
+    let lvl_json = dir.join("gen_lv.json");
+    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "platformer", "--levels", "2", "--screens", "2", "-o", lvl_txt.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "racing", "--levels", "2", "--format", "json", "-o", lvl_json.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "fighting", "--levels", "1"])).unwrap());
+    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "platformer", "--format", "xml"])).is_err());
+    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "platformer", "--lint", lvl_txt.to_str().unwrap()])).unwrap());
+    let bad_lvl = dir.join("bad_lv.txt");
+    fs::write(&bad_lvl, level::Level::generate_fighting(0, 0).to_ascii("fighting").replace('#', ".")).unwrap();
+    assert!(!cli::run_args(&os(&["nes-forge", "level", "--genre", "fighting", "--lint", bad_lvl.to_str().unwrap()])).unwrap());
+
+    // 6. MCP nes_forge_build surfaces non-empty level_issues and story_issues.
+    let mcp_root = dir.join("mcp_issues");
+    fs::create_dir_all(&mcp_root).unwrap();
+    let mut issue_sp = spec::plan("cat platformer", Some(2));
+    issue_sp.genre = "platformer".into();
+    issue_sp.cutscenes = vec![
+        story::CutsceneBeat { after_level: 1, speaker: None, song: None, flag_set: Some(2), text: "HI".into() },
+    ];
+    let bad_plat_lv = "P...............................\n................................\n";
+    fs::write(mcp_root.join("lv.txt"), bad_plat_lv).unwrap();
+    let mut mcp_bad = spec::plan("cat platformer", Some(2));
+    mcp_bad.cutscenes = issue_sp.cutscenes;
+    fs::write(mcp_root.join("sp.json"), serde_json::to_string(&mcp_bad).unwrap()).unwrap();
+    let mcp_bad_val = serde_json::to_value(&mcp_bad).unwrap();
+    let resp = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_build",
+            "arguments":{"spec":mcp_bad_val,"levels":"lv.txt","output":"out.nes"}}})
+        .to_string(),
+        &mcp_root,
+    )
+    .unwrap();
+    // Missing exit fails parse; test valid parse with unreachable exit + unused flag.
+    assert!(resp.contains("\"isError\":true"), "{resp}");
+    let mut unreach = "P.....#.......X.\n".to_string();
+    for _ in 0..13 {
+        unreach.push_str("......#.........\n");
+    }
+    unreach.push_str("################\n");
+    fs::write(mcp_root.join("lv2.txt"), unreach).unwrap();
+    let resp2 = mcp::handle_line_in_root(
+        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_build",
+            "arguments":{"spec":mcp_bad_val,"levels":"lv2.txt","output":"out2.nes"}}})
+        .to_string(),
+        &mcp_root,
+    )
+    .unwrap();
+    assert!(resp2.contains("level_issues") && resp2.contains("story_issues"), "{resp2}");
 }

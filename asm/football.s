@@ -473,6 +473,7 @@ goto_title:
     jsr load_level_palette
     lda #$FF
     jsr clear_nt
+    jsr draw_title_art
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -543,6 +544,7 @@ show_ending:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr draw_ending_art
     jsr select_ending_ptr
     lda #10
     jsr print_center
@@ -601,6 +603,9 @@ start_pressed:
     sta p1_pts
     sta fb_cpu_pts
     jsr clear_story_flags
+    jsr try_start_intro_cutscene
+    bcc @go_lvl
+    rts
 @go_lvl:
     jmp start_level
 
@@ -1337,7 +1342,7 @@ step_live:
     sta burst_on
     lda p1_pts
     clc
-    adc #7
+    adc #TD_POINTS
     sta p1_pts
     jsr add_score_7
 .ifdef MAPPER_4
@@ -1524,7 +1529,7 @@ step_td:
 add_score_7:
     lda score+3
     clc
-    adc #7
+    adc #TD_POINTS
     sta score+3
     ldx #3
 @c:

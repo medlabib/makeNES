@@ -65,28 +65,28 @@ Prebuilt ROMs: download individual `.nes` files or `makeNES_showcase_roms.zip` (
       <br />
       <strong>Starlight Paws</strong> (<a href="games/starlight_paws/validation_report.md">report</a>)
       <br />
-      <sub><code>platformer</code> · UNROM 512 · 5 biomes, Wizard Cat, <code>?</code> blocks, checkpoints, moving platforms, boss · 21/21 PASS, 0 lag</sub>
+      <sub><code>platformer</code> · UNROM 512 · 5 biomes, Wizard Cat, <code>?</code> blocks, checkpoints, moving platforms, boss · 22/22 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/crypt_of_embers/preview.gif" alt="Crypt of Embers animated preview" width="192" />
       <br />
       <strong>Crypt of Embers</strong> (<a href="games/crypt_of_embers/validation_report.md">report</a>)
       <br />
-      <sub><code>top-down</code> · UNROM 512 · 3 dungeons (2x2), Knight, sword slash, NPC dialog, chests, keys, boss · 23/23 PASS, 0 lag</sub>
+      <sub><code>top-down</code> · UNROM 512 · 3 dungeons (2x2), Knight, sword slash, NPC dialog, chests, keys, boss · 24/24 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/solar_drift/preview.gif" alt="Solar Drift animated preview" width="192" />
       <br />
       <strong>Solar Drift</strong> (<a href="games/solar_drift/validation_report.md">report</a>)
       <br />
-      <sub><code>shmup</code> · NROM-256 · 3 stages, weapon upgrades, shields, destructible asteroids, Dreadnought boss · 20/20 PASS, 0 lag</sub>
+      <sub><code>shmup</code> · NROM-256 · 3 stages, weapon upgrades, shields, destructible asteroids, Dreadnought boss · 22/22 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/turbo_drift/preview.gif" alt="Turbo Drift animated preview" width="192" />
       <br />
       <strong>Turbo Drift</strong> (<a href="games/turbo_drift/validation_report.md">report</a>)
       <br />
-      <sub><code>racing</code> · UNROM 512 · 4 circuits, 2P / CPU AI, Sprite 0 HUD, 16-angle drift, boosts &amp; oil, cutscenes · 20/20 PASS, 0 lag</sub>
+      <sub><code>racing</code> · UNROM 512 · 4 circuits, 2P / CPU AI, Sprite 0 HUD, 16-angle drift, boosts &amp; oil, cutscenes · 22/22 PASS, 0 lag</sub>
     </td>
   </tr>
   <tr>
@@ -95,28 +95,28 @@ Prebuilt ROMs: download individual `.nes` files or `makeNES_showcase_roms.zip` (
       <br />
       <strong>Iron Fist Dojo</strong> (<a href="games/iron_fist_dojo/validation_report.md">report</a>)
       <br />
-      <sub><code>fighting</code> · MMC3 · 3 arenas, 2P / CPU AI, frame data, fireballs, 1 KB CHR swaps, DMC SFX, SRAM · 21/21 PASS, 0 lag</sub>
+      <sub><code>fighting</code> · MMC3 · 3 arenas, 2P / CPU AI, frame data, fireballs, 1 KB CHR swaps, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/neon_horizon/preview.gif" alt="Neon Horizon animated preview" width="192" />
       <br />
       <strong>Neon Horizon</strong> (<a href="games/neon_horizon/validation_report.md">report</a>)
       <br />
-      <sub><code>pseudo3d</code> · MMC3 · 3 highways, 12-band scanline IRQ curves, 3 scaled car tiers, DMC SFX, SRAM · 21/21 PASS, 0 lag</sub>
+      <sub><code>pseudo3d</code> · MMC3 · 3 highways, 12-band scanline IRQ curves, 3 scaled car tiers, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/gridiron_blitz/preview.gif" alt="Gridiron Blitz animated preview" width="192" />
       <br />
       <strong>Gridiron Blitz</strong> (<a href="games/gridiron_blitz/validation_report.md">report</a>)
       <br />
-      <sub><code>football</code> · MMC3 · 3 fields, 5v5, Sprite 0 HUD, play-calling, 2.5D ball arc, 2P / CPU AI, DMC SFX, SRAM · 21/21 PASS, 0 lag</sub>
+      <sub><code>football</code> · MMC3 · 3 fields, 5v5, Sprite 0 HUD, play-calling, 2.5D ball arc, 2P / CPU AI, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/hoop_dynasty/preview.gif" alt="Hoop Dynasty animated preview" width="192" />
       <br />
       <strong>Hoop Dynasty</strong> (<a href="games/hoop_dynasty/validation_report.md">report</a>)
       <br />
-      <sub><code>basketball</code> · MMC3 · 3 courts, 3v3, Sprite 0 HUD, shot meter, 2pt/3pt/dunks, 2P / CPU AI, DMC SFX, SRAM · 21/21 PASS, 0 lag</sub>
+      <sub><code>basketball</code> · MMC3 · 3 courts, 3v3, Sprite 0 HUD, shot meter, 2pt/3pt/dunks, 2P / CPU AI, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
     </td>
   </tr>
 </table>
@@ -132,11 +132,12 @@ Prebuilt ROMs: download individual `.nes` files or `makeNES_showcase_roms.zip` (
   - `pseudo3d`: MMC3 pseudo-3D highway racer with 12-band scanline IRQ (`$C000-$E001`) curve bending, NMI grass/rumble palette cycling, 3 depth-scaled car sprite tiers from CHR Bank 1 (8x8 far, 16x16 mid, 32x16 near), APU DMC SFX, and battery PRG-RAM high-score persistence.
   - `football`: 2-screen NT0/NT1 gridiron with 5v5 actors and OAM rotation, Sprite 0 split HUD, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD` loop, 2.5D ball Z-arc + shadow, simultaneous 2P / CPU AI, APU DMC whistle/crowd SFX, Bank 15 touchdown flash, and battery PRG-RAM season saves.
   - `basketball`: 2-screen oblique 3v3 court with Sprite 0 split HUD, dribble bounce, passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 starburst flash, 24s shot clock, simultaneous 2P / CPU AI, APU DMC SFX, and battery PRG-RAM tournament saves.
-- Expanded storytelling (`src/story.rs`, `asm/story_runtime.inc`): 43-glyph font (with `?` and `,`), word-wrapped `26x3` multi-page dialog, `NPC_TEXT_LO/HI` pointer table, 64-bit `story_flags`, `ST_CUTSCENE` intermissions, and conditional `endings[]`.
-- Pixel-art pipeline (`src/palette.rs`, `src/art_gen.rs`): OKLab palette matching, saliency-aware 3-color extraction, chroma flood-fill background stripping, shared-scale animation normalization, optional 2x2 Bayer dithering, sprite checks, and 6x checkerboard previews.
-- Static and runtime checks (`src/level.rs`, `src/validate.rs`): jump-envelope BFS `level_lint` (`platformer`), 2D room-aware key/door softlock checks (`top-down`), CRT checks (no `$0D`, outline contrast, overscan title-safe HUD), headless Mesen 2 execution (Port 1 + Port 2, `emu_audio`, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_ball_flight`, `emu_shot_arc`, `emu_dmc_audio`), deterministic `emu_replay` input timelines (`--replay`), lag-frame checks, scanline sprite limits (`<= 8`), and portable Markdown reports recording `rom_sha256`.
+- Story engine (`src/story.rs`, `asm/story_runtime.inc`, `nes-forge story`): 43-glyph font (with `?` and `,`), word-wrapped `26x3` multi-page dialog, `NPC_TEXT_LO/HI` pointer table, 64-bit `story_flags`, opening intro (`after_level: 0`) and between-level `ST_CUTSCENE` intermissions with `flag_set`, conditional `endings[]`, `story_lint` graph checks, and starter templates.
+- Start/end art & pixel-art pipeline (`src/art.rs`, `src/palette.rs`, `src/art_gen.rs`, `src/png_import.rs`): built-in 32x32 symmetric title/ending emblems per genre, optional `title.png`/`ending.png` import (`<= 128x64`, `<= 48` deduplicated tiles on `BG2`), OKLab palette matching, saliency-aware 3-color extraction, chroma flood-fill background stripping, shared-scale animation normalization, optional 2x2 Bayer dithering, sprite checks, and 6x checkerboard previews.
+- Levels engine & static/runtime checks (`src/level.rs`, `src/validate.rs`, `nes-forge level`): campaign generator (`?` blocks, `C` checkpoints, chests, flyers, heavy enemies, bosses, 4 racing circuit templates), ASCII/JSON export, jump-envelope BFS `level_lint` (`platformer`), 2D room-aware key/door softlock checks (`top-down`), lint checks for all 8 genres, CRT checks (no `$0D`, outline contrast, overscan title-safe HUD), headless Mesen 2 execution (Port 1 + Port 2, `emu_audio`, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_ball_flight`, `emu_shot_arc`, `emu_dmc_audio`), deterministic `emu_replay` input timelines (`--replay`), lag-frame checks, scanline sprite limits (`<= 8`), and portable Markdown reports recording `rom_sha256`.
+- Game logic rules (`src/rules.rs`): optional `GameSpec.rules` knobs (difficulty, lives, HP, gravity, jump power, coyote/buffer frames, speeds, fire cooldown, laps, top speed, fighter HP/round clock/AI skill, shot clock, TD points) validated and compiled into `config.inc` across all 8 engines.
 - Hardware guides (`src/hardware.rs`): flash-cart instructions for EverDrive N8 / Pro, INLRetro, NESMaker, and PowerPak across Mappers 0, 4 (MMC3), and 30 (UNROM 512).
-- Agent tooling (`src/mcp.rs`, `skills/`, `.claude-plugin/plugin.json`): sandboxed MCP server (protocol `2026-07-28` plus legacy clients) and 7 skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-qa`, `nes-storytelling` (with `story_check.py`), and `nes-arcade-genres`.
+- Agent tooling (`src/mcp.rs`, `skills/`, `.claude-plugin/plugin.json`): sandboxed MCP server (protocol `2026-07-28` plus legacy clients) and 8 skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-logic`, `nes-game-qa`, `nes-storytelling` (with `story_check.py`), and `nes-arcade-genres`.
 - Verification scope:
   - Rust compiler and validator (`src/`): 100.00% line and function coverage enforced in CI via `llvm-cov`, plus `cargo clippy --all-targets -- -D warnings`.
   - 6502 engines and example games (`asm/`, `games/`): checked with static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage numbers apply to Rust code in `src/`, not 6502 instructions.
@@ -175,6 +176,10 @@ cargo run -- build --spec games/crypt_of_embers/spec.json \
 cargo run -- art raw_strip.png -o assets/player.png \
   --width 16 --height 16 --frames 3 --strip-bg --anchor bottom \
   --palette 20,27,0F --preview player_6x.png --scale 6
+
+# Lint story graphs, scaffold a story arc, or generate/lint multi-stage levels
+cargo run -- story --spec games/crypt_of_embers/spec.json
+cargo run -- level --genre platformer --levels 3 --screens 4 -o levels.txt
 
 # Validate GameSpec text fields against the 43-glyph 5x7 font
 python3 skills/nes-storytelling/scripts/story_check.py --spec games/crypt_of_embers/spec.json

@@ -55,7 +55,6 @@ ACT_BLOCK  = 6
 ACT_KO     = 7
 
 FLOOR_Y    = 176                ; top Y of 16x32 standing fighter (feet at Y=208)
-MAX_HP     = 16
 
 SPR_CURSOR = $AF
 SPR_FIRE_P = $91
@@ -615,6 +614,7 @@ goto_title:
     jsr load_level_palette
     lda #$FF
     jsr clear_nt
+    jsr draw_title_art
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -717,6 +717,7 @@ show_ending:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr draw_ending_art
     lda #<STR_CONGRATS
     sta ptr
     lda #>STR_CONGRATS
@@ -772,6 +773,9 @@ start_pressed:
     sta score+3
     sta fight_hits
     jsr clear_story_flags
+    jsr try_start_intro_cutscene
+    bcc @go_lvl
+    rts
 @go_lvl:
     jmp start_level
 
@@ -853,7 +857,7 @@ start_round:
     sta f_hp+1
     sta fight_hp1
     sta fight_hp2
-    lda #$99
+    lda #ROUND_TIME_BCD
     sta timer_bcd
     lda #60
     sta timer_sub
@@ -1376,13 +1380,13 @@ update_cpu_ai:
 @ai_punch:
     lda #PAD_B
     sta tmp+3
-    lda #22
+    lda #AI_PUNCH_CD
     sta ai_cd
     jmp @run
 @ai_kick:
     lda #PAD_A
     sta tmp+3
-    lda #26
+    lda #AI_KICK_CD
     sta ai_cd
     jmp @run
 @approach:

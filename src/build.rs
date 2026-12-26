@@ -32,6 +32,7 @@ pub struct BuildOutput {
     pub genre: String,
     pub palettes: [u8; 32],
     pub level_issues: Vec<String>,
+    pub story_issues: Vec<String>,
 }
 
 fn format_bytes(out: &mut String, label: &str, data: &[u8]) {
@@ -190,6 +191,26 @@ fn emit_data_inc(
     s.push('\n');
     s.push_str(&crate::story::emit_story_inc(spec)?);
 
+    let title_row: u8 = match spec.genre.as_str() {
+        "platformer" => 8,
+        "top-down" => 4,
+        _ => 2,
+    };
+    let title_col: u8 = (32u8.saturating_sub(chr.title_art_w)) / 2;
+    let end_row: u8 = 2;
+    let end_col: u8 = (32u8.saturating_sub(chr.ending_art_w)) / 2;
+    let _ = writeln!(s, "TITLE_ART_W = {}", chr.title_art_w);
+    let _ = writeln!(s, "TITLE_ART_H = {}", chr.title_art_h);
+    let _ = writeln!(s, "TITLE_ART_ROW = {title_row}");
+    let _ = writeln!(s, "TITLE_ART_COL = {title_col}");
+    format_bytes(&mut s, "TITLE_ART_MAP", &chr.title_art_map);
+    let _ = writeln!(s, "END_ART_W = {}", chr.ending_art_w);
+    let _ = writeln!(s, "END_ART_H = {}", chr.ending_art_h);
+    let _ = writeln!(s, "END_ART_ROW = {end_row}");
+    let _ = writeln!(s, "END_ART_COL = {end_col}");
+    format_bytes(&mut s, "END_ART_MAP", &chr.ending_art_map);
+    s.push('\n');
+
     let music_spec = match spec.music {
         Some(ref m) => m.clone(),
         None => crate::music::default_music_for_genre(&spec.genre),
@@ -307,25 +328,27 @@ pub fn build_rom_with_tools(
             ls
         }
         None => (0..spec.levels as usize)
-            .map(|i| Level::generate_for_genre(&spec.genre, spec.seed, i, spec.screens as usize, !spec.enemies.is_empty()))
+            .map(|i| {
+                Level::generate_campaign_level(
+                    &spec.genre,
+                    spec.seed,
+                    i,
+                    spec.levels as usize,
+                    spec.screens as usize,
+                    !spec.enemies.is_empty(),
+                )
+            })
             .collect(),
     };
 
-    let level_issues: Vec<String> = match spec.genre.as_str() {
-        "platformer" => levels
-            .iter()
-            .enumerate()
-            .flat_map(|(i, lv)| crate::level::lint_platformer(lv, i))
-            .map(|issue| issue.format_issue())
-            .collect(),
-        "top-down" => levels
-            .iter()
-            .enumerate()
-            .flat_map(|(i, lv)| crate::level::lint_topdown_with_rooms(lv, i, spec.room_cols))
-            .map(|issue| issue.format_issue())
-            .collect(),
-        _ => vec![],
-    };
+    let level_issues: Vec<String> = crate::level::lint_levels_for_genre(&levels, &spec.genre, spec.room_cols)
+        .into_iter()
+        .map(|issue| issue.format_issue())
+        .collect();
+    let story_issues: Vec<String> = crate::story::analyze_story_graph(spec)
+        .into_iter()
+        .map(|issue| issue.format_issue())
+        .collect();
 
     let chr = chr::build_chr(spec, overrides)?;
     let level_palettes = chr::build_level_palettes(spec, overrides, levels.len())?;
@@ -390,6 +413,7 @@ pub fn build_rom_with_tools(
         if is_m4 {
             let _ = writeln!(config_inc, "CHR_BANKS = {chr_banks}");
         }
+        config_inc.push_str(&crate::rules::emit_rules_config(spec));
         let data_inc = emit_data_inc(spec, &chr, &level_palettes, &levels, bank_map.as_deref())?;
 
         let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
@@ -428,6 +452,7 @@ pub fn build_rom_with_tools(
             genre: spec.genre.clone(),
             palettes: level_palettes[0],
             level_issues,
+            story_issues,
         })
     })();
 

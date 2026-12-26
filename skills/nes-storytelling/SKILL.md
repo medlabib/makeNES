@@ -20,7 +20,7 @@ Text is checked against the 43-glyph 5x7 font in `src/art.rs` (`space`, `0-9`, `
 | `npc_text` | `top-down` | Bottom dialog box (`ST_DIALOG`) | Fallback single-line hint or clue |
 | `ending_text` | All 8 | Victory screen (`ST_END`) | Fallback payoff echoing `story_line` |
 | `dialogues[]` | `top-down` | Multi-page `26x3` dialog box | Up to 16 scripts (`room`, `flag_req`, `flag_set`, `text`) |
-| `cutscenes[]` | All 8 | Between-level `ST_CUTSCENE` | Up to 16 beats (`after_level`, `speaker`, `song`, `text`) |
+| `cutscenes[]` | All 8 | Opening intro & between-level `ST_CUTSCENE` | Up to 16 beats (`after_level` `0..=16`, `speaker`, `song`, `flag_set`, `text`) |
 | `endings[]` | All 8 | Victory screen (`ST_END`) | Up to 8 variants (`min_score_thousands`, `flag_req`, `text`) |
 
 ### Character Restrictions
@@ -33,23 +33,30 @@ Uppercase ASCII only. Lowercase letters, `;`, `"`, curly quotes, and em dashes a
 | `"` or curly quotes | `'` or remove |
 | em dash | `-` |
 
-### Checking Text with `scripts/story_check.py`
+### Checking Text and Story Graphs
 
-Validate a `GameSpec` JSON (`title`, `story_line`, `npc_text`, `ending_text`, `dialogues`, `cutscenes`, and `endings`):
+Use `nes-forge story` to lint graph reachability, preview `26x3` wrapping, or scaffold a starter multi-act story:
+
+```bash
+nes-forge story --spec games/crypt_of_embers/spec.json
+nes-forge story --template top-down --levels 3 -o story_template.json
+nes-forge story --wrap "BRING THE IRON KEY TO THE NORTH GATE. THE LORD WAITS."
+```
+
+`nes-forge story --spec` (and `nes-forge build --validate`) runs `story_lint` (`analyze_story_graph`) and flags:
+- `unreachable_dialogue`: `dialogue[].flag_req` is never set by any dialogue or cutscene.
+- `orphan_dialogue_room`: `top-down` dialogue targets a `room >= screens`.
+- `duplicate_cutscene`: two cutscenes share the same `after_level`.
+- `cutscene_after_end`: `after_level > levels`.
+- `shadowed_ending`: an ending follows an unconditional ending (`flag_req: null`, `min_score_thousands: 0`).
+- `unreachable_ending`: `ending[].flag_req` is never set by any dialogue or cutscene.
+- `unused_flag`: a flag is set but never checked by any dialogue or ending.
+
+The helper script `scripts/story_check.py` also checks single-line fields, dialog wrapping, and standalone `{"beats": [...]}` scripts:
 
 ```bash
 python3 skills/nes-storytelling/scripts/story_check.py --spec games/crypt_of_embers/spec.json
-```
-
-Preview word-wrapping for a 26-character x 3-line dialog box:
-
-```bash
 python3 skills/nes-storytelling/scripts/story_check.py --wrap "BRING THE IRON KEY TO THE NORTH GATE. THE LORD WAITS."
-```
-
-Validate a standalone multi-beat script JSON (`{"beats": [{"id": "...", "speaker": "...", "text": "..."}]}`):
-
-```bash
 python3 skills/nes-storytelling/scripts/story_check.py --script story.json
 ```
 
@@ -90,5 +97,6 @@ The shipped runtime implements:
 - Multi-page typewriter dialog box: `26x3` inner text area inside rows 22 to 27, revealing text with `$00` end, `$FE` newline, and `$FD` page wait bytes.
 - Per-NPC pointer table (`NPC_TEXT_LO/HI`): indexes dialogue strings in ROM with optional `flag_req` and `flag_set` overrides.
 - 64-bit event flags (`story_flags[8]`): 8 bytes in BSS RAM for 64 persistent switches (reset on new game).
-- Between-stage cutscenes (`ST_CUTSCENE`): letterboxed intermission triggered after `after_level`, with speaker label and song cue.
+- Intro & between-stage cutscenes (`ST_CUTSCENE`): `after_level: 0` fires on new game via `try_start_intro_cutscene`; `1..=levels` fires on stage clear via `try_start_cutscene`. Optional `flag_set` (`CUTSCENE_FSET`) sets a story flag when the cutscene triggers.
 - Conditional endings (`endings[]`): `select_ending_ptr` picks the first variant matching `min_score_thousands` and `flag_req`, falling back to `ending_text`.
+- Start and end screen art: `draw_title_art` and `draw_ending_art` blit `TITLE_ART_*` / `END_ART_*` tiles onto NT0 and update BG2 attributes via read-modify-write.

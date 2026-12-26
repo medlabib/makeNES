@@ -5,7 +5,7 @@ makeNES (`nes-forge`) turns a one-line idea or `GameSpec` JSON into a determinis
 - Genres (`asm/*.s`): `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`, `football`, `basketball`
 - Mappers: `nrom` (Mapper 0, max 4 levels), `unrom512` (Mapper 30, CHR-RAM, max 16 levels), `mmc3` (Mapper 4, 64 KB PRG + 16 KB CHR-ROM, IRQs, battery PRG-RAM, DMC)
 - MCP: `cargo run -q -- mcp --root .` (`nes_forge_plan`, `nes_forge_build`, `nes_forge_validate`, `nes_forge_preview`)
-- Skills (`skills/`): `nes-pixel-art`, `nes-music`, `nes-level-design`, `nes-6502-physics`, `nes-game-qa`, `nes-storytelling`, `nes-arcade-genres`
+- Skills (`skills/`): `nes-pixel-art`, `nes-music`, `nes-level-design`, `nes-6502-physics`, `nes-game-logic`, `nes-game-qa`, `nes-storytelling`, `nes-arcade-genres`
 
 ## Commands
 
@@ -13,6 +13,8 @@ makeNES (`nes-forge`) turns a one-line idea or `GameSpec` JSON into a determinis
 cargo run -q -- plan --idea "cat platformer" -o game.json
 cargo run -q -- build --idea "cat platformer" -o out.nes --validate --screenshot out.png --report report.md
 cargo run -q -- art assets/player.png --audit-only --frames 3 --anchor bottom
+cargo run -q -- story --spec game.json
+cargo run -q -- level --genre platformer --levels 3 -o levels.txt
 python3 skills/nes-storytelling/scripts/story_check.py --spec game.json
 cargo clippy --locked --all-targets -- -D warnings
 cargo test -q --locked

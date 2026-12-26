@@ -1,5 +1,5 @@
 //! CLI command parsing and dispatch (separated from `main.rs` for full test coverage).
-use crate::{art, art_gen, build, hardware, level, mcp, png_import, preview, spec, validate};
+use crate::{art, art_gen, build, hardware, level, mcp, png_import, preview, spec, story, validate};
 use clap::{Parser, Subcommand};
 use std::ffi::OsString;
 use std::fs;
@@ -127,6 +127,38 @@ enum Commands {
         #[arg(long)]
         audit_only: bool,
     },
+    /// Lint GameSpec story graphs, wrap 26x3 dialog text, or emit starter story templates
+    Story {
+        #[arg(long)]
+        spec: Option<PathBuf>,
+        #[arg(long)]
+        template: Option<String>,
+        #[arg(long, default_value_t = 3)]
+        levels: u8,
+        #[arg(long)]
+        wrap: Option<String>,
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+    },
+    /// Generate multi-stage ASCII/JSON level campaigns or lint existing level files
+    Level {
+        #[arg(long, default_value = "platformer")]
+        genre: String,
+        #[arg(long, default_value_t = 3)]
+        levels: u8,
+        #[arg(long, default_value_t = 4)]
+        screens: u8,
+        #[arg(long)]
+        room_cols: Option<u8>,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value = "txt")]
+        format: String,
+        #[arg(long)]
+        lint: Option<PathBuf>,
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+    },
     /// Run the JSON-RPC 2.0 MCP server over stdio
     Mcp {
         #[arg(long)]
@@ -243,9 +275,8 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             if do_val || replay.is_some() || screenshot.is_some() || report.is_some() {
                 let mut rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
                 rep.commit = commit;
-                if sp.genre == "platformer" || sp.genre == "top-down" {
-                    validate::append_level_lint(&mut rep, &out.level_issues);
-                }
+                validate::append_level_lint(&mut rep, &out.level_issues);
+                validate::append_story_lint(&mut rep, &out.story_issues);
                 if let Some(ref rp_path) = replay {
                     let rspec = validate::parse_replay(&read_text(rp_path)?)?;
                     let rchk = validate::validate_replay(&output, Some(&out.dbg), &rspec)?;
@@ -404,6 +435,74 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 println!("  [WARN] {warn}");
             }
             Ok(true)
+        }
+        Commands::Story { spec: spec_path, template, levels, wrap, output } => {
+            if let Some(txt) = wrap {
+                let bytes = story::encode_wrapped_dialog(&txt, story::DIALOG_BOX_WIDTH, story::DIALOG_BOX_LINES)?;
+                let mut page = 1usize;
+                println!("--- page {page} ---");
+                for &b in &bytes {
+                    match b {
+                        story::TOK_END => {}
+                        story::TOK_NEWLINE => println!(),
+                        story::TOK_PAGE => {
+                            page += 1;
+                            println!("\n--- page {page} ---");
+                        }
+                        ch => print!("{}", ch as char),
+                    }
+                }
+                println!();
+                return Ok(true);
+            }
+            if let Some(genre) = template {
+                let tmpl = story::template_story(&genre, levels);
+                let json = serde_json::to_string_pretty(&tmpl).unwrap();
+                match output {
+                    Some(ref p) => write_bytes(p, format!("{json}\n").as_bytes())?,
+                    None => println!("{json}"),
+                }
+                return Ok(true);
+            }
+            let sp_path = spec_path.ok_or("provide --spec, --template, or --wrap")?;
+            let sp: spec::GameSpec = serde_json::from_str(&read_text(&sp_path)?)
+                .map_err(|e| format!("invalid spec JSON: {e}"))?;
+            sp.validate()?;
+            let issues = story::analyze_story_graph(&sp);
+            for issue in &issues {
+                println!("  [FAIL] {}", issue.format_issue());
+            }
+            println!("Story lint: {} ({} issue(s))", if issues.is_empty() { "PASS" } else { "FAIL" }, issues.len());
+            Ok(issues.is_empty())
+        }
+        Commands::Level { genre, levels, screens, room_cols, seed, format, lint, output } => {
+            if let Some(ref lp) = lint {
+                let parsed = level::Level::parse_many(&read_text(lp)?, &genre)?;
+                let issues = level::lint_levels_for_genre(&parsed, &genre, room_cols);
+                for issue in &issues {
+                    println!("  [FAIL] {}", issue.format_issue());
+                }
+                println!("Level lint: {} ({} level(s), {} issue(s))", if issues.is_empty() { "PASS" } else { "FAIL" }, parsed.len(), issues.len());
+                return Ok(issues.is_empty());
+            }
+            let count = (levels.clamp(1, 16)) as usize;
+            let generated: Vec<level::Level> = (0..count)
+                .map(|i| level::Level::generate_campaign_level(&genre, seed, i, count, screens as usize, true))
+                .collect();
+            let issues = level::lint_levels_for_genre(&generated, &genre, room_cols);
+            let body = if format == "json" {
+                let objs: Vec<level::LevelJson> = generated.iter().map(|lv| lv.to_json_obj()).collect();
+                serde_json::to_string_pretty(&objs).unwrap() + "\n"
+            } else if format == "txt" {
+                generated.iter().map(|lv| lv.to_ascii(&genre)).collect::<Vec<_>>().join("---\n")
+            } else {
+                return Err(format!("unknown level format '{format}' (expected txt or json)"));
+            };
+            match output {
+                Some(ref p) => write_bytes(p, body.as_bytes())?,
+                None => print!("{body}"),
+            }
+            Ok(issues.is_empty())
         }
         Commands::Mcp { root } => {
             let root_dir = match root {

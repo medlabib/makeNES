@@ -15,6 +15,12 @@ pub struct ChrData {
     pub palettes: [u8; 32],
     pub bg_tiles_used: usize,
     pub spr_tiles_used: usize,
+    pub title_art_w: u8,
+    pub title_art_h: u8,
+    pub title_art_map: Vec<u8>,
+    pub ending_art_w: u8,
+    pub ending_art_h: u8,
+    pub ending_art_map: Vec<u8>,
 }
 
 /// Encode an 8x8 grid of 2-bit color indices (0..=3) into 16 NES CHR bytes.
@@ -194,7 +200,12 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
         bg_used[slot as usize] = true;
     }
 
-    let mut free_slots: Vec<u8> = (0x80u8..=0xFF).chain(0x01u8..=0x1F).collect();
+    let mut free_slots: Vec<u8> = (0x80u8..=0xBF)
+        .chain(0xC8u8..=0xFF)
+        .chain(0x5Bu8..=0x7F)
+        .chain(0x01u8..=0x1F)
+        .chain(0xC0u8..=0xC7)
+        .collect();
     free_slots.retain(|&s| !bg_used[s as usize]);
     let mut free_pos = 0usize;
 
@@ -352,6 +363,15 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
         }
     }
 
+    let (title_art_w, title_art_h, title_art_map) = match overrides.and_then(|o| o.title_art.as_ref()) {
+        Some(sa) => pack_screen_art(&mut chr, &mut bg_used, &free_slots, &mut free_pos, sa)?,
+        None => pack_emblem_32x32(&mut chr, &mut bg_used, &free_slots, &mut free_pos, &art::title_emblem(&spec.genre))?,
+    };
+    let (ending_art_w, ending_art_h, ending_art_map) = match overrides.and_then(|o| o.ending_art.as_ref()) {
+        Some(sa) => pack_screen_art(&mut chr, &mut bg_used, &free_slots, &mut free_pos, sa)?,
+        None => pack_emblem_32x32(&mut chr, &mut bg_used, &free_slots, &mut free_pos, &art::ending_emblem(&spec.genre))?,
+    };
+
     let bg_tiles_used = bg_used.iter().filter(|&&u| u).count();
     if bg_tiles_used > spec.tile_budget.min(256) as usize {
         return Err(format!(
@@ -476,7 +496,55 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
         palettes,
         bg_tiles_used,
         spr_tiles_used: spr_used,
+        title_art_w,
+        title_art_h,
+        title_art_map,
+        ending_art_w,
+        ending_art_h,
+        ending_art_map,
     })
+}
+
+fn pack_screen_art(
+    chr: &mut [u8; 8192],
+    bg_used: &mut [bool; 256],
+    free_slots: &[u8],
+    free_pos: &mut usize,
+    sa: &crate::png_import::ScreenArt,
+) -> Result<(u8, u8, Vec<u8>), String> {
+    let mut slot_ids = Vec::with_capacity(sa.tiles.len());
+    for tile in &sa.tiles {
+        slot_ids.push(alloc_bg_tile(chr, bg_used, free_slots, free_pos, tile)?);
+    }
+    let map = sa
+        .map
+        .iter()
+        .map(|&idx| if idx == 0 { 0 } else { slot_ids[(idx - 1) as usize] })
+        .collect();
+    Ok((sa.width_tiles, sa.height_tiles, map))
+}
+
+fn pack_emblem_32x32(
+    chr: &mut [u8; 8192],
+    bg_used: &mut [bool; 256],
+    free_slots: &[u8],
+    free_pos: &mut usize,
+    px: &[[u8; 32]; 32],
+) -> Result<(u8, u8, Vec<u8>), String> {
+    let mut map = Vec::with_capacity(16);
+    for ty in 0..4 {
+        for tx in 0..4 {
+            let mut grid = [[0u8; 8]; 8];
+            for r in 0..8 {
+                for c in 0..8 {
+                    grid[r][c] = px[ty * 8 + r][tx * 8 + c];
+                }
+            }
+            let tile = encode_tile(grid);
+            map.push(alloc_bg_tile(chr, bg_used, free_slots, free_pos, &tile)?);
+        }
+    }
+    Ok((4, 4, map))
 }
 
 /// Build a 16 KB (2 x 8 KB = 16 x 1 KB) CHR-ROM image for MMC3 (Mapper 4).

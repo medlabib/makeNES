@@ -435,15 +435,23 @@ impl Level {
             g[0][r] = RC_WALL;
             g[15][r] = RC_WALL;
         }
-        // Grass infield island in the center of the circuit (cols 4..=11, rows 6..=10).
-        for col in g.iter_mut().take(12).skip(4) {
-            for cell in col.iter_mut().take(11).skip(6) {
-                *cell = RC_GRASS;
+        // Four deterministic infield shapes selected by (seed + idx) % 4, keeping waypoint lanes clear.
+        let layout = (seed.wrapping_add(idx as u64)) % 4;
+        for (c, col) in g.iter_mut().enumerate().take(12).skip(4) {
+            for (r, cell) in col.iter_mut().enumerate().take(11).skip(6) {
+                let is_cutout = (layout == 1 && (c == 7 || c == 8) && r <= 7)
+                    || (layout == 2 && c >= 9 && r >= 9)
+                    || (layout == 3 && ((c == 4 || c == 11) && (r == 6 || r == 10)));
+                if !is_cutout {
+                    *cell = RC_GRASS;
+                }
             }
         }
         // Curbs at infield corners.
         for &(c, r) in &[(4, 6), (11, 6), (4, 10), (11, 10)] {
-            g[c][r] = RC_CURB;
+            if g[c][r] == RC_GRASS {
+                g[c][r] = RC_CURB;
+            }
         }
         // Finish line across bottom straight (col 7, rows 11..=13).
         g[7][11..=13].fill(RC_FINISH);
@@ -887,6 +895,308 @@ pub fn lint_topdown_with_rooms(lv: &Level, level_index: usize, room_cols: Option
                     message: "exit cannot be reached from start (check walls/water/key-door)".into(),
                 });
             }
+        }
+    }
+    issues
+}
+
+fn tile_to_char(genre: &str, mt: u8) -> char {
+    match genre {
+        "top-down" => match mt {
+            TD_WALL => '#',
+            TD_WATER => '~',
+            TD_DOOR => 'D',
+            TD_TREE => 'T',
+            TD_NPC => 'N',
+            TD_ITEM => 'o',
+            TD_EXIT => 'X',
+            TD_KEY => 'K',
+            TD_DECOR => 'b',
+            TD_CHEST => 'C',
+            _ => '.',
+        },
+        "shmup" => match mt {
+            SH_STAR1 => '*',
+            SH_STAR2 => '+',
+            SH_NEBULA => 'n',
+            SH_ASTEROID => 'A',
+            _ => '.',
+        },
+        "racing" | "pseudo3d" => match mt {
+            RC_GRASS => '#',
+            RC_WALL => 'W',
+            RC_BOOST => '>',
+            RC_OIL => 'O',
+            RC_FINISH => 'F',
+            RC_CURB => 'C',
+            _ => '.',
+        },
+        "fighting" => match mt {
+            MT_GRASS | MT_DIRT => '#',
+            MT_BRICK => 'B',
+            MT_PLATFORM => '=',
+            _ => '.',
+        },
+        "football" => match mt {
+            FB_WALL => 'W',
+            FB_YARD => '|',
+            FB_HASH => '-',
+            FB_ENDZONE => 'Z',
+            FB_GOAL => 'G',
+            FB_MID => 'M',
+            _ => '.',
+        },
+        "basketball" => match mt {
+            BB_WALL => 'W',
+            BB_CROWD => '#',
+            BB_KEY => 'K',
+            BB_LINE => '|',
+            BB_HOOP => 'H',
+            _ => '.',
+        },
+        _ => match mt {
+            MT_GRASS | MT_DIRT => '#',
+            MT_BRICK => 'B',
+            MT_PLATFORM => '=',
+            MT_SPIKES => '^',
+            MT_ITEM => 'o',
+            MT_EXIT => 'X',
+            MT_CLOUD => 'c',
+            MT_BUSH => 'b',
+            MT_QBLOCK => '?',
+            MT_USED => 'U',
+            MT_CHECKPOINT => 'C',
+            _ => '.',
+        },
+    }
+}
+
+fn ent_kind_char(flag: u8) -> char {
+    match flag & 0xE0 {
+        0x80 => 'F',
+        0x40 => 'J',
+        0x20 => 'G',
+        0x60 => 'M',
+        _ => 'E',
+    }
+}
+
+impl Level {
+    /// Export a level back to its editable ASCII representation for `genre`.
+    pub fn to_ascii(&self, genre: &str) -> String {
+        let cols = self.cols();
+        let mut grid = vec![vec!['.'; cols]; ROWS];
+        for (c, col) in self.grid.iter().enumerate() {
+            for (r, &mt) in col.iter().enumerate() {
+                grid[r][c] = tile_to_char(genre, mt);
+            }
+        }
+        if !matches!(genre, "football" | "basketball") {
+            let (sc, sr) = (self.start.0 as usize, self.start.1 as usize);
+            if sc < cols && sr < ROWS {
+                grid[sr][sc] = 'P';
+            }
+            for &(ec, er) in &self.ents {
+                let row = (er & 0x1F) as usize;
+                if (ec as usize) < cols && row < ROWS {
+                    grid[row][ec as usize] = ent_kind_char(er);
+                }
+            }
+        }
+        let mut out = String::with_capacity(ROWS * (cols + 1));
+        for row in grid {
+            for ch in row {
+                out.push(ch);
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Export a level to a serializable `LevelJson` object.
+    pub fn to_json_obj(&self) -> LevelJson {
+        let width = self.cols();
+        let mut grid = vec![vec![0u8; width]; ROWS];
+        for (c, col) in self.grid.iter().enumerate() {
+            for (r, &mt) in col.iter().enumerate() {
+                grid[r][c] = mt;
+            }
+        }
+        let entities = self
+            .ents
+            .iter()
+            .map(|&(col, raw)| {
+                let kind = match raw & 0xE0 {
+                    0x80 => 1,
+                    0x40 => 2,
+                    0x20 => 3,
+                    0x60 => 4,
+                    _ => 0,
+                };
+                EntityJson { col, row: raw & 0x1F, kind }
+            })
+            .collect();
+        LevelJson {
+            width,
+            height: ROWS,
+            grid,
+            entities,
+            start: EntityJson { col: self.start.0, row: self.start.1, kind: 0 },
+        }
+    }
+
+    /// Generate a paced campaign stage with `?` blocks, checkpoints, flyers, heavy enemies, and final bosses.
+    pub fn generate_campaign_level(
+        genre: &str,
+        seed: u64,
+        idx: usize,
+        total_levels: usize,
+        screens: usize,
+        enemies: bool,
+    ) -> Level {
+        let is_final = idx + 1 >= total_levels.max(1);
+        match genre {
+            "football" => Self::generate_football(seed, idx),
+            "basketball" => Self::generate_basketball(seed, idx),
+            "racing" | "pseudo3d" => Self::generate_racing(seed, idx),
+            "fighting" => Self::generate_fighting(seed, idx),
+            "top-down" => {
+                let mut lv = Self::generate_topdown(seed, idx, screens, enemies);
+                let cols = lv.cols();
+                if enemies {
+                    // Add a treasure chest in room 0, a chaser wisp, a guard, and a final boss.
+                    lv.grid[10][4] = TD_CHEST;
+                    lv.ents.push((24, 6 | 0x80)); // wisp
+                    if is_final {
+                        lv.ents.push(((cols - 5) as u8, 7 | 0x20)); // boss
+                    } else {
+                        lv.ents.push(((cols - 6) as u8, 10 | 0x40)); // guard
+                    }
+                    lv.ents.sort();
+                }
+                lv
+            }
+            "shmup" => {
+                let mut lv = Self::generate_shmup(seed, idx, screens, enemies);
+                if enemies {
+                    let cols = lv.cols();
+                    lv.ents.push(((cols / 2) as u8, 5 | 0x80)); // dive-bomber
+                    lv.ents.push(((cols - 12) as u8, 9 | 0x40)); // heavy cruiser
+                    if is_final {
+                        lv.ents.push(((cols - 4) as u8, 7 | 0x20)); // boss
+                    }
+                    lv.ents.sort();
+                }
+                lv
+            }
+            _ => {
+                let mut lv = Self::generate(seed, idx, screens, enemies);
+                let cols = lv.cols();
+                // Place mid-level checkpoint on supported ground when wide enough.
+                if cols >= 48 {
+                    let mid = cols / 2;
+                    for col in lv.grid.iter_mut().take(cols.saturating_sub(6)).skip(mid) {
+                        if let Some(top) = (4..ROWS).find(|&r| is_solid_tile(col[r])) {
+                            if col[top - 1] == MT_EMPTY {
+                                col[top - 1] = MT_CHECKPOINT;
+                                break;
+                            }
+                        }
+                    }
+                }
+                // Upgrade one overhead brick block to a '?' reward block.
+                for col in lv.grid.iter_mut().take(cols.saturating_sub(8)).skip(6) {
+                    if let Some(r) = (2..10).find(|&r| col[r] == MT_BRICK) {
+                        col[r] = MT_QBLOCK;
+                        break;
+                    }
+                }
+                if enemies {
+                    lv.ents.push(((cols / 3) as u8, 6 | 0x80)); // flyer
+                    if is_final {
+                        let bc = cols - 7;
+                        let top = (4..ROWS).find(|&r| is_solid_tile(lv.grid[bc][r])).unwrap_or(13);
+                        lv.ents.push((bc as u8, (top - 1) as u8 | 0x20)); // boss
+                    }
+                    lv.ents.sort();
+                }
+                lv
+            }
+        }
+    }
+}
+
+/// Static linter dispatching across all 8 makeNES genres.
+pub fn lint_levels_for_genre(levels: &[Level], genre: &str, room_cols: Option<u8>) -> Vec<LevelIssue> {
+    let mut issues = Vec::new();
+    for (i, lv) in levels.iter().enumerate() {
+        match genre {
+            "platformer" => issues.extend(lint_platformer(lv, i)),
+            "top-down" => issues.extend(lint_topdown_with_rooms(lv, i, room_cols)),
+            "racing" | "pseudo3d" => {
+                let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
+                if sc < lv.cols() && sr < ROWS && lv.grid[sc][sr] == RC_WALL {
+                    issues.push(LevelIssue {
+                        level: i,
+                        kind: "spawn_on_wall",
+                        col: sc,
+                        row: sr,
+                        message: "car starts inside a track wall".into(),
+                    });
+                }
+                if !lv.grid.iter().any(|col| col.contains(&RC_FINISH)) {
+                    issues.push(LevelIssue {
+                        level: i,
+                        kind: "missing_finish",
+                        col: 0,
+                        row: 0,
+                        message: "track has no finish line ('F' or 'X')".into(),
+                    });
+                }
+            }
+            "fighting" => {
+                if !lv.grid.iter().any(|col| is_solid_tile(col[13]) || is_solid_tile(col[14])) {
+                    issues.push(LevelIssue {
+                        level: i,
+                        kind: "missing_floor",
+                        col: 0,
+                        row: 13,
+                        message: "arena needs solid floor tiles on row 13 or 14".into(),
+                    });
+                }
+            }
+            "shmup" => {
+                if lv.cols() < 32 {
+                    issues.push(LevelIssue {
+                        level: i,
+                        kind: "narrow_stage",
+                        col: lv.cols(),
+                        row: 0,
+                        message: "shmup stage should be at least 32 columns wide".into(),
+                    });
+                }
+            }
+            "football" => {
+                if !lv.grid.iter().any(|col| col.contains(&FB_ENDZONE)) {
+                    issues.push(LevelIssue {
+                        level: i,
+                        kind: "missing_endzone",
+                        col: 0,
+                        row: 0,
+                        message: "football field has no endzone ('Z' or 'X')".into(),
+                    });
+                }
+            }
+            "basketball" if !lv.grid.iter().any(|col| col.contains(&BB_HOOP)) => {
+                issues.push(LevelIssue {
+                    level: i,
+                    kind: "missing_hoop",
+                    col: 0,
+                    row: 0,
+                    message: "basketball court has no hoop ('H' or 'X')".into(),
+                });
+            }
+            _ => {}
         }
     }
     issues

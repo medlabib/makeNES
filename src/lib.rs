@@ -10,6 +10,7 @@ pub mod music;
 pub mod palette;
 pub mod png_import;
 pub mod preview;
+pub mod rules;
 pub mod spec;
 pub mod story;
 pub mod validate;

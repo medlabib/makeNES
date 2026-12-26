@@ -1130,8 +1130,9 @@ goto_title:
     sta ptr
     lda #>str_buf
     sta ptr+1
-    lda #4
+    lda #2
     jsr print_center
+    jsr draw_title_art
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -1276,6 +1277,7 @@ show_ending:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr draw_ending_art
     lda #<STR_CONGRATS
     sta ptr
     lda #>STR_CONGRATS
@@ -1336,8 +1338,18 @@ start_pressed:
     sta kill_cnt
     sta npc_scored
     jsr clear_story_flags
+    lda #START_LIVES
+    sta lives
+    lda #0
+    sta score
+    sta score+1
+    sta score+2
+    sta score+3
+    jsr try_start_intro_cutscene
+    bcc @go_lvl
+    rts
 @continue:
-    lda #3
+    lda #START_LIVES
     sta lives
     lda #0
     sta score
@@ -1968,7 +1980,7 @@ play_frame:
     lda #0
     sta moving
     ; Normalize 4/8-way movement: cardinal = 1.50 px ($0180), diagonal = 1.00 px/axis ($0100 -> 1.41 px)
-    lda #$80
+    lda #TD_SPD_SUB
     sta spd_sub
     lda pad
     and #(PAD_L | PAD_R)
@@ -1976,7 +1988,7 @@ play_frame:
     lda pad
     and #(PAD_U | PAD_D)
     beq @spd_ok
-    lda #0
+    lda #TD_DIAG_SUB
     sta spd_sub
 @spd_ok:
     ; Save old coords for revert on solid hit.

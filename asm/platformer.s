@@ -42,8 +42,6 @@ ST_CUTSCENE = 6
 
 MAX_ENT   = 6
 MAX_VFX   = 2
-GRAV      = $50
-GRAV_HOLD = $28
 
 SPR_PLAYER   = $80
 SPR_PLAYER_B = $84
@@ -1403,6 +1401,7 @@ goto_title:
     sta PPUADDR
     lda #$AA
     sta PPUDATA
+    jsr draw_title_art
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -1588,6 +1587,7 @@ show_ending:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr draw_ending_art
     lda #<STR_CONGRATS
     sta ptr
     lda #>STR_CONGRATS
@@ -1645,8 +1645,18 @@ start_pressed:
     sta cur_player
     sta ckpt_active
     jsr clear_story_flags
+    lda #START_LIVES
+    sta lives
+    lda #0
+    sta score
+    sta score+1
+    sta score+2
+    sta score+3
+    jsr try_start_intro_cutscene
+    bcc @go_lvl
+    rts
 @continue:
-    lda #3
+    lda #START_LIVES
     sta lives
     lda #0
     sta score
@@ -1733,7 +1743,7 @@ start_level:
     lsr
     lsr
     sta px_hi
-    lda #3
+    lda #START_HP
     sta hp
     sta fade_level
     lda #2
@@ -2470,7 +2480,7 @@ land_test:
 player_move_y:
     lda on_ground
     beq @dec_coy
-    lda #6
+    lda #COYOTE_FRAMES
     sta coyote
     jmp @chk_buf
 @dec_coy:
@@ -2481,7 +2491,7 @@ player_move_y:
     lda pad_new
     and #PAD_A
     beq @dec_buf
-    lda #6
+    lda #JUMP_BUF_FRAMES
     sta jump_buf
     jmp @try_jump
 @dec_buf:
@@ -2497,9 +2507,9 @@ player_move_y:
     sta jump_buf
     sta coyote
     sta on_ground
-    lda #$80
+    lda #JUMP_VY_LO
     sta vy_lo
-    lda #$FB
+    lda #JUMP_VY_HI
     sta vy_hi
     lda #SFX_JUMP
     jsr play_sfx

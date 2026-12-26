@@ -130,6 +130,8 @@ try_start_cutscene:
     rts
 @found:
     stx cut_idx
+    lda CUTSCENE_FSET,x
+    jsr set_story_flag
     lda level
     cmp #NUM_LEVELS
     bcs @to_end
@@ -146,6 +148,42 @@ try_start_cutscene:
     lda #0
     sta mus_idx
 @keep_song:
+    lda CUTSCENE_TXT_LO,x
+    sta dlg_ptr
+    lda CUTSCENE_TXT_HI,x
+    sta dlg_ptr+1
+    jsr render_cutscene_page
+    sec
+    rts
+
+; Called on new game (level == 0). Starts cutscene with after_level == 0 if defined.
+; Output: C=1 if intro cutscene started, C=0 otherwise.
+try_start_intro_cutscene:
+    lda #CUTSCENE_COUNT
+    beq @none
+    ldx #0
+@scan:
+    lda CUTSCENE_LVL,x
+    beq @found
+    inx
+    cpx #CUTSCENE_COUNT
+    bne @scan
+@none:
+    clc
+    rts
+@found:
+    stx cut_idx
+    lda CUTSCENE_FSET,x
+    jsr set_story_flag
+    lda #1
+    sta next_state
+    lda CUTSCENE_SONG,x
+    cmp #$FF
+    beq @keep
+    sta cur_song
+    lda #0
+    sta mus_idx
+@keep:
     lda CUTSCENE_TXT_LO,x
     sta dlg_ptr
     lda CUTSCENE_TXT_HI,x
@@ -262,5 +300,181 @@ select_ending_ptr:
 
 STORY_BIT_MASK:
     .byte $01, $02, $04, $08, $10, $20, $40, $80
+ATTR_CLR_MASK:
+    .byte $FC, $F3, $CF, $3F
+ATTR_BG2_MASK:
+    .byte $02, $08, $20, $80
 STR_STORY_MORE:
     .byte "PRESS A FOR MORE", 0
+
+; Draw centered title-screen emblem/banner (TITLE_ART_*) onto NT0 with BG2 attributes.
+draw_title_art:
+    lda #<TITLE_ART_MAP
+    sta ptr
+    lda #>TITLE_ART_MAP
+    sta ptr+1
+    lda #TITLE_ART_COL
+    sta tmp
+    lda #TITLE_ART_ROW
+    sta tmp+1
+    lda #TITLE_ART_W
+    sta tmp+2
+    lda #TITLE_ART_H
+    sta tmp+3
+    jmp draw_screen_art
+
+; Draw centered ending-screen emblem/banner (END_ART_*) onto NT0 with BG2 attributes.
+draw_ending_art:
+    lda #<END_ART_MAP
+    sta ptr
+    lda #>END_ART_MAP
+    sta ptr+1
+    lda #END_ART_COL
+    sta tmp
+    lda #END_ART_ROW
+    sta tmp+1
+    lda #END_ART_W
+    sta tmp+2
+    lda #END_ART_H
+    sta tmp+3
+; Inputs: ptr = map, tmp=col, tmp+1=row, tmp+2=w, tmp+3=h (call with PPU rendering off).
+draw_screen_art:
+    lda tmp+2
+    beq @early_done
+    lda tmp+3
+    bne @start
+@early_done:
+    rts
+@start:
+    lda tmp
+    pha
+    lda tmp+1
+    pha
+    lda tmp+2
+    pha
+    lda tmp+3
+    pha
+@row:
+    lda tmp+1
+    lsr
+    lsr
+    lsr
+    ora #$20
+    sta dlg_ptr+1
+    lda tmp+1
+    asl
+    asl
+    asl
+    asl
+    asl
+    ora tmp
+    sta dlg_ptr
+    lda PPUSTATUS
+    lda dlg_ptr+1
+    sta PPUADDR
+    lda dlg_ptr
+    sta PPUADDR
+    ldy #0
+@col:
+    lda (ptr),y
+    sta PPUDATA
+    iny
+    cpy tmp+2
+    bne @col
+    jsr @adv_ptr
+    inc tmp+1
+    dec tmp+3
+    bne @row
+    ; Attribute pass (read-modify-write BG2 bits per 2x2 block)
+    pla
+    sta tmp+3                   ; h
+    pla
+    sta tmp+2                   ; w
+    pla
+    sta tmp+1                   ; start row
+    pla
+    sta tmp                     ; start col
+    sta dlg_ptr                 ; save start col
+    lda tmp+2
+    clc
+    adc tmp
+    sta tmp+2                   ; end_col
+    lda tmp+3
+    clc
+    adc tmp+1
+    sta tmp+3                   ; end_row
+    lda dlg_ptr
+    and #$FE
+    sta dlg_ptr                 ; align start col down to 2x2 boundary
+    lda tmp+1
+    and #$FE
+    sta tmp+1                   ; align start row down to 2x2 boundary
+@arow:
+    lda dlg_ptr
+    sta tmp                     ; cur_col = aligned start col
+@acol:
+    ; attr_lo = $C0 + ((cur_row >> 2) << 3) + (cur_col >> 2)
+    lda tmp+1
+    lsr
+    lsr
+    asl
+    asl
+    asl
+    sta dlg_ptr+1
+    lda tmp
+    lsr
+    lsr
+    clc
+    adc dlg_ptr+1
+    adc #$C0
+    sta dlg_ptr+1
+    ; Quadrant Y = ((cur_row & 2) ? 2 : 0) | ((cur_col & 2) ? 1 : 0)
+    lda tmp+1
+    and #$02
+    sta ptr
+    lda tmp
+    and #$02
+    lsr
+    ora ptr
+    tay
+    lda PPUSTATUS
+    lda #$23
+    sta PPUADDR
+    lda dlg_ptr+1
+    sta PPUADDR
+    lda PPUDATA                 ; dummy read primes buffer
+    lda PPUDATA                 ; real attribute byte
+    and ATTR_CLR_MASK,y
+    ora ATTR_BG2_MASK,y
+    pha
+    lda PPUSTATUS
+    lda #$23
+    sta PPUADDR
+    lda dlg_ptr+1
+    sta PPUADDR
+    pla
+    sta PPUDATA
+    lda tmp
+    clc
+    adc #2
+    sta tmp
+    cmp tmp+2
+    bcc @acol
+    lda tmp+1
+    clc
+    adc #2
+    sta tmp+1
+    cmp tmp+3
+    bcc @arow
+@done:
+    rts
+@adv_ptr:
+    lda tmp+2
+    clc
+    adc ptr
+    sta ptr
+    bcc @ap_ok
+    inc ptr+1
+@ap_ok:
+    rts
+

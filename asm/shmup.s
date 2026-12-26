@@ -1179,6 +1179,7 @@ goto_title:
     lda tmp+1
     cmp #15
     bne @bg_r
+    jsr draw_title_art
     lda #<TITLE_STR
     sta ptr
     lda #>TITLE_STR
@@ -1361,6 +1362,7 @@ show_ending:
     jsr ppu_off
     lda #$FF
     jsr clear_nt
+    jsr draw_ending_art
     lda #<STR_CONGRATS
     sta ptr
     lda #>STR_CONGRATS
@@ -1419,8 +1421,19 @@ start_pressed:
     sta weapon_lvl
     sta shield
     jsr clear_story_flags
+    lda #START_LIVES
+    sta lives
+    lda #0
+    sta score
+    sta score+1
+    sta score+2
+    sta score+3
+    sta shots_fired
+    jsr try_start_intro_cutscene
+    bcc @go_lvl
+    rts
 @cont:
-    lda #3
+    lda #START_LIVES
     sta lives
     lda #0
     sta score
@@ -1811,7 +1824,7 @@ play_frame:
     ; Normalize 8-way movement: cardinal = 2.00 px ($0200), diagonal = ~1.41 px ($016A)
     lda #0
     sta tmp
-    lda #2
+    lda #SH_SPD_INT
     sta tmp+1
     lda pad
     and #(PAD_L | PAD_R)
@@ -1819,9 +1832,9 @@ play_frame:
     lda pad
     and #(PAD_U | PAD_D)
     beq @spd_ok
-    lda #$6A
+    lda #SH_DIAG_SUB
     sta tmp
-    lda #1
+    lda #SH_DIAG_INT
     sta tmp+1
 @spd_ok:
     lda pad
@@ -2221,7 +2234,7 @@ spawn_player_bullet:
     lda #7
     jmp @set_cd
 @cd0:
-    lda #10
+    lda #FIRE_CD
 @set_cd:
     sta fire_cd
     lda #SFX_SHOT

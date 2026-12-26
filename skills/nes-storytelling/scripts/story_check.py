@@ -108,6 +108,12 @@ def run_spec(spec_path):
                 all_errors.append(f"cutscenes[{idx}].speaker: must be 1..=26 chars")
             elif check_chars(spk):
                 all_errors.append(f"cutscenes[{idx}].speaker: unsupported chars")
+        after = cut.get("after_level")
+        if after is not None and (not isinstance(after, int) or isinstance(after, bool) or not (0 <= after <= 16)):
+            all_errors.append(f"cutscenes[{idx}].after_level: must be integer 0..=16")
+        fset = cut.get("flag_set")
+        if fset is not None and (not isinstance(fset, int) or isinstance(fset, bool) or not (0 <= fset <= 63)):
+            all_errors.append(f"cutscenes[{idx}].flag_set: must be integer 0..=63")
         bad = check_chars(cut["text"])
         pages, oversized = wrap_text(cut["text"], 26, 3)
         if bad:

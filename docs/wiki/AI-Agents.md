@@ -22,7 +22,7 @@ makeNES includes instruction files, project-scoped MCP server configs, a Claude 
 ## Claude Code
 
 - Context: `CLAUDE.md` (imports `@AGENTS.md`)
-- Plugin manifest: `.claude-plugin/plugin.json` (bundles all 7 skills under `skills/` and `.mcp.json`)
+- Plugin manifest: `.claude-plugin/plugin.json` (bundles all 8 skills under `skills/` and `.mcp.json`)
 - Project MCP config: `.mcp.json` (loaded automatically when running `claude` in the repo)
 - Manual CLI add:
   ```bash
@@ -64,12 +64,13 @@ makeNES includes instruction files, project-scoped MCP server configs, a Claude 
 
 Copy or symlink `skills/*` into your agent's skills directory (for example `~/.claude/skills/` or `~/.codex/skills/`) or load the repository via `.claude-plugin/plugin.json`:
 
-- `nes-pixel-art`: OKLab normalization, 3-color NES palette rules, reserved `$E0..=$EF` backdrop slots, grounding, and 6x visual checks.
+- `nes-pixel-art`: OKLab normalization, 3-color NES palette rules, `title.png`/`ending.png` 48-tile screen art, reserved `$E0..=$EF` backdrop slots, grounding, and 6x visual checks.
 - `nes-music`: 4-channel NES 2A03 APU composition, 3-song 64-step `MusicSpec` JSON, SFX ducking, and `scripts/compose_nes.py --json`.
-- `nes-level-design`: platformer jump envelopes, layered backgrounds, top-down dungeon softlock prevention, shmup wave pacing, and racing/sports layouts.
+- `nes-level-design`: `nes-forge level` campaign generation, jump envelopes, layered backgrounds, top-down dungeon softlock prevention, shmup wave pacing, 4 racing circuits, and all-genre linting.
 - `nes-6502-physics`: fixed-point movement, carry/borrow and wrap guards, ceiling corner nudging, diagonal normalization, and Mapper 30 bus-conflict safety.
+- `nes-game-logic`: shared state machine, `GameSpec.rules` knobs, difficulty curves, win/loss balance, and replay verification.
 - `nes-game-qa`: build, Mesen 2 validation (`emu_audio`, `emu_replay`), preview inspection, determinism checks, and flash-cart readiness.
-- `nes-storytelling`: 28-char NES narrative craft (`story_line`, `npc_text`, `ending_text`), multi-page `dialogues`, `cutscenes`, `endings`, `scripts/story_check.py`, and environmental/musical arcs.
+- `nes-storytelling`: 28-char NES narrative craft (`story_line`, `npc_text`, `ending_text`), multi-page `dialogues`, intro/intermission `cutscenes` with `flag_set`, `endings`, `nes-forge story` graph linting, `scripts/story_check.py`, and environmental/musical arcs.
 - `nes-arcade-genres`: 6502/PPU/MMC3 design notes for NES football, basketball, racing (top-down and pseudo-3D), and 1v1 fighting.
 
 ## MCP Tools
