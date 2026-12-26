@@ -129,18 +129,18 @@ try_start_cutscene:
     clc
     rts
 @found:
-    stx cut_idx
-    lda CUTSCENE_FSET,x
-    jsr set_story_flag
     lda level
     cmp #NUM_LEVELS
     bcs @to_end
     lda #1
-    jmp @set_ns
+    jmp begin_cutscene
 @to_end:
     lda #3
-@set_ns:
+begin_cutscene:
     sta next_state
+    stx cut_idx
+    lda CUTSCENE_FSET,x
+    jsr set_story_flag
     lda CUTSCENE_SONG,x
     cmp #$FF
     beq @keep_song
@@ -172,24 +172,21 @@ try_start_intro_cutscene:
     clc
     rts
 @found:
-    stx cut_idx
-    lda CUTSCENE_FSET,x
-    jsr set_story_flag
     lda #1
-    sta next_state
-    lda CUTSCENE_SONG,x
-    cmp #$FF
-    beq @keep
-    sta cur_song
-    lda #0
-    sta mus_idx
-@keep:
-    lda CUTSCENE_TXT_LO,x
-    sta dlg_ptr
-    lda CUTSCENE_TXT_HI,x
-    sta dlg_ptr+1
-    jsr render_cutscene_page
-    sec
+    jmp begin_cutscene
+
+; Trigger victory ending early when rules.win_score_thousands is reached during ST_PLAY.
+check_win_score:
+.if WIN_SCORE_THOUS > 0
+    lda state
+    cmp #ST_PLAY
+    bne @done
+    lda score
+    cmp #WIN_SCORE_THOUS
+    bcc @done
+    jmp show_ending
+@done:
+.endif
     rts
 
 render_cutscene_page:
@@ -307,12 +304,16 @@ ATTR_BG2_MASK:
 STR_STORY_MORE:
     .byte "PRESS A FOR MORE", 0
 
-; Draw centered title-screen emblem/banner (TITLE_ART_*) onto NT0 with BG2 attributes.
+; Draw centered title-screen emblem/banner (TITLE_ART_*) onto NT0 with sparse BG2 attributes.
 draw_title_art:
     lda #<TITLE_ART_MAP
     sta ptr
     lda #>TITLE_ART_MAP
     sta ptr+1
+    lda #<TITLE_ART_ATTRS
+    sta dlg_ptr
+    lda #>TITLE_ART_ATTRS
+    sta dlg_ptr+1
     lda #TITLE_ART_COL
     sta tmp
     lda #TITLE_ART_ROW
@@ -323,12 +324,16 @@ draw_title_art:
     sta tmp+3
     jmp draw_screen_art
 
-; Draw centered ending-screen emblem/banner (END_ART_*) onto NT0 with BG2 attributes.
+; Draw centered ending-screen emblem/banner (END_ART_*) onto NT0 with sparse BG2 attributes.
 draw_ending_art:
     lda #<END_ART_MAP
     sta ptr
     lda #>END_ART_MAP
     sta ptr+1
+    lda #<END_ART_ATTRS
+    sta dlg_ptr
+    lda #>END_ART_ATTRS
+    sta dlg_ptr+1
     lda #END_ART_COL
     sta tmp
     lda #END_ART_ROW
@@ -337,7 +342,8 @@ draw_ending_art:
     sta tmp+2
     lda #END_ART_H
     sta tmp+3
-; Inputs: ptr = map, tmp=col, tmp+1=row, tmp+2=w, tmp+3=h (call with PPU rendering off).
+; Inputs: ptr = map, dlg_ptr = sparse attrs (attr_lo, quad_idx pairs, $00 term),
+;         tmp=col, tmp+1=row, tmp+2=w, tmp+3=h (call with PPU rendering off, +1 inc).
 draw_screen_art:
     lda tmp+2
     beq @early_done
@@ -346,13 +352,9 @@ draw_screen_art:
 @early_done:
     rts
 @start:
-    lda tmp
+    lda dlg_ptr
     pha
-    lda tmp+1
-    pha
-    lda tmp+2
-    pha
-    lda tmp+3
+    lda dlg_ptr+1
     pha
 @row:
     lda tmp+1
@@ -377,7 +379,12 @@ draw_screen_art:
     ldy #0
 @col:
     lda (ptr),y
+    beq @skip_tile
     sta PPUDATA
+    jmp @next_col
+@skip_tile:
+    bit PPUDATA                 ; advance PPUADDR by +1 without erasing backdrop
+@next_col:
     iny
     cpy tmp+2
     bne @col
@@ -385,58 +392,20 @@ draw_screen_art:
     inc tmp+1
     dec tmp+3
     bne @row
-    ; Attribute pass (read-modify-write BG2 bits per 2x2 block)
+    ; Sparse attribute pass (read-modify-write BG2 bits only on non-blank 2x2 blocks)
     pla
-    sta tmp+3                   ; h
+    sta ptr+1
     pla
-    sta tmp+2                   ; w
-    pla
-    sta tmp+1                   ; start row
-    pla
-    sta tmp                     ; start col
-    sta dlg_ptr                 ; save start col
-    lda tmp+2
-    clc
-    adc tmp
-    sta tmp+2                   ; end_col
-    lda tmp+3
-    clc
-    adc tmp+1
-    sta tmp+3                   ; end_row
-    lda dlg_ptr
-    and #$FE
-    sta dlg_ptr                 ; align start col down to 2x2 boundary
-    lda tmp+1
-    and #$FE
-    sta tmp+1                   ; align start row down to 2x2 boundary
-@arow:
-    lda dlg_ptr
-    sta tmp                     ; cur_col = aligned start col
-@acol:
-    ; attr_lo = $C0 + ((cur_row >> 2) << 3) + (cur_col >> 2)
-    lda tmp+1
-    lsr
-    lsr
-    asl
-    asl
-    asl
-    sta dlg_ptr+1
-    lda tmp
-    lsr
-    lsr
-    clc
-    adc dlg_ptr+1
-    adc #$C0
-    sta dlg_ptr+1
-    ; Quadrant Y = ((cur_row & 2) ? 2 : 0) | ((cur_col & 2) ? 1 : 0)
-    lda tmp+1
-    and #$02
     sta ptr
-    lda tmp
-    and #$02
-    lsr
-    ora ptr
-    tay
+    ldy #0
+@aloop:
+    lda (ptr),y
+    beq @done
+    sta dlg_ptr+1               ; attr_lo
+    iny
+    lda (ptr),y                 ; quad_idx (0..3)
+    tax
+    iny
     lda PPUSTATUS
     lda #$23
     sta PPUADDR
@@ -444,8 +413,8 @@ draw_screen_art:
     sta PPUADDR
     lda PPUDATA                 ; dummy read primes buffer
     lda PPUDATA                 ; real attribute byte
-    and ATTR_CLR_MASK,y
-    ora ATTR_BG2_MASK,y
+    and ATTR_CLR_MASK,x
+    ora ATTR_BG2_MASK,x
     pha
     lda PPUSTATUS
     lda #$23
@@ -454,18 +423,7 @@ draw_screen_art:
     sta PPUADDR
     pla
     sta PPUDATA
-    lda tmp
-    clc
-    adc #2
-    sta tmp
-    cmp tmp+2
-    bcc @acol
-    lda tmp+1
-    clc
-    adc #2
-    sta tmp+1
-    cmp tmp+3
-    bcc @arow
+    jmp @aloop
 @done:
     rts
 @adv_ptr:

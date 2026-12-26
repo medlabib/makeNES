@@ -1,5 +1,5 @@
 //! JSON-RPC 2.0 stdio MCP server exposing plan, build, validate, and preview tools.
-use crate::{build, level, png_import, preview, spec, validate};
+use crate::{build, level, png_import, preview, spec, story, validate};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{BufRead, Write};
@@ -97,7 +97,7 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "nes_forge_build",
-                "description": "Build a deterministic iNES/NES 2.0 ROM from a GameSpec JSON (preferred) or a starter-planner idea string, with optional PNG assets and levels.",
+                "description": "Build a deterministic iNES/NES 2.0/MMC3 ROM from a GameSpec JSON (preferred; supports rules, dialogues, cutscenes, endings) or starter-planner idea, with optional PNG assets (incl. title.png/ending.png) and levels. Surfaces level_issues and story_issues when present.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -151,6 +151,42 @@ fn tool_definitions() -> Value {
                         "inline_image": { "type": "boolean" }
                     },
                     "required": ["rom", "output"]
+                }
+            },
+            {
+                "name": "nes_forge_story",
+                "description": "Lint a GameSpec story graph, wrap 26x3 NES dialog text, or emit a starter StoryTemplate JSON.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "spec": { "type": "object" },
+                        "template": {
+                            "type": "string",
+                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
+                        },
+                        "levels": { "type": "integer" },
+                        "wrap": { "type": "string" }
+                    }
+                }
+            },
+            {
+                "name": "nes_forge_level",
+                "description": "Generate paced ASCII/JSON multi-stage levels or lint an existing levels file across all 8 genres.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "genre": {
+                            "type": "string",
+                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
+                        },
+                        "levels": { "type": "integer" },
+                        "screens": { "type": "integer" },
+                        "room_cols": { "type": "integer" },
+                        "seed": { "type": "integer" },
+                        "format": { "type": "string", "enum": ["txt", "json"] },
+                        "lint": { "type": "string" },
+                        "output": { "type": "string" }
+                    }
                 }
             }
         ]
@@ -418,8 +454,105 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Err(e) => err_text(e),
             }
         }
+        "nes_forge_story" => {
+            if let Some(txt) = args.get("wrap").and_then(|v| v.as_str()) {
+                return match story::encode_wrapped_dialog(txt, story::DIALOG_BOX_WIDTH, story::DIALOG_BOX_LINES) {
+                    Ok(bytes) => {
+                        let mut pages: Vec<String> = vec![String::new()];
+                        for &b in &bytes {
+                            match b {
+                                story::TOK_END => {}
+                                story::TOK_NEWLINE => pages.last_mut().unwrap().push('\n'),
+                                story::TOK_PAGE => pages.push(String::new()),
+                                ch => pages.last_mut().unwrap().push(ch as char),
+                            }
+                        }
+                        ok_text(json!({ "pages": pages, "bytes": bytes.len() }))
+                    }
+                    Err(e) => err_text(e),
+                };
+            }
+            if let Some(genre) = args.get("template").and_then(|v| v.as_str()) {
+                if let Err(e) = resolve_tool_genre(Some(&json!(genre)), None) {
+                    return err_text(e);
+                }
+                let levels = args.get("levels").and_then(|v| v.as_u64()).unwrap_or(3).clamp(1, 16) as u8;
+                return ok_text(serde_json::to_value(story::template_story(genre, levels)).unwrap());
+            }
+            let Some(sv) = args.get("spec") else {
+                return err_text("provide 'spec', 'template', or 'wrap'".into());
+            };
+            let sp: spec::GameSpec = match serde_json::from_value(sv.clone()) {
+                Ok(s) => s,
+                Err(e) => return err_text(format!("invalid spec: {e}")),
+            };
+            if let Err(e) = sp.validate() {
+                return err_text(e);
+            }
+            let issues: Vec<String> = story::analyze_story_graph(&sp)
+                .into_iter()
+                .map(|i| i.format_issue())
+                .collect();
+            ok_text(json!({ "passed": issues.is_empty(), "issues": issues }))
+        }
+        "nes_forge_level" => {
+            let genre = match args.get("genre") {
+                Some(v) => match resolve_tool_genre(Some(v), None) {
+                    Ok(g) => g,
+                    Err(e) => return err_text(e),
+                },
+                None => "platformer".into(),
+            };
+            let room_cols = args.get("room_cols").and_then(|v| v.as_u64()).map(|n| n.clamp(1, 4) as u8);
+            if let Some(lp) = args.get("lint").and_then(|v| v.as_str()) {
+                return match resolve_in_root(root, lp, true)
+                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
+                    .and_then(|t| level::Level::parse_many(&t, &genre))
+                {
+                    Ok(parsed) => {
+                        let issues = format_level_issues(&parsed, &genre, room_cols);
+                        ok_text(json!({ "passed": issues.is_empty(), "levels": parsed.len(), "issues": issues }))
+                    }
+                    Err(e) => err_text(e),
+                };
+            }
+            let count = args.get("levels").and_then(|v| v.as_u64()).unwrap_or(3).clamp(1, 16) as usize;
+            let screens = args.get("screens").and_then(|v| v.as_u64()).unwrap_or(4).clamp(2, 8) as usize;
+            let seed = args.get("seed").and_then(|v| v.as_u64()).unwrap_or(1);
+            let format = args.get("format").and_then(|v| v.as_str()).unwrap_or("txt");
+            let generated: Vec<level::Level> = (0..count)
+                .map(|i| level::Level::generate_campaign_level(&genre, seed, i, count, screens, true))
+                .collect();
+            let issues = format_level_issues(&generated, &genre, room_cols);
+            let body = if format == "json" {
+                let objs: Vec<level::LevelJson> = generated.iter().map(|lv| lv.to_json_obj()).collect();
+                serde_json::to_string_pretty(&objs).unwrap() + "\n"
+            } else if format == "txt" {
+                generated.iter().map(|lv| lv.to_ascii(&genre)).collect::<Vec<_>>().join("---\n")
+            } else {
+                return err_text(format!("unknown level format '{format}' (expected txt or json)"));
+            };
+            if let Some(out_str) = args.get("output").and_then(|v| v.as_str()) {
+                let out_path = match resolve_in_root(root, out_str, false) {
+                    Ok(p) => p,
+                    Err(e) => return err_text(e),
+                };
+                if let Err(e) = crate::ensure_parent(&out_path).and_then(|()| fs::write(&out_path, body.as_bytes()).map_err(crate::io_err)) {
+                    return err_text(format!("write {out_str}: {e}"));
+                }
+                return ok_text(json!({ "output": out_str, "levels": count, "format": format, "issues": issues }));
+            }
+            ok_text(json!({ "levels": count, "format": format, "content": body, "issues": issues }))
+        }
         other => err_text(format!("unknown tool '{other}'")),
     }
+}
+
+fn format_level_issues(levels: &[level::Level], genre: &str, room_cols: Option<u8>) -> Vec<String> {
+    level::lint_levels_for_genre(levels, genre, room_cols)
+        .into_iter()
+        .map(|i| i.format_issue())
+        .collect()
 }
 
 fn rpc_ok(id: Value, result: Value) -> String {

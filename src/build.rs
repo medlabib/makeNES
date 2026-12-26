@@ -72,6 +72,30 @@ fn format_u8_table(out: &mut String, label: &str, vals: &[u8]) {
     out.push('\n');
 }
 
+fn build_screen_art_attrs(col: u8, row: u8, w: u8, h: u8, map: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let wt = w as usize;
+    let ht = h as usize;
+    for ry in 0..ht {
+        for rx in 0..wt {
+            if map[ry * wt + rx] == 0 {
+                continue;
+            }
+            let r = row as usize + ry;
+            let c = col as usize + rx;
+            let attr_lo = (0xC0 + ((r >> 2) << 3) + (c >> 2)) as u8;
+            let quad = (((r & 2) != 0) as u8) * 2 + (((c & 2) != 0) as u8);
+            let exists = out.as_chunks::<2>().0.iter().any(|p| p[0] == attr_lo && p[1] == quad);
+            if !exists {
+                out.push(attr_lo);
+                out.push(quad);
+            }
+        }
+    }
+    out.push(0);
+    out
+}
+
 /// Choose a valid power-of-2 16 KB PRG bank count for UNROM 512 (4, 8, 16, or 32).
 pub fn choose_prg_banks(num_levels: usize) -> usize {
     // Bank 0 holds 8 KB CHR_DATA (up to 6 levels fit in remaining 8 KB);
@@ -193,22 +217,26 @@ fn emit_data_inc(
 
     let title_row: u8 = match spec.genre.as_str() {
         "platformer" => 8,
-        "top-down" => 4,
+        "top-down" | "shmup" => 4,
         _ => 2,
     };
     let title_col: u8 = (32u8.saturating_sub(chr.title_art_w)) / 2;
     let end_row: u8 = 2;
     let end_col: u8 = (32u8.saturating_sub(chr.ending_art_w)) / 2;
+    let title_attrs = build_screen_art_attrs(title_col, title_row, chr.title_art_w, chr.title_art_h, &chr.title_art_map);
+    let end_attrs = build_screen_art_attrs(end_col, end_row, chr.ending_art_w, chr.ending_art_h, &chr.ending_art_map);
     let _ = writeln!(s, "TITLE_ART_W = {}", chr.title_art_w);
     let _ = writeln!(s, "TITLE_ART_H = {}", chr.title_art_h);
     let _ = writeln!(s, "TITLE_ART_ROW = {title_row}");
     let _ = writeln!(s, "TITLE_ART_COL = {title_col}");
     format_bytes(&mut s, "TITLE_ART_MAP", &chr.title_art_map);
+    format_bytes(&mut s, "TITLE_ART_ATTRS", &title_attrs);
     let _ = writeln!(s, "END_ART_W = {}", chr.ending_art_w);
     let _ = writeln!(s, "END_ART_H = {}", chr.ending_art_h);
     let _ = writeln!(s, "END_ART_ROW = {end_row}");
     let _ = writeln!(s, "END_ART_COL = {end_col}");
     format_bytes(&mut s, "END_ART_MAP", &chr.ending_art_map);
+    format_bytes(&mut s, "END_ART_ATTRS", &end_attrs);
     s.push('\n');
 
     let music_spec = match spec.music {
@@ -345,7 +373,8 @@ pub fn build_rom_with_tools(
         .into_iter()
         .map(|issue| issue.format_issue())
         .collect();
-    let story_issues: Vec<String> = crate::story::analyze_story_graph(spec)
+    let max_rooms = levels.iter().map(|l| (l.cols() / 16) as u8).max().unwrap_or(spec.screens);
+    let story_issues: Vec<String> = crate::story::analyze_story_graph_for_levels(spec, levels.len(), max_rooms)
         .into_iter()
         .map(|issue| issue.format_issue())
         .collect();

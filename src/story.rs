@@ -196,21 +196,57 @@ impl StoryIssue {
 
 /// Static graph lint over dialogues, cutscenes, endings, and 64-bit story flags.
 pub fn analyze_story_graph(spec: &GameSpec) -> Vec<StoryIssue> {
-    let mut issues = Vec::new();
-    let mut set_flags = [false; 64];
-    let mut req_flags = [false; 64];
+    analyze_story_graph_for_levels(spec, spec.levels as usize, spec.screens)
+}
 
-    for d in &spec.dialogues {
-        if let Some(f) = d.flag_set.filter(|&f| f < 64) {
-            set_flags[f as usize] = true;
-        }
-        if let Some(f) = d.flag_req.filter(|&f| f < 64) {
-            req_flags[f as usize] = true;
+/// Static graph lint using explicit compiled level count and max room count (for custom `--levels` files).
+pub fn analyze_story_graph_for_levels(spec: &GameSpec, num_levels: usize, max_rooms: u8) -> Vec<StoryIssue> {
+    let mut issues = Vec::new();
+    let mut reachable_flags = [false; 64];
+    let mut req_flags = [false; 64];
+    let is_topdown = spec.genre == "top-down";
+
+    if !is_topdown && !spec.dialogues.is_empty() {
+        issues.push(StoryIssue {
+            kind: "unused_dialogue_genre",
+            message: format!("{} dialogue(s) defined, but only 'top-down' displays NPC dialogue", spec.dialogues.len()),
+        });
+    }
+
+    for c in &spec.cutscenes {
+        if c.after_level as usize <= num_levels {
+            if let Some(f) = c.flag_set.filter(|&f| f < 64) {
+                reachable_flags[f as usize] = true;
+            }
         }
     }
-    for c in &spec.cutscenes {
-        if let Some(f) = c.flag_set.filter(|&f| f < 64) {
-            set_flags[f as usize] = true;
+
+    if is_topdown {
+        loop {
+            let mut changed = false;
+            for d in &spec.dialogues {
+                let valid_room = d.room == 0xFF || d.room < max_rooms;
+                let req_ok = match d.flag_req.filter(|&f| f < 64) {
+                    Some(f) => reachable_flags[f as usize],
+                    None => true,
+                };
+                if valid_room && req_ok {
+                    if let Some(f) = d.flag_set.filter(|&f| f < 64) {
+                        if !reachable_flags[f as usize] {
+                            reachable_flags[f as usize] = true;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        for d in &spec.dialogues {
+            if let Some(f) = d.flag_req.filter(|&f| f < 64) {
+                req_flags[f as usize] = true;
+            }
         }
     }
     for e in &spec.endings {
@@ -219,20 +255,22 @@ pub fn analyze_story_graph(spec: &GameSpec) -> Vec<StoryIssue> {
         }
     }
 
-    for (i, d) in spec.dialogues.iter().enumerate() {
-        if let Some(f) = d.flag_req.filter(|&f| f < 64) {
-            if !set_flags[f as usize] {
+    if is_topdown {
+        for (i, d) in spec.dialogues.iter().enumerate() {
+            if let Some(f) = d.flag_req.filter(|&f| f < 64) {
+                if !reachable_flags[f as usize] {
+                    issues.push(StoryIssue {
+                        kind: "unreachable_dialogue",
+                        message: format!("dialogue[{i}] requires flag {f}, which no reachable beat sets"),
+                    });
+                }
+            }
+            if d.room != 0xFF && d.room >= max_rooms {
                 issues.push(StoryIssue {
-                    kind: "unreachable_dialogue",
-                    message: format!("dialogue[{i}] requires flag {f}, which nothing sets"),
+                    kind: "orphan_dialogue_room",
+                    message: format!("dialogue[{i}] targets room {}, but screens={max_rooms}", d.room),
                 });
             }
-        }
-        if d.room != 0xFF && spec.genre == "top-down" && d.room >= spec.screens {
-            issues.push(StoryIssue {
-                kind: "orphan_dialogue_room",
-                message: format!("dialogue[{i}] targets room {}, but screens={}", d.room, spec.screens),
-            });
         }
     }
 
@@ -247,10 +285,10 @@ pub fn analyze_story_graph(spec: &GameSpec) -> Vec<StoryIssue> {
             }
             seen_lvls[c.after_level as usize] = true;
         }
-        if c.after_level > spec.levels {
+        if c.after_level as usize > num_levels {
             issues.push(StoryIssue {
                 kind: "cutscene_after_end",
-                message: format!("cutscene[{i}] has after_level={}, exceeding levels={}", c.after_level, spec.levels),
+                message: format!("cutscene[{i}] has after_level={}, exceeding levels={num_levels}", c.after_level),
             });
         }
     }
@@ -264,10 +302,10 @@ pub fn analyze_story_graph(spec: &GameSpec) -> Vec<StoryIssue> {
             });
         }
         if let Some(f) = e.flag_req.filter(|&f| f < 64) {
-            if !set_flags[f as usize] {
+            if !reachable_flags[f as usize] {
                 issues.push(StoryIssue {
                     kind: "unreachable_ending",
-                    message: format!("ending[{i}] requires flag {f}, which nothing sets"),
+                    message: format!("ending[{i}] requires flag {f}, which no reachable beat sets"),
                 });
             }
         } else if e.min_score_thousands == 0 {
@@ -276,7 +314,7 @@ pub fn analyze_story_graph(spec: &GameSpec) -> Vec<StoryIssue> {
     }
 
     for f in 0..64u8 {
-        if set_flags[f as usize] && !req_flags[f as usize] {
+        if reachable_flags[f as usize] && !req_flags[f as usize] {
             issues.push(StoryIssue {
                 kind: "unused_flag",
                 message: format!("story flag {f} is set but never checked by any dialogue or ending"),

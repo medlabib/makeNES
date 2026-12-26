@@ -138,6 +138,11 @@ sram_load:
     inx
     cpx #4
     bne @lh
+    lda SRAM_BASE+6
+    cmp #NUM_LEVELS
+    bcs @skip_lvl
+    sta level
+@skip_lvl:
     ldx #0
 @lf:
     lda SRAM_BASE+7,x

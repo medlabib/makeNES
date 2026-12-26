@@ -36,20 +36,27 @@ pub struct PreviewOutput {
     pub bytes: usize,
 }
 
-fn build_preview_lua(out_dir: &Path, genre: &str, count: usize, replay: Option<&ReplaySpec>) -> Result<String, String> {
-    let start_cap = 36usize;
-    let (step, end_frame, input_body) = if let Some(rep) = replay {
+fn build_preview_lua(
+    out_dir: &Path,
+    genre: &str,
+    count: usize,
+    replay: Option<&ReplaySpec>,
+    state_addr: Option<u32>,
+) -> Result<String, String> {
+    let (start_cap, step, end_frame, input_body, preamble) = if let Some(rep) = replay {
         validate_replay_buttons(rep)?;
         let total = rep.frames as usize;
-        let span = total.saturating_sub(start_cap);
+        let sc = if total < 36 { total.clamp(1, 10) } else { 36usize };
+        let span = total.saturating_sub(sc);
         let st = (span / count.max(1)).max(1);
         let mut inp = String::new();
         for seg in &rep.inputs {
             let sets: String = seg.buttons.iter().map(|b| format!("inp.{b}=true;")).collect();
             let _ = writeln!(inp, "  if f >= {} and f <= {} then {sets} end", seg.from, seg.to);
         }
-        (st, total.max(start_cap + 1), inp)
+        (sc, st, total.max(sc + 1), inp, String::new())
     } else {
+        let sc = 36usize;
         let move_input = match genre {
             "top-down" => "if f >= 32 and f <= 60 then inp.right = true end\n  if f >= 61 then inp.down = true end",
             "shmup" => "if f >= 32 then inp.right = true; inp.a = true end",
@@ -60,13 +67,21 @@ fn build_preview_lua(out_dir: &Path, genre: &str, count: usize, replay: Option<&
             "basketball" => "if f >= 32 and f <= 65 then inp.right = true end\n  if f >= 68 and f <= 85 then inp.a = true end",
             _ => "if f >= 32 then inp.right = true end\n  if f >= 46 and f <= 62 then inp.a = true end",
         };
-        let body = format!("  if f >= 15 and f <= 20 then inp.start = true end\n  {move_input}\n");
-        (4usize, start_cap + count * 4 + 2, body)
+        let (pre, dismiss) = match state_addr {
+            Some(st) => (
+                format!("local ST = {st}\nlocal function rb(a) return emu.read(a, emu.memType.nesInternalRam) end\n"),
+                "  if f >= 18 and f <= 28 and (f % 2 == 0) and rb(ST) >= 6 then inp.a = true end\n",
+            ),
+            None => (String::new(), ""),
+        };
+        let body = format!("  if f >= 15 and f <= 20 then inp.start = true end\n{dismiss}  {move_input}\n");
+        (sc, 4usize, sc + count * 4 + 2, body, pre)
     };
     let mut lua = String::new();
     let _ = writeln!(lua, "local f = 0");
     let _ = writeln!(lua, "local n = 0");
     let _ = writeln!(lua, "local dir = \"{}\"", crate::lua_escape(&out_dir.to_string_lossy()));
+    lua.push_str(&preamble);
     let _ = write!(
         lua,
         r#"emu.addEventCallback(function()
@@ -200,7 +215,10 @@ pub fn capture_preview_with_replay(
     let tmpdir = crate::make_private_temp_dir("nes_forge_prev")?;
     let lua_path = tmpdir.join("preview.lua");
     let xdg_dir = tmpdir.join("xdg");
-    let lua_src = build_preview_lua(&tmpdir, genre, count, replay)?;
+    let state_addr = crate::dbg_path_for(&abs_rom)
+        .and_then(|p| crate::read_text_bounded(&p, crate::MAX_TEXT_FILE_BYTES).ok())
+        .and_then(|dbg| crate::validate::parse_dbg_symbols(&dbg).get("state").copied());
+    let lua_src = build_preview_lua(&tmpdir, genre, count, replay, state_addr)?;
     fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
     let run = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)

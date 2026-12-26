@@ -13,7 +13,7 @@ pub struct GameRules {
     /// Starting lives for `platformer`, `top-down`, and `shmup` (1..=9, default 3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lives: Option<u8>,
-    /// Starting HP for `platformer` and `top-down` (1..=5, default 3).
+    /// Starting HP for `platformer` (1..=5, default 3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub player_hp: Option<u8>,
     /// Optional score-thousands victory threshold (1..=9) exposed as `WIN_SCORE_THOUS`.
@@ -37,7 +37,7 @@ pub struct GameRules {
     /// Shmup fire cooldown in frames (4..=20, default 10).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fire_cooldown: Option<u8>,
-    /// Racing lap count (1..=5, default 3).
+    /// Racing / pseudo-3D lap count (1..=5, default 3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_laps: Option<u8>,
     /// Racing top speed (28..=56, default 40).
@@ -132,15 +132,18 @@ pub fn emit_rules_config(spec: &GameSpec) -> String {
     };
     let coyote = r.coyote_frames.unwrap_or(6);
     let jbuf = r.jump_buffer_frames.unwrap_or(6);
-    let (td_card_sub, td_diag_int, sh_card_int, sh_diag_int, sh_diag_sub) =
+    let (td_spd_int, td_spd_sub, td_diag_int, td_diag_sub, sh_card_int, sh_diag_int, sh_diag_sub) =
         match r.speed_preset.as_deref().unwrap_or("normal") {
-            "slow" => (0x20u8, 0xC0u8, 1u8, 1u8, 0x10u8),
-            "fast" => (0xC0u8, 0x40u8, 3u8, 2u8, 0x20u8),
-            _ => (0x80u8, 0x00u8, 2u8, 1u8, 0x6Au8),
+            "slow" => (1u8, 0x00u8, 0u8, 0xB5u8, 1u8, 1u8, 0x10u8),
+            "fast" => (2u8, 0x00u8, 1u8, 0x6Au8, 3u8, 2u8, 0x20u8),
+            _ => (1u8, 0x80u8, 1u8, 0x00u8, 2u8, 1u8, 0x6Au8),
         };
     let fire_cd = r.fire_cooldown.unwrap_or(10);
+    let fire_cd_rapid = ((fire_cd as u16 * 7) / 10).max(3) as u8;
+    let fire_cd_spread = (fire_cd + 1).min(24);
     let laps = r.total_laps.unwrap_or(3);
     let top_spd = r.top_speed.unwrap_or(40);
+    let boost_spd = (top_spd + 16).min(72);
     let f_hp = r.fighter_hp.unwrap_or(16);
     let round_bcd = to_bcd(r.round_seconds.unwrap_or(99));
     let (ai_punch_cd, ai_kick_cd) = match r.ai_skill.as_deref() {
@@ -161,14 +164,19 @@ pub fn emit_rules_config(spec: &GameSpec) -> String {
     let _ = writeln!(out, "JUMP_VY_LO = ${jump_lo:02X}");
     let _ = writeln!(out, "COYOTE_FRAMES = {coyote}");
     let _ = writeln!(out, "JUMP_BUF_FRAMES = {jbuf}");
-    let _ = writeln!(out, "TD_SPD_SUB = ${td_card_sub:02X}");
-    let _ = writeln!(out, "TD_DIAG_SUB = ${td_diag_int:02X}");
+    let _ = writeln!(out, "TD_SPD_INT = {td_spd_int}");
+    let _ = writeln!(out, "TD_SPD_SUB = ${td_spd_sub:02X}");
+    let _ = writeln!(out, "TD_DIAG_INT = {td_diag_int}");
+    let _ = writeln!(out, "TD_DIAG_SUB = ${td_diag_sub:02X}");
     let _ = writeln!(out, "SH_SPD_INT = {sh_card_int}");
     let _ = writeln!(out, "SH_DIAG_INT = {sh_diag_int}");
     let _ = writeln!(out, "SH_DIAG_SUB = ${sh_diag_sub:02X}");
     let _ = writeln!(out, "FIRE_CD = {fire_cd}");
+    let _ = writeln!(out, "FIRE_CD_RAPID = {fire_cd_rapid}");
+    let _ = writeln!(out, "FIRE_CD_SPREAD = {fire_cd_spread}");
     let _ = writeln!(out, "TOTAL_LAPS = {laps}");
     let _ = writeln!(out, "TOP_SPEED = {top_spd}");
+    let _ = writeln!(out, "BOOST_SPEED = {boost_spd}");
     let _ = writeln!(out, "MAX_HP = {f_hp}");
     let _ = writeln!(out, "ROUND_TIME_BCD = ${round_bcd:02X}");
     let _ = writeln!(out, "AI_PUNCH_CD = {ai_punch_cd}");

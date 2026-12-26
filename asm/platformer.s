@@ -283,6 +283,7 @@ main_loop:
     jmp @done
 @go_play:
     jsr play_frame
+    jsr check_win_score
     jmp @done
 @not_play:
     cmp #ST_PAUSE
@@ -1745,6 +1746,7 @@ start_level:
     sta px_hi
     lda #START_HP
     sta hp
+    lda #3
     sta fade_level
     lda #2
     sta fade_t
@@ -2676,7 +2678,7 @@ player_move_y:
     sta str_buf+3
     jsr queue_mt_patch
     lda hp
-    cmp #3
+    cmp #START_HP
     bcs @hq_sc
     inc hp
 @hq_sc:
@@ -3970,7 +3972,32 @@ draw_hud:
     clc
     adc #20
     tay
-    ; HP hearts at y=21 (up to 3 sprites -> max 6 on y=21)
+    ; HP hearts at y=21 (1-3 hearts, or heart+digit when hp >= 4 -> max 6 on y=21)
+    lda hp
+    cmp #4
+    bcc @hp_hearts
+    lda #21
+    sta oam,y
+    sta oam+4,y
+    lda #SPR_HEART
+    sta oam+1,y
+    lda hp
+    clc
+    adc #$30
+    sta oam+5,y
+    lda #2
+    sta oam+2,y
+    sta oam+6,y
+    lda #16
+    sta oam+3,y
+    lda #26
+    sta oam+7,y
+    tya
+    clc
+    adc #8
+    tay
+    jmp @boss_bar
+@hp_hearts:
     ldx #0
 @hpl:
     cpx hp

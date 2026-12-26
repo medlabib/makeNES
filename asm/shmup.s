@@ -260,6 +260,7 @@ main_loop:
     jmp @done
 @go_play:
     jsr play_frame
+    jsr check_win_score
     jmp @done
 @not_play:
     cmp #ST_PAUSE
@@ -2228,10 +2229,10 @@ spawn_player_bullet:
     jsr spawn_pb_one
     lda #1
     jsr spawn_pb_one
-    lda #11
+    lda #FIRE_CD_SPREAD
     jmp @set_cd
 @cd1:
-    lda #7
+    lda #FIRE_CD_RAPID
     jmp @set_cd
 @cd0:
     lda #FIRE_CD

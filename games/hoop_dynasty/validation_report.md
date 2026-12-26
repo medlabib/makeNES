@@ -5,13 +5,13 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | iNES MMC3 (Mapper 4), 64K PRG, 16K CHR-ROM, battery=true, mirroring=1 |
-| rom_sha256 | PASS | 9484caf79d0037e67533915b6eb219097f439a35392c466de64df928e1c43524 |
+| rom_sha256 | PASS | d8ac21a6c92a6e3138f3a19151bed7361f553c5132f33d35a935706f1f6fc055 |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
-| vectors | PASS | NMI=$C0CA RESET=$C000 IRQ=$C10C |
+| vectors | PASS | NMI=$C0CD RESET=$C000 IRQ=$C10F |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
 | crt_contrast | PASS | player and enemy palettes have strong outline contrast |
 | crt_overscan | PASS | HUD sprites within title-safe area (y=11, x=16..=218) |
-| tile_budget | PASS | 103/256 BG tiles used |
+| tile_budget | PASS | 102/256 BG tiles used |
 | emu_boot | PASS | frames=180 hit_main_loop=true frame_cnt=Some(171) |
 | emu_start | PASS | state after Start = Some(1) (expected 1 = ST_PLAY) |
 | emu_move_right | PASS | x: Some(120) -> Some(240), cam: Some(8) -> Some(128) |

@@ -28,16 +28,16 @@ Omit `rules` (or any field inside it) to keep each engine's default constants.
 |---|---|---|---|---|
 | `difficulty` | All | `"easy"`, `"normal"`, `"hard"` | `"normal"` | Sets default `lives`, `player_hp`, `ai_skill` |
 | `lives` | `platformer`, `top-down`, `shmup` | `1..=9` | `3` (`easy`: `5`, `hard`: `2`) | `START_LIVES` |
-| `player_hp` | `platformer`, `top-down` | `1..=5` | `3` (`easy`: `4`, `hard`: `2`) | `START_HP` |
-| `win_score_thousands` | All | `1..=9` | `0` (disabled) | `WIN_SCORE_THOUS` |
+| `player_hp` | `platformer` | `1..=5` | `3` (`easy`: `4`, `hard`: `2`) | `START_HP` |
+| `win_score_thousands` | All | `1..=9` | `0` (disabled) | `WIN_SCORE_THOUS` (polled by `check_win_score` after `play_frame`) |
 | `gravity` | `platformer` | `40..=120` (`$28..=$78`) | `80` (`$50`) | `GRAV`, `GRAV_HOLD` |
 | `jump_power` | `platformer` | `"low"`, `"normal"`, `"high"`, `"moon"` | `"normal"` | `JUMP_VY_HI`, `JUMP_VY_LO`, `GRAV_HOLD` |
 | `coyote_frames` | `platformer` | `0..=12` | `6` | `COYOTE_FRAMES` |
 | `jump_buffer_frames` | `platformer` | `0..=12` | `6` | `JUMP_BUF_FRAMES` |
-| `speed_preset` | `top-down`, `shmup` | `"slow"`, `"normal"`, `"fast"` | `"normal"` | `TD_SPD_SUB`, `TD_DIAG_SUB`, `SH_SPD_INT`, `SH_DIAG_INT`, `SH_DIAG_SUB` |
-| `fire_cooldown` | `shmup` | `4..=20` | `10` | `FIRE_CD` |
+| `speed_preset` | `top-down`, `shmup` | `"slow"`, `"normal"`, `"fast"` | `"normal"` | `TD_SPD_INT`, `TD_SPD_SUB`, `TD_DIAG_INT`, `TD_DIAG_SUB`, `SH_SPD_INT`, `SH_DIAG_INT`, `SH_DIAG_SUB` |
+| `fire_cooldown` | `shmup` | `4..=20` | `10` | `FIRE_CD`, `FIRE_CD_RAPID`, `FIRE_CD_SPREAD` |
 | `total_laps` | `racing`, `pseudo3d` | `1..=5` | `3` | `TOTAL_LAPS` |
-| `top_speed` | `racing` | `28..=56` | `40` | `TOP_SPEED` |
+| `top_speed` | `racing` | `28..=56` | `40` | `TOP_SPEED`, `BOOST_SPEED` |
 | `fighter_hp` | `fighting` | `8..=24` | `16` | `MAX_HP` |
 | `round_seconds` | `fighting` | `30..=99` | `99` | `ROUND_TIME_BCD` |
 | `ai_skill` | `fighting` | `"calm"`, `"normal"`, `"fierce"` | From `difficulty` | `AI_PUNCH_CD`, `AI_KICK_CD` |

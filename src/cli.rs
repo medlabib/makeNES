@@ -170,6 +170,20 @@ fn read_text(path: &Path) -> Result<String, String> {
     crate::read_text_bounded(path, crate::MAX_TEXT_FILE_BYTES)
 }
 
+fn validate_genre(genre: &str) -> Result<(), String> {
+    if ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"].contains(&genre) {
+        Ok(())
+    } else {
+        Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, fighting, pseudo3d, football, or basketball)"))
+    }
+}
+
+fn print_level_lint_issues(issues: &[level::LevelIssue]) {
+    for issue in issues {
+        println!("  [FAIL] {}", issue.format_issue());
+    }
+}
+
 fn write_bytes(path: &Path, data: &[u8]) -> Result<(), String> {
     crate::ensure_parent(path)?;
     fs::write(path, data).map_err(crate::io_err)
@@ -456,6 +470,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 return Ok(true);
             }
             if let Some(genre) = template {
+                validate_genre(&genre)?;
                 let tmpl = story::template_story(&genre, levels);
                 let json = serde_json::to_string_pretty(&tmpl).unwrap();
                 match output {
@@ -476,12 +491,11 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             Ok(issues.is_empty())
         }
         Commands::Level { genre, levels, screens, room_cols, seed, format, lint, output } => {
+            validate_genre(&genre)?;
             if let Some(ref lp) = lint {
                 let parsed = level::Level::parse_many(&read_text(lp)?, &genre)?;
                 let issues = level::lint_levels_for_genre(&parsed, &genre, room_cols);
-                for issue in &issues {
-                    println!("  [FAIL] {}", issue.format_issue());
-                }
+                print_level_lint_issues(&issues);
                 println!("Level lint: {} ({} level(s), {} issue(s))", if issues.is_empty() { "PASS" } else { "FAIL" }, parsed.len(), issues.len());
                 return Ok(issues.is_empty());
             }
@@ -490,6 +504,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 .map(|i| level::Level::generate_campaign_level(&genre, seed, i, count, screens as usize, true))
                 .collect();
             let issues = level::lint_levels_for_genre(&generated, &genre, room_cols);
+            print_level_lint_issues(&issues);
             let body = if format == "json" {
                 let objs: Vec<level::LevelJson> = generated.iter().map(|lv| lv.to_json_obj()).collect();
                 serde_json::to_string_pretty(&objs).unwrap() + "\n"

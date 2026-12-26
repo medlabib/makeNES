@@ -209,6 +209,7 @@ main_loop:
     jmp @done
 @run_play:
     jsr play_frame
+    jsr check_win_score
     jmp @done
 @not_play:
     cmp #ST_PAUSE
@@ -1307,11 +1308,11 @@ step_car_physics:
 @p1_win:
     jmp reach_exit
 @chk_done:
-    ; Enforce speed cap (TOP_SPEED normal, 56 boosted)
+    ; Enforce speed cap (TOP_SPEED normal, BOOST_SPEED boosted)
     lda #TOP_SPEED
     ldy car_boost,x
     beq @cap
-    lda #56
+    lda #BOOST_SPEED
 @cap:
     cmp car_spd,x
     bcs @move

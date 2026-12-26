@@ -130,7 +130,7 @@ pub fn extract_subpalette(pixels_rgba: &[[u8; 4]], backdrop: Option<u8>) -> ([u8
     let mut ranked: Vec<(u8, usize)> = counts.into_iter().collect();
     ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
-    let mut colors = [0x0Fu8, 0x10u8, 0x20u8];
+    let mut colors = [0x20u8, 0x10u8, 0x0Fu8];
     let chosen_len = ranked.len().min(3);
     if ranked.len() <= 3 {
         for (i, &(idx, _)) in ranked.iter().take(chosen_len).enumerate() {

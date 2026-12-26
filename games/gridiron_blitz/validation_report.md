@@ -5,9 +5,9 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | iNES MMC3 (Mapper 4), 64K PRG, 16K CHR-ROM, battery=true, mirroring=1 |
-| rom_sha256 | PASS | 3c50fdf63a6c1d5f94fdf62ba57632910435be2c7f8791928cc3a615c8ac451b |
+| rom_sha256 | PASS | 0d69dabd578419118a8575b350949bc54504b19b04ff117c5a72cc68ef286506 |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
-| vectors | PASS | NMI=$C0CA RESET=$C000 IRQ=$C10C |
+| vectors | PASS | NMI=$C0CD RESET=$C000 IRQ=$C10F |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
 | crt_contrast | PASS | player and enemy palettes have strong outline contrast |
 | crt_overscan | PASS | HUD sprites within title-safe area (y=11, x=16..=218) |

@@ -80,7 +80,8 @@ px_hi:         .res 1
 py:            .res 1           ; player car Y (188)
 road_spd:      .res 1           ; 0..64 speed
 road_z_sub:    .res 1           ; fractional forward accumulator
-road_dist:     .res 1           ; stage progress (0..255 -> finish)
+road_dist:     .res 1           ; lap progress (0..239 -> lap complete)
+road_lap:      .res 1           ; current lap (1..TOTAL_LAPS)
 road_phase:    .res 1           ; palette cycle toggle (0/1)
 road_curve:    .res 1           ; signed curve (-4..+4)
 irq_active:    .res 1           ; 1 when road scanline IRQs enabled
@@ -188,6 +189,7 @@ main_loop:
     jmp @done
 @run_play:
     jsr play_frame
+    jsr check_win_score
     jmp @done
 @not_play:
     cmp #ST_PAUSE
@@ -557,6 +559,16 @@ build_hud_buf:
     clc
     adc #$30
     sta hud_buf+16
+    lda #'L'
+    sta hud_buf+19
+    lda road_lap
+    clc
+    adc #$30
+    sta hud_buf+20
+    lda #'-'
+    sta hud_buf+21
+    lda #('0' + TOTAL_LAPS)
+    sta hud_buf+22
     lda #'S'
     sta hud_buf+24
     lda #'T'
@@ -689,6 +701,7 @@ screen_common:
     sta cam_lo
     sta cam_hi
     sta irq_active
+    jsr mmc3_dis_irq
     jsr hide_sprites
     jmp ppu_on
 
@@ -734,6 +747,9 @@ start_level:
     sta road_spd
     sta road_z_sub
     sta road_dist
+    lda #1
+    sta road_lap
+    lda #0
     sta road_phase
     sta road_curve
     sta irq_count
@@ -997,6 +1013,12 @@ play_frame:
     inc road_dist
     lda road_dist
     cmp #240
+    bcc @curve
+    lda #0
+    sta road_dist
+    inc road_lap
+    lda road_lap
+    cmp #(TOTAL_LAPS + 1)
     bcc @curve
     jmp reach_exit
 @curve:

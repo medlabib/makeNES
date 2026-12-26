@@ -702,11 +702,26 @@ pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
         }
     }
 
+    let mut mplat_support = vec![[false; ROWS]; cols];
+    for &(mc_u8, mr_raw) in &lv.ents {
+        if (mr_raw & 0xE0) == 0x60 {
+            let mc = mc_u8 as usize;
+            let mr = (mr_raw & 0x1F) as usize;
+            if mr < ROWS {
+                let lo = mc.saturating_sub(2);
+                let hi = (mc + 2).min(cols - 1);
+                for mcol in mplat_support.iter_mut().take(hi + 1).skip(lo) {
+                    mcol[mr] = true;
+                }
+            }
+        }
+    }
+
     let is_standable = |c: usize, r: usize| -> bool {
         r + 1 < ROWS
             && !is_solid_tile(lv.grid[c][r])
             && MT_COLLISION[lv.grid[c][r] as usize] != 3
-            && is_support_tile(lv.grid[c][r + 1])
+            && (is_support_tile(lv.grid[c][r + 1]) || mplat_support[c][r + 1])
     };
 
     let mut visited = vec![[false; ROWS]; cols];
@@ -1092,11 +1107,11 @@ impl Level {
             _ => {
                 let mut lv = Self::generate(seed, idx, screens, enemies);
                 let cols = lv.cols();
-                // Place mid-level checkpoint on supported ground when wide enough.
+                // Place mid-level checkpoint on grounded grass when wide enough.
                 if cols >= 48 {
                     let mid = cols / 2;
                     for col in lv.grid.iter_mut().take(cols.saturating_sub(6)).skip(mid) {
-                        if let Some(top) = (4..ROWS).find(|&r| is_solid_tile(col[r])) {
+                        if let Some(top) = (4..ROWS).find(|&r| col[r] == MT_GRASS) {
                             if col[top - 1] == MT_EMPTY {
                                 col[top - 1] = MT_CHECKPOINT;
                                 break;
@@ -1114,8 +1129,12 @@ impl Level {
                 if enemies {
                     lv.ents.push(((cols / 3) as u8, 6 | 0x80)); // flyer
                     if is_final {
-                        let bc = cols - 7;
-                        let top = (4..ROWS).find(|&r| is_solid_tile(lv.grid[bc][r])).unwrap_or(13);
+                        let start_c = cols.saturating_sub(7);
+                        let end_c = cols.saturating_sub(4);
+                        let (bc, top) = (start_c..end_c)
+                            .chain((4..start_c).rev())
+                            .find_map(|c| (4..ROWS).find(|&r| lv.grid[c][r] == MT_GRASS).map(|r| (c, r)))
+                            .expect("generated platformer level has grass ground");
                         lv.ents.push((bc as u8, (top - 1) as u8 | 0x20)); // boss
                     }
                     lv.ents.sort();

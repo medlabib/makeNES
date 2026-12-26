@@ -515,7 +515,7 @@ end
 emu.addEventCallback(function()
   local inp = {{}}
 {input_body}
-  if ST ~= nil and f >= 22 and f <= 26 and (f % 2 == 0) and rb(ST) >= 6 then inp.a = true end
+  if ST ~= nil and f >= 18 and f <= 26 and (f % 2 == 0) and rb(ST) >= 6 then inp.a = true end
   emu.setInput(inp, 0, 0)
   local inp2 = {{}}
   if f >= 40 and f <= 70 then inp2.a = true; inp2.right = true end

@@ -241,6 +241,7 @@ main_loop:
     jmp @done
 @run_play:
     jsr play_frame
+    jsr check_win_score
     jmp @done
 @not_play:
     cmp #ST_KO
@@ -534,7 +535,7 @@ build_hud:
     lda #'1'
     sta hud_row1+2
     lda f_hp
-    lsr                         ; 0..8 tiles
+    jsr hp_to_bar               ; 0..8 tiles scaled to MAX_HP
     sta tmp
     ldx #0
 @b1:
@@ -561,9 +562,9 @@ build_hud:
     clc
     adc #$30
     sta hud_row1+16
-    ; P2 life bar at cols 20..27 (right-aligned)
+    ; P2 life bar at cols 20..27 (left-to-right)
     lda f_hp+1
-    lsr
+    jsr hp_to_bar
     sta tmp
     ldx #0
 @b2:
@@ -605,6 +606,34 @@ build_hud:
     sta hud_row2+16
     lda #1
     sta hud_dirty
+    rts
+
+; Scale A (0..MAX_HP, where MAX_HP is 8..24) into 0..8 HUD bar tiles.
+; Clobbers A, X; preserves Y and zero-page temps.
+hp_to_bar:
+    cmp #0
+    beq @hb_ret
+    cmp #MAX_HP
+    bcc @hb_scale
+    lda #8
+    rts
+@hb_scale:
+    asl
+    asl
+    asl
+    ldx #0
+@hb_div:
+    cmp #MAX_HP
+    bcc @hb_done
+    sec
+    sbc #MAX_HP
+    inx
+    bne @hb_div
+@hb_done:
+    txa
+    bne @hb_ret
+    lda #1
+@hb_ret:
     rts
 
 ; ---------------------------------------------------------------- screens

@@ -218,6 +218,7 @@ main_loop:
     jmp @done
 @run_play:
     jsr play_frame
+    jsr check_win_score
     jmp @done
 @not_play:
     cmp #ST_PAUSE
@@ -480,6 +481,15 @@ goto_title:
     sta ptr+1
     lda #7
     jsr print_center
+    lda STORY_STR
+    beq @ns
+    lda #<STORY_STR
+    sta ptr
+    lda #>STORY_STR
+    sta ptr+1
+    lda #10
+    jsr print_center
+@ns:
     lda #<STR_1P
     sta ptr
     lda #>STR_1P
@@ -1491,6 +1501,9 @@ step_td:
     cmp #14
     bcc @new_drive
     inc level
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     lda level
     cmp #NUM_LEVELS
     bcc @next_lvl

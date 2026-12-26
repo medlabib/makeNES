@@ -7,7 +7,7 @@ use std::path::Path;
 pub const MAX_PNG_DIM: u32 = 2048;
 
 pub const MAX_SCREEN_ART_W: u32 = 128;
-pub const MAX_SCREEN_ART_H: u32 = 64;
+pub const MAX_SCREEN_ART_H: u32 = 32;
 pub const MAX_SCREEN_ART_TILES: usize = 48;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -163,8 +163,9 @@ fn import_sheet_png(path: &Path, backdrop: u8) -> Result<SheetImport, String> {
     Ok((extra_tiles, metatile_overrides))
 }
 
-/// Import a start (`title.png`) or end (`ending.png`) banner/emblem PNG (max 128x64,
+/// Import a start (`title.png`) or end (`ending.png`) banner/emblem PNG (max 128x32,
 /// multiples of 8) and deduplicate it into at most `MAX_SCREEN_ART_TILES` 2bpp tiles.
+/// Pixel intensities map onto the game's `BG2` subpalette (`1=bright, 2=mid, 3=dark`).
 pub fn import_screen_art(path: &Path, backdrop: u8) -> Result<ScreenArt, String> {
     let (w, h, rgba) = load_png_rgba(path)?;
     if w == 0 || h == 0 || w % 8 != 0 || h % 8 != 0 || w > MAX_SCREEN_ART_W || h > MAX_SCREEN_ART_H {

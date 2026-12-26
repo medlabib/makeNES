@@ -5,9 +5,9 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | NES 2.0 UNROM 512, 64K PRG, CHR-RAM (9), mapper 30, mirroring=1 |
-| rom_sha256 | PASS | 886d31f124df3a25dbaf3e3b0c1a693171c7cb13b1a2aa3ea3d76ae6ac30dc19 |
+| rom_sha256 | PASS | 62335a1259d036464e329e8e431627a1dbac2176f503cb663ca8405d719725ef |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
-| vectors | PASS | NMI=$C12B RESET=$C000 IRQ=$C1A2 |
+| vectors | PASS | NMI=$C12E RESET=$C000 IRQ=$C1A5 |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
 | crt_contrast | PASS | player and enemy palettes have strong outline contrast |
 | crt_overscan | PASS | HUD sprites within title-safe area (y=11, x=16..=218) |

@@ -14,8 +14,8 @@ Pass `--assets <dir>` (or a single PNG file) to `nes-forge build`:
 | `boss.png` | `16x16` or `32x16` | Stage boss 2 frames (`$B0..=$B7`, shared by the platformer, top-down, and shmup engines) |
 | `item.png` | `16x16` | Collectible tile (`BG2` subpalette; overrides metatile slot 6 on `platformer` and `top-down` only) |
 | `tiles.png` | `144x16` (or multiples of 8) | 9 horizontal 16x16 metatiles (slot 5 transparent preserves `item.png`) |
-| `title.png` | up to `128x64` (multiples of 8) | Optional title emblem/banner (`<= 48` deduplicated tiles, `BG2`, packed avoiding `$C0..=$C7` last; built-in 32x32 fallback) |
-| `ending.png` | up to `128x64` (multiples of 8) | Optional victory emblem/banner (`<= 48` deduplicated tiles, `BG2`, packed avoiding `$C0..=$C7` last; built-in 32x32 fallback) |
+| `title.png` | up to `128x32` (multiples of 8) | Optional title emblem/banner (`<= 48` deduplicated tiles, `BG2` `1=bright, 2=mid, 3=dark`, blank `$00` skips backdrop, packed avoiding `$C0..=$C7` last; built-in 32x32 fallback) |
+| `ending.png` | up to `128x32` (multiples of 8) | Optional victory emblem/banner (`<= 48` deduplicated tiles, `BG2` `1=bright, 2=mid, 3=dark`, blank `$00` skips backdrop, packed avoiding `$C0..=$C7` last; built-in 32x32 fallback) |
 
 ## AI-to-NES Normalization Workflow
 

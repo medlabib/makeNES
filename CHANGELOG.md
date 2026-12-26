@@ -20,7 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ### Security
 - `resolve_in_root` rejects write paths with a trailing `/` or `\`, and refuses to write to the sandbox root, closing a symlink write escape.
 - `nes_forge_build` checks each PNG inside an `assets` directory against the sandbox, closing a symlink read escape.
-- ROM and `.dbg` reads are capped at 8 MiB (`MAX_ROM_FILE_BYTES`). Replay button names are validated, and ROM magic is checked before Mesen 2 starts.
+- ROM reads are capped at 8 MiB (`MAX_ROM_FILE_BYTES`) and `.dbg`/text reads at 4 MiB (`MAX_TEXT_FILE_BYTES`). Replay button names are validated, and ROM magic is checked before Mesen 2 starts.
 - CI workflows pin `actions/checkout` and `dtolnay/rust-toolchain` to commit SHAs, use read-only token permissions, and build with `--locked`.
 
 ### Changed
@@ -28,6 +28,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 - `nes_forge_preview` accepts `inline_image` and omits images over 32 KB by default. MCP tool results use compact JSON, and unset `EmuMetrics` fields are skipped. Strip PNGs shrank by about 92%.
 - Cached OKLab palette lookups in `src/palette.rs`, speeding up PNG import.
 - Slimmed `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md`, rewrote docs, skills, and comments in plain language, and fixed stale numbers (cutscene/ending limits, font glyphs, theme names, Codex badge, CLI flags, mapper notes).
+- Lowered `MAX_SCREEN_ART_H` from `64` to `32`, split out a round `basketball` title emblem, and exposed `nes_forge_story` and `nes_forge_level` in the MCP server.
 
 ### Fixed
 - Skipped custom `item.png` override on metatile slot 6 for non-collectible engines (`racing`, `shmup`, `football`, `basketball`) in `src/chr.rs`.
@@ -38,6 +39,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 - Fighting: allowed the CPU fighter to block when holding away from P1, synced `hiscore`, fixed channel-aware `play_sfx` ducking, and corrected `FLOOR_Y` comment.
 - Football, basketball, and pseudo3d: moved HUD rebuilds out of NMI (sports), fixed channel-aware `play_sfx` ducking, and synced `hiscore` before saves.
 - `pseudo3d` levels keep `mmc3` when `levels > 4`.
+- Audit fixes across engines and tools: fixed `top-down` diagonal speed (`TD_SPD_INT`/`TD_DIAG_INT`), `top-down` `open_dialog` fallback, `platformer` `fade_level`/heal cap/`hp >= 4` HUD sprites, `shmup` title art row (`4`) and `FIRE_CD_RAPID`/`FIRE_CD_SPREAD`, `fighting` `hp_to_bar` scaling and comment, `racing` `BOOST_SPEED`, `pseudo3d` `TOTAL_LAPS` loop and `mmc3_dis_irq`, `check_win_score` (`WIN_SCORE_THOUS`) on all 8 engines, `football`/`basketball` title `STORY_STR` and post-increment MMC3 SRAM saves (`sram_load` restores `level`), `extract_subpalette` dark default slot (`$0F`), sparse backdrop-preserving `draw_screen_art` attributes, shared `@begin_cutscene` helper, fixed-point `story_lint` + `unused_dialogue_genre` + custom level/room counts, `lint_platformer` moving platform support, grounded campaign checkpoints/bosses, widened intro cutscene dismissal in `validate.rs`/`preview.rs`, and `cli.rs` genre/lint checks.
 
 
 ## [0.1.0] - 2026-12-26

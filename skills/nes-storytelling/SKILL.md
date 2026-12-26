@@ -43,13 +43,14 @@ nes-forge story --template top-down --levels 3 -o story_template.json
 nes-forge story --wrap "BRING THE IRON KEY TO THE NORTH GATE. THE LORD WAITS."
 ```
 
-`nes-forge story --spec` (and `nes-forge build --validate`) runs `story_lint` (`analyze_story_graph`) and flags:
-- `unreachable_dialogue`: `dialogue[].flag_req` is never set by any dialogue or cutscene.
-- `orphan_dialogue_room`: `top-down` dialogue targets a `room >= screens`.
+`nes-forge story --spec` (and `nes-forge build --validate`) runs `story_lint` (`analyze_story_graph` / `analyze_story_graph_for_levels`) using fixed-point flag reachability and flags:
+- `unreachable_dialogue`: `dialogue[].flag_req` is never reachably set (catches missing setters, self-loops, and flag cycles).
+- `unused_dialogue_genre`: `dialogues[]` is populated on a non-`top-down` genre.
+- `orphan_dialogue_room`: `top-down` dialogue targets a `room >= max_rooms`.
 - `duplicate_cutscene`: two cutscenes share the same `after_level`.
 - `cutscene_after_end`: `after_level > levels`.
 - `shadowed_ending`: an ending follows an unconditional ending (`flag_req: null`, `min_score_thousands: 0`).
-- `unreachable_ending`: `ending[].flag_req` is never set by any dialogue or cutscene.
+- `unreachable_ending`: `ending[].flag_req` is never reachably set by any reachable dialogue or cutscene.
 - `unused_flag`: a flag is set but never checked by any dialogue or ending.
 
 The helper script `scripts/story_check.py` also checks single-line fields, dialog wrapping, and standalone `{"beats": [...]}` scripts:

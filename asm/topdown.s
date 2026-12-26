@@ -99,6 +99,7 @@ py_sub:       .res 1
 py:           .res 1
 facing:       .res 1
 moving:       .res 1
+spd_int:      .res 1
 spd_sub:      .res 1
 invuln:       .res 1
 lives:        .res 1
@@ -264,6 +265,7 @@ main_loop:
     jmp @done
 @run_play:
     jsr play_frame
+    jsr check_win_score
     jmp @done
 @not_play:
     cmp #ST_PAUSE
@@ -1979,7 +1981,9 @@ play_frame:
 @no_hs:
     lda #0
     sta moving
-    ; Normalize 4/8-way movement: cardinal = 1.50 px ($0180), diagonal = 1.00 px/axis ($0100 -> 1.41 px)
+    ; Normalize 4/8-way movement using configured integer+subpixel speed constants
+    lda #TD_SPD_INT
+    sta spd_int
     lda #TD_SPD_SUB
     sta spd_sub
     lda pad
@@ -1988,6 +1992,8 @@ play_frame:
     lda pad
     and #(PAD_U | PAD_D)
     beq @spd_ok
+    lda #TD_DIAG_INT
+    sta spd_int
     lda #TD_DIAG_SUB
     sta spd_sub
 @spd_ok:
@@ -2011,7 +2017,7 @@ play_frame:
     adc spd_sub
     sta px_sub
     lda px_lo
-    adc #1
+    adc spd_int
     sta px_lo
     cmp #240
     bcc @chk_x_j
@@ -2058,7 +2064,7 @@ play_frame:
     sbc spd_sub
     sta px_sub
     lda px_lo
-    sbc #1
+    sbc spd_int
     sta px_lo
     bcs @chk_x
 .if ROOM_COLS > 0
@@ -2106,7 +2112,7 @@ play_frame:
     adc spd_sub
     sta py_sub
     lda py
-    adc #1
+    adc spd_int
     sta py
     cmp #224
     bcc @chk_y_j
@@ -2152,7 +2158,7 @@ play_frame:
     sbc spd_sub
     sta py_sub
     lda py
-    sbc #1
+    sbc spd_int
     bcs @py_no_uf
     lda #0
 @py_no_uf:
@@ -2563,7 +2569,7 @@ try_interact:
 
 open_dialog:
     ; Pick last matching dialogue in NPC_TEXT_LO/HI for current room and story_flags
-    lda #0
+    lda #$FF
     sta tmp+2
     ldx #0
 @dlook:
@@ -2582,6 +2588,14 @@ open_dialog:
     cpx #NPC_TEXT_COUNT
     bne @dlook
     ldx tmp+2
+    cpx #$FF
+    bne @matched
+    lda #<NPC_STR
+    sta dlg_ptr
+    lda #>NPC_STR
+    sta dlg_ptr+1
+    jmp render_dialog_page
+@matched:
     lda NPC_TEXT_FSET,x
     jsr set_story_flag
     lda NPC_TEXT_LO,x
