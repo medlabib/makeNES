@@ -1445,7 +1445,7 @@ spawn_fireball:
     sta fb_x,x
     lda f_y,x
     clc
-    adc #8
+    adc #20
     sta fb_y,x
     lda #SFX_FIRE
     jsr play_sfx
@@ -1668,7 +1668,7 @@ apply_hit:
     sta spark_x
     lda f_y,x
     clc
-    adc #8
+    adc #20
     sta spark_y
     lda #8
     sta spark_t
@@ -1812,15 +1812,11 @@ reach_exit:
 draw_sprites:
     jsr hide_sprites
 .ifdef MAPPER_4
-    ; Dynamic 1 KB CHR-ROM bank swap (R4 -> bank 13 extended fighter poses on attack, bank 6 base)
+    ; Dynamic 1 KB CHR-ROM bank swap (R4 -> bank 13 upgrades P1 $84..$87 on attack, P2 $88..$8F stays intact)
     lda #6
     ldx f_act
     cpx #ACT_ATTACK
-    beq @chr_alt
-    ldx f_act+1
-    cpx #ACT_ATTACK
     bne @chr_set
-@chr_alt:
     lda #13
 @chr_set:
     jsr mmc3_chr_spr_lo
@@ -1851,44 +1847,36 @@ draw_sprites:
     lda #$40
 @nf:
     sta meta_flip
-    ; Select pose metasprite table based on f_act,x and f_move,x
+    ; Select pose index 0..4 (0=idle, 1=punch, 2=kick, 3=crouch, 4=ko), +5 for P2 ($88..$8F enemy tiles)
+    lda #0
     ldy f_act,x
     cpy #ACT_ATTACK
     bne @not_atk
-    lda f_move,x
-    cmp #1
-    beq @p_kick
-    lda #<META_F_PUNCH
-    sta meta_ptr
-    lda #>META_F_PUNCH
-    sta meta_ptr+1
-    jmp @draw_f
-@p_kick:
-    lda #<META_F_KICK
-    sta meta_ptr
-    lda #>META_F_KICK
-    sta meta_ptr+1
-    jmp @draw_f
+    lda #1
+    ldy f_move,x
+    cpy #1
+    bne @pose_idx
+    lda #2
+    jmp @pose_idx
 @not_atk:
     cpy #ACT_CROUCH
     bne @not_cr
-    lda #<META_F_CROUCH
-    sta meta_ptr
-    lda #>META_F_CROUCH
-    sta meta_ptr+1
-    jmp @draw_f
+    lda #3
+    jmp @pose_idx
 @not_cr:
     cpy #ACT_KO
-    bne @not_ko
-    lda #<META_F_KO
+    bne @pose_idx
+    lda #4
+@pose_idx:
+    cpx #0
+    beq @p1_pose
+    clc
+    adc #5
+@p1_pose:
+    tay
+    lda META_POSE_LO,y
     sta meta_ptr
-    lda #>META_F_KO
-    sta meta_ptr+1
-    jmp @draw_f
-@not_ko:
-    lda #<META_F_IDLE
-    sta meta_ptr
-    lda #>META_F_IDLE
+    lda META_POSE_HI,y
     sta meta_ptr+1
 @draw_f:
     jsr draw_metasprite
@@ -2149,6 +2137,50 @@ META_F_KO:
     .byte 8, 24, $82, $80
     .byte 16,24, $83, $80
     .byte $80
+
+; P2 / CPU Rival metasprites using enemy.png tile sheet ($88..$8F)
+META_P2_IDLE:
+    .byte 0, 16, $88, 0
+    .byte 8, 16, $89, 0
+    .byte 0, 24, $8A, 0
+    .byte 8, 24, $8B, 0
+    .byte $80
+
+META_P2_PUNCH:
+    .byte 0, 16, $8C, 0
+    .byte 8, 16, $8D, 0
+    .byte 16,18, $A8, 0
+    .byte 0, 24, $8E, 0
+    .byte 8, 24, $8F, 0
+    .byte $80
+
+META_P2_KICK:
+    .byte 0, 16, $8C, 0
+    .byte 8, 16, $8D, 0
+    .byte 0, 24, $8E, 0
+    .byte 8, 24, $8F, 0
+    .byte 16,24, $A8, 0
+    .byte $80
+
+META_P2_CROUCH:
+    .byte 0, 19, $88, 0
+    .byte 8, 19, $89, 0
+    .byte 0, 25, $8A, 0
+    .byte 8, 25, $8B, 0
+    .byte $80
+
+META_P2_KO:
+    .byte 0, 24, $88, $80
+    .byte 8, 24, $8A, $80
+    .byte 16,24, $8B, $80
+    .byte $80
+
+META_POSE_LO:
+    .byte <META_F_IDLE, <META_F_PUNCH, <META_F_KICK, <META_F_CROUCH, <META_F_KO
+    .byte <META_P2_IDLE, <META_P2_PUNCH, <META_P2_KICK, <META_P2_CROUCH, <META_P2_KO
+META_POSE_HI:
+    .byte >META_F_IDLE, >META_F_PUNCH, >META_F_KICK, >META_F_CROUCH, >META_F_KO
+    .byte >META_P2_IDLE, >META_P2_PUNCH, >META_P2_KICK, >META_P2_CROUCH, >META_P2_KO
 
 SFX_TABLE:
     .byte $0C, $1F, $00, $03, $10   ; swing

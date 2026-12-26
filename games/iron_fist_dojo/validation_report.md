@@ -5,7 +5,7 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | iNES MMC3 (Mapper 4), 64K PRG, 16K CHR-ROM, battery=true, mirroring=1 |
-| rom_sha256 | PASS | c9032fe3c73749ff968171ec136a4c0934dca982d417ae73989d3b3fe60120f2 |
+| rom_sha256 | PASS | 053a12585fb7499301871289e376885920e8b3074a6e0283c7dadbe0442ef893 |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
 | vectors | PASS | NMI=$C0D6 RESET=$C000 IRQ=$C116 |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |

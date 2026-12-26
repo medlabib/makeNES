@@ -23,28 +23,28 @@ cargo run -- build \
 ```
 
 Verify every check reports `PASS`:
-- `ines_header`, `mirroring`, `vectors`, `tile_budget`
+- `ines_header`, `rom_sha256`, `mirroring`, `vectors`, `tile_budget`
 - `crt_palette` (no `$0D` "blacker than black", all bytes `<= $3F`), `crt_contrast`, `crt_overscan`
 - `level_lint` (reachability, pit spawns, enemy support, key/door softlocks)
-- `emu_boot`, `emu_start`, directional movement, jump/fire/interact
+- `emu_boot`, `emu_start`, directional movement, genre-specific checks (`emu_jump`/`emu_fire`/`emu_interact`/`emu_steer`/`emu_attack`/`emu_2p_input`/`emu_road_advance`/`emu_mmc3_irq`/`emu_dmc_audio`)
 - `emu_audio` (`apu_writes > 0`), `emu_replay` (when `--replay` is given)
 - `emu_screen_rendered` (non-blank frame 10) and `emu_visual_response` (title -> start -> play -> end all change visually, independent of RAM symbols)
 - `emu_lag_frames == 0`, `emu_sprite_limit <= 8`, `emu_palette_ram`
 
-## 2. Visual Preview Review
+## 2. Token-Light Playtest and Visual Review
 
-Capture an animated GIF and inspect `screenshot.png` and `preview.gif`:
+Automated 180-frame smoke checks confirm boot and basic responsiveness, not full-loop playability. Always pair them with a lightweight replay + visual inspection:
 
 ```bash
 cargo run -- preview games/<name>/<name>.nes \
-  -o games/<name>/preview.gif --genre <platformer|top-down|shmup> --frames 24
+  -o games/<name>/preview.gif --genre <platformer|top-down|shmup|racing|fighting|pseudo3d> --frames 24
 ```
 
-Check:
-1. Background depth: does the scene use the `BG3` backdrop (sky/stars/mountains/castle, flagstones, or nebula/planet) rather than a flat color?
-2. Contrast: do player, enemies, projectiles, and collectibles separate clearly from the backdrop?
-3. Sprite art: run `nes-forge art <png> --audit-only` on every PNG; check grounding, silhouettes, and frame alignment.
-4. HUD bounds: score, lives, keys, and stage indicator fit inside the CRT title-safe box without blocking action.
+Inspect `screenshot.png` and `preview.gif` (and extend `replay.json` across a real gameplay beat) to verify:
+1. **Gameplay loop**: can both player and CPU complete a lap / escape hazards (`racing`), score hits/KO (`fighting`), or navigate both left and right curves (`pseudo3d`) without softlocks?
+2. **Nametable & attributes**: no scrambled 32x32 attribute stripes, no blank nametable wrap during mid-frame IRQ scrolling, and clear background/actor contrast.
+3. **Sprite & VFX alignment**: run `nes-forge art <png> --audit-only` on custom PNGs; confirm characters sit flush on floors and projectiles/sparks spawn at torso height.
+4. **HUD & text**: decimal counters (no hex artifacts), title-safe CRT bounds, and clean `26x3` wrapping with no 1-word orphan pages.
 
 ## 3. Determinism and Flash-Cart Check
 

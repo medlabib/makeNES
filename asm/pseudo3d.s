@@ -526,27 +526,36 @@ build_hud_buf:
     lda #'T'
     sta hud_buf+13
     lda road_dist
-    lsr
-    lsr
-    lsr
-    lsr
+    ldx #0
+@d100:
+    cmp #100
+    bcc @d100_done
+    sec
+    sbc #100
+    inx
+    jmp @d100
+@d100_done:
+    pha
+    txa
     clc
     adc #$30
-    cmp #$3A
-    bcc @d1
-    clc
-    adc #7
-@d1:
     sta hud_buf+15
-    lda road_dist
-    and #$0F
+    pla
+    ldx #0
+@d10:
+    cmp #10
+    bcc @d10_done
+    sec
+    sbc #10
+    inx
+    jmp @d10
+@d10_done:
     clc
     adc #$30
-    cmp #$3A
-    bcc @d2
+    sta hud_buf+17
+    txa
     clc
-    adc #7
-@d2:
+    adc #$30
     sta hud_buf+16
     lda #'S'
     sta hud_buf+24
@@ -752,10 +761,27 @@ start_level:
     jmp ppu_on
 
 ; Draw sky (rows 0..10), mountain horizon (row 11), and perspective trapezoid highway (rows 12..29)
+; Centered across the NT0 ($2000) / NT1 ($2400) horizontal seam so scroll X = 128 + bend (92..164)
+; renders full green grass edge-to-edge on BOTH left and right curves without wrapping!
 draw_highway:
     lda #0
     jsr clear_nt
-    ; Horizon mountains on row 11 ($2160..$217F)
+    ; Clear NT1 ($2400..$27BF)
+    lda PPUSTATUS
+    lda #$24
+    sta PPUADDR
+    lda #$00
+    sta PPUADDR
+    ldy #4
+    ldx #0
+    lda #0
+@c1:
+    sta PPUDATA
+    inx
+    bne @c1
+    dey
+    bne @c1
+    ; Horizon mountains on row 11 in BOTH NT0 ($2160) and NT1 ($2560)
     lda PPUSTATUS
     lda #$21
     sta PPUADDR
@@ -763,46 +789,58 @@ draw_highway:
     sta PPUADDR
     ldx #32
     lda #$C4
-@mh:
+@mh0:
     sta PPUDATA
     dex
-    bne @mh
-    ; Road rows 12..29: widen trapezoid from width 6 at horizon to width 26 at bottom
+    bne @mh0
+    lda PPUSTATUS
+    lda #$25
+    sta PPUADDR
+    lda #$60
+    sta PPUADDR
+    ldx #32
+    lda #$C4
+@mh1:
+    sta PPUDATA
+    dex
+    bne @mh1
+    ; Road rows 12..29: half_road = 3 + (row_off / 2) = 3..11
     ldy #0                      ; row_off = 0..17 (screen row = 12 + row_off)
 @rr:
     sty tmp+3
-    ; Compute nametable address for row (12 + tmp+3), col 0
-    tya
+    lda tmp+3
+    lsr
+    clc
+    adc #3
+    sta tmp+2                   ; half_road = 3..11
+    ; Compute NT0 row address ($2000 + (12 + row_off) * 32)
+    lda tmp+3
     clc
     adc #12
-    sta tmp+2
+    sta tmp+1
     lsr
     lsr
     lsr
     ora #$20
-    sta tmp+1
-    lda tmp+2
-    asl
-    asl
-    asl
-    asl
-    asl
-    sta tmp
-    lda PPUSTATUS
+    sta ptr+1
     lda tmp+1
+    asl
+    asl
+    asl
+    asl
+    asl
+    sta ptr
+    ; --- Write NT0 left half of highway (32 tiles total) ---
+    lda PPUSTATUS
+    lda ptr+1
     sta PPUADDR
-    lda tmp
+    lda ptr
     sta PPUADDR
-    ; Left shoulder width = 12 - (row_off / 2)
-    lda tmp+3
-    lsr
-    sta tmp
-    lda #12
+    ; Left grass: 31 - half_road tiles
+    lda #31
     sec
-    sbc tmp
-    sta tmp+1                   ; left grass cols (3..12)
-    ; Draw left grass ($C0)
-    ldx tmp+1
+    sbc tmp+2
+    tax
     lda #$C0
 @lg:
     sta PPUDATA
@@ -811,32 +849,38 @@ draw_highway:
     ; Left rumble strip ($C2)
     lda #$C2
     sta PPUDATA
-    ; Road asphalt width = 32 - 2*(tmp+1) - 2 = 30 - 2*tmp+1
-    lda tmp+1
-    asl
-    sta tmp
-    lda #30
-    sec
-    sbc tmp
-    sta tmp+2                   ; road inner cols
-    lsr
-    sta tmp                     ; half road width (for center stripe)
-    ldx #0
-@rd:
+    ; Left asphalt: half_road - 1 tiles, then dashed center line ($C3) on col 31
+    ldx tmp+2
+    dex
     lda #$C1
-    cpx tmp
-    bne @rd_w
-    lda #$C3                    ; dashed center lane line
-@rd_w:
+@la:
     sta PPUDATA
-    inx
-    cpx tmp+2
-    bne @rd
+    dex
+    bne @la
+    lda #$C3
+    sta PPUDATA
+    ; --- Write NT1 right half of highway (32 tiles total) ---
+    lda PPUSTATUS
+    lda ptr+1
+    ora #$04                    ; $20xx -> $24xx
+    sta PPUADDR
+    lda ptr
+    sta PPUADDR
+    ; Right asphalt: half_road tiles
+    ldx tmp+2
+    lda #$C1
+@ra:
+    sta PPUDATA
+    dex
+    bne @ra
     ; Right rumble strip ($C2)
     lda #$C2
     sta PPUDATA
-    ; Right grass ($C0)
-    ldx tmp+1
+    ; Right grass: 31 - half_road tiles
+    lda #31
+    sec
+    sbc tmp+2
+    tax
     lda #$C0
 @rg:
     sta PPUDATA
@@ -845,11 +889,18 @@ draw_highway:
     ldy tmp+3
     iny
     cpy #18
-    bne @rr
-    ; Attribute table: rows 0..2 ($23C0..$23D7) -> BG3 white HUD/sky ($FF),
-    ; rows 3..7 ($23D8..$23FF) -> BG0 cycling road/grass/rumble ($00)
-    lda PPUSTATUS
+    beq @rr_done
+    jmp @rr
+@rr_done:
+    ; Attribute tables for BOTH NT0 ($23C0) and NT1 ($27C0):
+    ; rows 0..2 (24 bytes) -> BG3 white HUD/sky ($FF), rows 3..7 (40 bytes) -> BG0 cycling road ($00)
     lda #$23
+    jsr fill_hw_attr
+    lda #$27
+fill_hw_attr:
+    pha
+    lda PPUSTATUS
+    pla
     sta PPUADDR
     lda #$C0
     sta PPUADDR
@@ -1015,6 +1066,8 @@ compute_road_bands:
     bne @ploop
 @store:
     lda tmp+1
+    clc
+    adc #128                    ; center around $80 across NT0/NT1 seam (range 92..164)
     sta band_scroll,x
     inx
     cpx #NUM_BANDS
@@ -1159,10 +1212,32 @@ draw_sprites:
     clc
     adc #100
     sta meta_y
-    ; Screen X = 120 + riv_lane
-    lda #120
+    ; Screen X = 120 + riv_lane + (128 - band_scroll[band]) so rivals follow the curved road
+    lda riv_z,x
+    lsr
+    lsr
+    lsr
+    lsr
+    cmp #NUM_BANDS
+    bcc @bok
+    lda #(NUM_BANDS - 1)
+@bok:
+    tay
+    lda #128
+    sec
+    sbc band_scroll,y           ; signed road shift at rival depth (-36..+36)
+    clc
+    adc #120
     clc
     adc riv_lane,x
+    cmp #24
+    bcs @rx_lo
+    lda #24
+@rx_lo:
+    cmp #216
+    bcc @rx_ok
+    lda #216
+@rx_ok:
     sta meta_x
     lda #1                      ; rival sprite palette 1
     sta meta_pal
@@ -1204,7 +1279,9 @@ draw_sprites:
     pla
     tay
     dey
-    bne @rl
+    beq @rl_done
+    jmp @rl
+@rl_done:
     rts
 
 ; ---------------------------------------------------------------- APU music driver

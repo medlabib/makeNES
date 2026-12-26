@@ -36,6 +36,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 - Rewrote prose and code/assembly comments across docs, wiki, skills, scripts, Rust source, and 6502 templates to remove AI-style phrasing, stray em dashes, and stale header notes.
 
 ### Fixed
+- Fixed `asm/racing.s` attribute table `tmp` clobber in `draw_track` (eliminated alternating grass/border palette stripes), oil-slick infinite spin softlock (added `car_oil_cd` immunity and minimum spin slide speed), and CPU rival waypoint stall (5-stage waypoint loop so both P1 and CPU complete all 3 laps cleanly).
+- Fixed `asm/pseudo3d.s` left/right IRQ curve scrolling into empty Nametable 1 by centering the highway across the `$2000`/`$2400` horizontal seam (`band_scroll` centered at `128`), converted HUD `DST` from hexadecimal to 3-digit decimal, and aligned rival car screen X with road curvature at depth `riv_z`.
+- Fixed `asm/fighting.s` fireball and hit-spark vertical alignment (`f_y + 20` torso height) and added dedicated P2 metasprites (`$88..$8F`, `enemy.png`) isolated from P1's MMC3 Bank 13 attack pose swap.
 - Fixed 6502 loop-index corruption in `asm/shmup.s` and `asm/topdown.s` where `play_sfx` clobbered `X` inside the enemy-hit loop (shmup lag frames dropped from `110` to `0`).
 - Fixed `draw_sprites` illegal `ldx e_dir,x` addressing mode, `stream:` `tmp` clobber, branch-range errors, and title-screen `BG3` attribute fill in `asm/platformer.s`.
 

@@ -66,6 +66,35 @@ cargo run -- build \
   --output games/solar_drift/solar_drift.nes \
   --validate \
   --replay games/solar_drift/replay.json
+
+# Turbo Drift (4-circuit UNROM 512 top-down racer)
+cargo run -- build \
+  --spec games/turbo_drift/spec.json \
+  --assets games/turbo_drift/assets \
+  --levels games/turbo_drift/levels.txt \
+  --music games/turbo_drift/music.json \
+  --output games/turbo_drift/turbo_drift.nes \
+  --validate \
+  --replay games/turbo_drift/replay.json
+
+# Iron Fist Dojo (3-arena MMC3 1v1 fighting game)
+cargo run -- build \
+  --spec games/iron_fist_dojo/spec.json \
+  --assets games/iron_fist_dojo/assets \
+  --levels games/iron_fist_dojo/levels.txt \
+  --music games/iron_fist_dojo/music.json \
+  --output games/iron_fist_dojo/iron_fist_dojo.nes \
+  --validate \
+  --replay games/iron_fist_dojo/replay.json
+
+# Neon Horizon (3-highway MMC3 pseudo-3D racer)
+cargo run -- build \
+  --spec games/neon_horizon/spec.json \
+  --assets games/neon_horizon/assets \
+  --music games/neon_horizon/music.json \
+  --output games/neon_horizon/neon_horizon.nes \
+  --validate \
+  --replay games/neon_horizon/replay.json
 ```
 
 ## Playing Generated ROMs

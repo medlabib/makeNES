@@ -122,6 +122,7 @@ All six showcase titles below are regression-tested in CI (`showcase_games_regre
 - Verification scope:
   - **Rust compiler & validator (`src/`)**: 100.00% line and function coverage enforced in CI via `llvm-cov`, plus `cargo clippy --all-targets -- -D warnings`.
   - **6502 engines & showcase games (`asm/`, `games/`)**: verified via static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage percentages apply to Rust code in `src/`, not 6502 instruction coverage.
+  - **Interactive playtests**: scripted Mesen 2 play sessions and a visual frame audit (attribute tables, nametable seams, sprite alignment, AI lap progress, HUD readability) are documented in [skills/nes-game-qa/SKILL.md](skills/nes-game-qa/SKILL.md). This pass caught and fixed 7 engine bugs in `racing`, `pseudo3d`, and `fighting`.
   - **Physical NES hardware**: emulator validation confirms ROM format, timing budgets, and mapper behavior in Mesen 2, which is distinct from physical console testing; see [docs/HARDWARE.md](docs/HARDWARE.md) for the hardware verification checklist.
 
 For the full roadmap and architectural breakdown, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md) and [docs/wiki/Genre-and-Story-Roadmap.md](docs/wiki/Genre-and-Story-Roadmap.md).

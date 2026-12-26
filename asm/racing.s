@@ -131,7 +131,8 @@ car_spd:     .res NUM_CARS      ; 0..56
 car_steer:   .res NUM_CARS      ; steer cooldown
 car_boost:   .res NUM_CARS
 car_spin:    .res NUM_CARS
-car_wp:      .res NUM_CARS      ; 0..3 ordered checkpoint
+car_oil_cd:  .res NUM_CARS      ; oil-slick re-trigger immunity frames
+car_wp:      .res NUM_CARS      ; 0..4 ordered checkpoint
 car_lap:     .res NUM_CARS      ; 1..=TOTAL_LAPS
 car_old_x:   .res NUM_CARS
 car_old_y:   .res NUM_CARS
@@ -786,6 +787,8 @@ start_level:
     sta car_boost+1
     sta car_spin
     sta car_spin+1
+    sta car_oil_cd
+    sta car_oil_cd+1
     sta car_wp
     sta car_wp+1
     lda #1
@@ -947,7 +950,7 @@ draw_track:
 @br_ok:
     asl
     asl
-    sta tmp
+    sta nmi_tmp
     ; BL: (c, r+1)
     lda tmp+3
     asl
@@ -965,10 +968,10 @@ draw_track:
 @bl0:
     lda #0
 @bl_ok:
-    ora tmp
+    ora nmi_tmp
     asl
     asl
-    sta tmp
+    sta nmi_tmp
     ; TR: (c+1, r)
     lda tmp+3
     asl
@@ -980,10 +983,10 @@ draw_track:
     jsr get_mt
     tax
     lda MT_PAL,x
-    ora tmp
+    ora nmi_tmp
     asl
     asl
-    sta tmp
+    sta nmi_tmp
     ; TL: (c, r)
     lda tmp+3
     asl
@@ -993,7 +996,7 @@ draw_track:
     jsr get_mt
     tax
     lda MT_PAL,x
-    ora tmp
+    ora nmi_tmp
     sta PPUDATA
     ldx tmp+2
     inx
@@ -1067,6 +1070,9 @@ update_car_human:
     sta car_ang,x
     lda car_spd,x
     beq @spin_go
+    lda car_spd,x
+    cmp #13
+    bcc @spin_go
     dec car_spd,x
 @spin_go:
     jmp @move_go
@@ -1215,10 +1221,14 @@ step_car_physics:
     tay
     lda MT_COL,y
     sta tmp+3                   ; surface class 0..5
-    ; Decrement boost timer
+    ; Decrement boost and oil-immunity timers
     lda car_boost,x
-    beq @surf
+    beq @oil_t
     dec car_boost,x
+@oil_t:
+    lda car_oil_cd,x
+    beq @surf
+    dec car_oil_cd,x
 @surf:
     lda tmp+3
     cmp #1                      ; dirt/grass drag
@@ -1241,12 +1251,19 @@ step_car_physics:
     ldx car_idx
     jmp @chk_done
 @chk_oil:
-    cmp #4                      ; oil slick
+    cmp #4                      ; oil slick (requires moving + no immunity cooldown)
     bne @chk_fin
     lda car_spin,x
     bne @chk_done
-    lda #20
+    lda car_oil_cd,x
+    bne @chk_done
+    lda car_spd,x
+    cmp #8
+    bcc @chk_done
+    lda #16
     sta car_spin,x
+    lda #64
+    sta car_oil_cd,x
     lda #SFX_OIL
     jsr play_sfx
     ldx car_idx
@@ -1255,8 +1272,8 @@ step_car_physics:
     cmp #5                      ; finish line
     bne @chk_done
     lda car_wp,x
-    cmp #3
-    bne @chk_done
+    cmp #4
+    bcc @chk_done
     lda #0
     sta car_wp,x
     inc car_lap,x
@@ -1364,9 +1381,9 @@ step_car_physics:
     jsr play_sfx
     ldx car_idx
 @check_wp:
-    ; Ordered checkpoint progression (0->1->2->3)
+    ; Ordered checkpoint progression (0->1->2->3->4, where 4 heads East to finish line)
     ldy car_wp,x
-    cpy #3
+    cpy #4
     bcs @done
     lda car_x,x
     sec
@@ -1376,7 +1393,7 @@ step_car_physics:
     clc
     adc #1
 @dx_p:
-    cmp #44
+    cmp #32
     bcs @done
     lda car_y,x
     sec
@@ -1386,7 +1403,7 @@ step_car_physics:
     clc
     adc #1
 @dy_p:
-    cmp #44
+    cmp #32
     bcs @done
     inc car_wp,x
 @done:
@@ -1651,10 +1668,10 @@ STR_2P:       .byte "2P VERSUS", 0
 STR_CONGRATS: .byte "GRAND PRIX WINNER!", 0
 STR_CREDITS:  .byte "MADE WITH MAKENES", 0
 
-; Ordered track waypoints (corners around the oval circuit) and AI heading targets
-WP_X:   .byte 200, 200,  36, 112
-WP_Y:   .byte 184,  64,  64, 184
-WP_ANG: .byte   0,  12,   8,   4
+; Ordered track waypoints (SE, NE, NW, SW corners + East finish approach) and AI heading targets
+WP_X:   .byte 208, 208,  36,  36, 128
+WP_Y:   .byte 184,  56,  56, 196, 184
+WP_ANG: .byte   0,  12,   8,   4,   0
 
 ; Variable metasprite tables: (dx, dy, tile, attr), terminated by $80
 META_CAR_H:
