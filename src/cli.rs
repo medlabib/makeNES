@@ -52,6 +52,9 @@ enum Commands {
         source: Option<PathBuf>,
         #[arg(long)]
         validate: bool,
+        /// Require runtime verification with no validation warnings.
+        #[arg(long)]
+        strict: bool,
         #[arg(long)]
         screenshot: Option<PathBuf>,
         #[arg(long)]
@@ -66,6 +69,9 @@ enum Commands {
         dbg: Option<PathBuf>,
         #[arg(long, default_value = "platformer")]
         genre: String,
+        /// Require runtime verification with no validation warnings.
+        #[arg(long)]
+        strict: bool,
         #[arg(long)]
         replay: Option<PathBuf>,
         #[arg(long)]
@@ -223,7 +229,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(true)
         }
-        Commands::Build { idea, spec: spec_path, assets, levels, music, replay, output, dbg, genre, mapper, seed, source, validate: do_val, screenshot, report, commit } => {
+        Commands::Build { idea, spec: spec_path, assets, levels, music, replay, output, dbg, genre, mapper, seed, source, validate: do_val, strict, screenshot, report, commit } => {
             let mut sp = match (idea, spec_path) {
                 (Some(ref i), None) => spec::plan(i, seed),
                 (None, Some(ref p)) => {
@@ -286,7 +292,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 out.sha256
             );
 
-            if do_val || replay.is_some() || screenshot.is_some() || report.is_some() {
+            if do_val || strict || replay.is_some() || screenshot.is_some() || report.is_some() {
                 let mut rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
                 rep.commit = commit;
                 validate::append_level_lint(&mut rep, &out.level_issues);
@@ -299,6 +305,9 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                     }
                     rep.checks.push(rchk);
                 }
+                if strict {
+                    validate::enforce_strict_validation(&mut rep);
+                }
                 print_report(&rep);
                 if let Some(ref rp) = report {
                     write_report(rp, &rep)?;
@@ -307,7 +316,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             }
             Ok(true)
         }
-        Commands::Validate { rom, dbg, genre, replay, screenshot, report, commit } => {
+        Commands::Validate { rom, dbg, genre, strict, replay, screenshot, report, commit } => {
             let dbg_text = match dbg {
                 Some(ref p) => Some(read_text(p)?),
                 None => crate::dbg_path_for(&rom).and_then(|p| read_text(&p).ok()),
@@ -329,6 +338,9 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                     rep.passed = false;
                 }
                 rep.checks.push(rchk);
+            }
+            if strict {
+                validate::enforce_strict_validation(&mut rep);
             }
             print_report(&rep);
             if let Some(ref rp) = report {

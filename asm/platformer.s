@@ -319,6 +319,13 @@ main_loop:
     eor #1
     sta two_player
 @t_spr:
+.ifdef MAPPER_4
+    jsr sram_continue_pressed
+    bcc @draw_title
+    jsr resume_checkpoint
+    jmp @done
+@draw_title:
+.endif
     jsr draw_title_sprite
     jmp @wait_msg
 @msg_chk:
@@ -1467,6 +1474,9 @@ goto_title:
     sta fade_level
     sta fade_dirty
     sta ckpt_active
+.ifdef MAPPER_4
+    jsr sram_draw_continue
+.endif
     lda #ST_TITLE
     sta state
     jsr screen_common
@@ -1586,6 +1596,9 @@ print_score_line:
 
 show_ending:
     jsr ppu_off
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     lda #$FF
     jsr clear_nt
     jsr draw_ending_art
@@ -1626,6 +1639,17 @@ screen_common:
     sta fade_dirty
     jsr hide_sprites
     jmp ppu_on
+
+.ifdef MAPPER_4
+; Restore the saved stage and flags, then initialise a fresh attempt.
+resume_checkpoint:
+    lda #0
+    sta cur_player
+    sta ckpt_active
+    lda #START_LIVES
+    sta lives
+    jmp start_level
+.endif
 
 start_pressed:
     lda state
@@ -1669,6 +1693,9 @@ start_pressed:
 
 start_level:
     jsr ppu_off
+.ifdef MAPPER_4
+    jsr sram_save
+.endif
     lda level
     jsr load_level_palette
     lda #0
@@ -2498,13 +2525,17 @@ player_move_y:
     jmp @try_jump
 @dec_buf:
     lda jump_buf
-    beq @try_jump
-    dec jump_buf
-@try_jump:
-    lda jump_buf
     beq @nojump
+    dec jump_buf
+    beq @nojump
+@try_jump:
+    ; A fresh press works even with a zero-frame buffer.
+    ; Standing on the ground permits jumping with zero coyote frames.
+    lda on_ground
+    bne @jump
     lda coyote
     beq @nojump
+@jump:
     lda #0
     sta jump_buf
     sta coyote
@@ -3143,9 +3174,6 @@ reach_exit:
     lda #0
     sta ckpt_active
     inc level
-.ifdef MAPPER_4
-    jsr sram_save
-.endif
     jsr try_start_cutscene
     bcc @no_cut
     rts

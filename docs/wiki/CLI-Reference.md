@@ -44,6 +44,7 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 | `--seed <U64>` | Override deterministic seed |
 | `--source <DIR>` | Keep generated `engine.s`, `data.inc`, `chr.bin`, and linker config |
 | `--validate` | Run static, CRT, `level_lint` (all 8 genres), `story_lint`, `emu_audio`, and headless Mesen 2 checks |
+| `--strict` | Imply validation and require Mesen 2, game debug symbols, and zero warnings (including lag and scanline overflow) |
 | `--screenshot <PATH>` | Capture gameplay screenshot via Mesen 2 |
 | `--report <PATH>` | Write validation report (`.md` or `.json`) |
 | `--commit <SHA>` | Record a git commit SHA in the validation report |
@@ -60,10 +61,31 @@ cargo run -- validate out.nes --genre platformer --replay replay.json --screensh
 |---|---|
 | `--dbg <PATH>` | Sibling `.dbg` symbol file (auto-detected if omitted) |
 | `--genre <NAME>` | Genre profile (default `platformer`) |
+| `--strict` | Fail if dynamic game checks are unavailable or a warning remains |
 | `--replay <PATH>` | Deterministic Mesen 2 input replay JSON |
 | `--screenshot <PATH>` | Save gameplay screenshot via Mesen 2 |
 | `--report <PATH>` | Write validation report (`.md` or `.json`) |
 | `--commit <SHA>` | Record a git commit SHA in the report |
+
+### Replay format
+
+A replay has a bounded frame count and inclusive input ranges. Omit `inputs_p2` for a single-controller game. Overlapping ranges on each port combine their pressed buttons.
+
+```json
+{
+  "frames": 180,
+  "inputs": [
+    {"from": 10, "to": 11, "buttons": ["select"]},
+    {"from": 15, "to": 20, "buttons": ["start"]}
+  ],
+  "inputs_p2": [
+    {"from": 40, "to": 70, "buttons": ["right"]}
+  ],
+  "expect": {"max_lag": 0, "max_sprites": 8}
+}
+```
+
+Use `level_at_least` (zero-based level counter) and `state_in` to verify progression and ending states. Optional `assertions` entries such as `{"frame":150,"symbol":"state","equals":6}` verify specific intermediate frames. Assertions require a matching `.dbg` file, are limited to 128 per replay, and can only read one-byte internal RAM values. They cannot change emulator state. A short replay that verifies movement alone does not verify campaign completion. The same two-port timeline drives previews.
 
 ## `preview`
 

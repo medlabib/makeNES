@@ -153,6 +153,45 @@ fn validate_helpers_and_edge_cases() {
     .is_err());
     let _ = fs::remove_file("rel_val_shot.png");
 
+    // Static-only validation remains available, but strict mode cannot pass without Mesen.
+    let mut static_only = validate::validate_rom_with_mesen(
+        &rom_path, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), "platformer", None, None,
+    ).unwrap();
+    assert!(static_only.passed);
+    validate::enforce_strict_validation(&mut static_only);
+    assert!(!static_only.passed);
+    assert!(static_only.checks.iter().any(|c| c.name == "emulator" && c.status == "fail"));
+    assert!(static_only.checks.iter().any(|c| c.name == "runtime_coverage" && c.status == "fail"));
+
+    // Validate the user-requested OAM budget against the actual peak visible sprites.
+    let mut constrained = sp.clone();
+    constrained.sprite_budget = 1;
+    let report = validate::validate_rom(&rom_path, Some(&out.dbg), Some(&constrained), Some(out.bg_tiles), None).unwrap();
+    assert!(!report.passed);
+    assert!(report.checks.iter().any(|c| c.name == "emu_oam_budget" && c.status == "fail"));
+    assert!(report.metrics.unwrap().max_visible_sprites.unwrap() > 1);
+    for bad in [0, 65] {
+        constrained.sprite_budget = bad;
+        assert!(constrained.validate().is_err());
+    }
+    constrained.sprite_budget = 64;
+    for bad in [0, 257] {
+        constrained.tile_budget = bad;
+        assert!(constrained.validate().is_err());
+    }
+
+    // Grounded jumping still works with either of the optional assistance windows disabled.
+    for (coyote, buffer) in [(0, 6), (6, 0), (0, 0)] {
+        let mut tuned = sp.clone();
+        tuned.rules = Some(makenes::rules::GameRules {
+            coyote_frames: Some(coyote), jump_buffer_frames: Some(buffer), ..Default::default()
+        });
+        let tuned_rom = build::build_rom(&tuned, None, None).unwrap();
+        fs::write(&rom_path, &tuned_rom.rom).unwrap();
+        let report = validate::validate_rom(&rom_path, Some(&tuned_rom.dbg), Some(&tuned), Some(tuned_rom.bg_tiles), None).unwrap();
+        assert!(report.checks.iter().any(|c| c.name == "emu_jump" && c.status == "pass"), "coyote={coyote}, buffer={buffer}: {report:?}");
+    }
+
     // Truncated PNG (valid signature + IHDR, corrupt IDAT) triggers next_frame error.
     let valid_png = fs::read("examples/cat_sprite.png").unwrap();
     let trunc_path = dir.join("trunc.png");
@@ -249,7 +288,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "method": "tools/call",
             "params": {
                 "name": "makenes_validate",
-                "arguments": { "rom": "m.nes", "dbg": "m.dbg", "genre": "platformer", "screenshot": "m.png" }
+                "arguments": { "rom": "m.nes", "dbg": "m.dbg", "genre": "platformer", "screenshot": "m.png", "strict": true }
             }
         })
         .to_string(),
@@ -257,6 +296,9 @@ fn mcp_extra_branches_and_binary_stdio() {
     )
     .unwrap();
     assert!(r_v.contains("\"isError\":false") && shot_path.is_file());
+    let parsed: serde_json::Value = serde_json::from_str(&r_v).unwrap();
+    let report: serde_json::Value = serde_json::from_str(parsed["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(report["passed"], true, "{report}");
     let r_ve = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
@@ -439,10 +481,11 @@ fn cli_remaining_branches_and_exit_failure() {
     let sp_rom = dir.join("sp.nes");
     assert!(cli::run_args(&os(&[
         "makenes", "build", "--spec", good_spec.to_str().unwrap(),
-        "-o", sp_rom.to_str().unwrap(), "--validate",
+        "-o", sp_rom.to_str().unwrap(), "--strict",
     ]))
     .unwrap());
     assert!(dir.join("sp.dbg").is_file());
+    assert!(cli::run_args(&os(&["makenes", "validate", sp_rom.to_str().unwrap(), "--strict"])).unwrap());
 
     // Build via --idea with notes (6 levels -> unrom512), auto-emitting m30.dbg, plus top-down genre override.
     assert!(cli::run_args(&os(&[
@@ -637,6 +680,10 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     )
     .unwrap();
     assert_eq!(valid_rep.inputs[0].buttons, vec!["start"]);
+    let two_port = validate::parse_replay(r#"{"frames":20,"inputs_p2":[{"from":1,"to":5,"buttons":["RIGHT"]}]}"#).unwrap();
+    assert_eq!(two_port.inputs_p2[0].buttons, vec!["right"]);
+    assert!(validate::parse_replay(r#"{"frames":10,"inputs_p2":[{"from":1,"to":11,"buttons":["a"]}]}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"inputs_p2":[{"from":1,"to":5,"buttons":["turbo"]}]}"#).is_err());
 
     let rom_path = dir.join("p6.nes");
     let dbg_path = dir.join("p6.dbg");
@@ -674,6 +721,8 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     let strict_rep = validate::ReplaySpec {
         frames: 20,
         inputs: vec![],
+        inputs_p2: vec![],
+        assertions: vec![],
         expect: validate::ReplayExpect {
             min_score: Some(10),
             level_at_least: Some(1),
@@ -1067,7 +1116,7 @@ fn showcase_games_regression() {
             replay_path.to_str().unwrap().into(),
             "-o".into(),
             rom_out.to_str().unwrap().into(),
-            "--validate".into(),
+            "--strict".into(),
         ];
         if has_levels {
             args.push("--levels".into());
@@ -1944,6 +1993,8 @@ fn audit_fixes_regression_and_coverage() {
     let short_replay = validate::ReplaySpec {
         frames: 20,
         inputs: vec![validate::ReplaySegment { from: 10, to: 15, buttons: vec!["start".into()] }],
+        inputs_p2: vec![validate::ReplaySegment { from: 10, to: 15, buttons: vec!["right".into()] }],
+        assertions: vec![],
         expect: validate::ReplayExpect::default(),
     };
     let short_gif = dir.join("short.gif");
@@ -1966,3 +2017,171 @@ fn audit_fixes_regression_and_coverage() {
     let _ = write_and_validate("p3", &p3_sp);
 }
 
+
+#[test]
+fn replay_campaign_progression_and_controller_modes() {
+    let dir = tmp_dir("progression");
+
+    // An empty, flat, two-stage campaign isolates real exit/cutscene/ending transitions.
+    let mut sp = spec::plan("simple cat platformer", Some(1));
+    sp.levels = 2;
+    sp.enemies.clear();
+    sp.cutscenes = vec![story::CutsceneBeat {
+        after_level: 1,
+        speaker: None,
+        song: None,
+        flag_set: Some(3),
+        text: "NEXT STAGE!".into(),
+    }];
+    let row = "..P.....X.......................";
+    let raw = format!("{row}\n################################\n");
+    let stages = level::Level::parse_many(&format!("{raw}---\n{raw}"), "platformer").unwrap();
+    let built = build::build_rom(&sp, Some(stages), None).unwrap();
+    let rom = dir.join("campaign.nes");
+    fs::write(&rom, &built.rom).unwrap();
+    let replay = validate::parse_replay(r#"{
+        "frames": 360,
+        "inputs": [
+            {"from":15,"to":20,"buttons":["start"]},
+            {"from":35,"to":135,"buttons":["right"]},
+            {"from":180,"to":185,"buttons":["a"]},
+            {"from":210,"to":320,"buttons":["right"]}
+        ],
+        "assertions":[
+            {"frame":150,"symbol":"level","equals":1},
+            {"frame":150,"symbol":"state","equals":6},
+            {"frame":350,"symbol":"level","equals":2},
+            {"frame":350,"symbol":"state","equals":5}
+        ],
+        "expect":{"level_at_least":2,"state_in":[5],"max_lag":0,"max_sprites":8}
+    }"#).unwrap();
+    let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    let mut wrong = replay.clone();
+    wrong.assertions[0].equals = 0;
+    let failed = validate::validate_replay(&rom, Some(&built.dbg), &wrong).unwrap();
+    assert_eq!(failed.status, "fail", "{failed:?}");
+    assert!(failed.detail.contains("frame 150: level="));
+    assert!(validate::validate_replay(&rom, None, &replay).is_err());
+    // Reject ROM labels and unreasonable assertion schedules.
+    wrong.assertions[0].symbol = "main_loop".into();
+    assert!(validate::validate_replay(&rom, Some(&built.dbg), &wrong).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"assertions":[{"frame":0,"symbol":"state","equals":1}]}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"assertions":[{"frame":11,"symbol":"state","equals":1}]}"#).is_err());
+    assert!(validate::parse_replay(&json!({"frames":10,"assertions":vec![json!({"frame":1,"symbol":"state","equals":1});129]}).to_string()).is_err());
+    // A zero-valued expectation still requires a real symbol observation.
+    let no_symbols = validate::parse_replay(r#"{"frames":20,"expect":{"min_score":0,"level_at_least":0}}"#).unwrap();
+    let absent = validate::validate_replay(&rom, None, &no_symbols).unwrap();
+    assert_eq!(absent.status, "fail");
+    assert!(absent.detail.contains("score=None") && absent.detail.contains("level=None"));
+
+    // Port 2 B changes the selected defender only when 2P mode was selected.
+    let sports = spec::plan("basketball", Some(7));
+    let built = build::build_rom(&sports, None, None).unwrap();
+    let rom = dir.join("basketball.nes");
+    fs::write(&rom, &built.rom).unwrap();
+    for two_player in [false, true] {
+        let mut input = vec![json!({"from":20,"to":25,"buttons":["start"]})];
+        if two_player {
+            input.insert(0, json!({"from":12,"to":14,"buttons":["select"]}));
+        }
+        let replay = validate::parse_replay(&json!({
+            "frames":100,"inputs":input,
+            "inputs_p2":[{"from":60,"to":65,"buttons":["b"]}],
+            "assertions":[
+                {"frame":63,"symbol":"joy2_cur","equals":64},
+                {"frame":80,"symbol":"two_player","equals":u8::from(two_player)},
+                {"frame":80,"symbol":"def_idx","equals":if two_player {4} else {3}}
+            ],
+            "expect":{"state_in":[1]}
+        }).to_string()).unwrap();
+        let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+        assert_eq!(result.status, "pass", "2P={two_player}: {result:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn mmc3_stage_checkpoint_resume_and_new_game() {
+    let dir = tmp_dir("sram_resume");
+    let mesen = validate::find_mesen().expect("Mesen is required for checkpoint tests");
+    // Exercise each engine's actual SRAM/6502 path, not a Rust save-format mock.
+    for genre in ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"] {
+        let mut sp = spec::plan(genre, Some(17));
+        sp.genre = genre.into();
+        sp.mapper = "mmc3".into();
+        sp.levels = 2;
+        sp.cutscenes.clear();
+        let built = build::build_rom(&sp, None, None).unwrap();
+        let rom = dir.join(format!("{genre}.nes"));
+        let script = dir.join(format!("{genre}.lua"));
+        let result = dir.join(format!("{genre}.txt"));
+        fs::write(&rom, &built.rom).unwrap();
+        let syms = validate::parse_dbg_symbols(&built.dbg);
+        let lua = format!(r#"
+local f = 0
+local function ram(a) return emu.read(a, emu.memType.nesInternalRam) end
+local function save(a) return emu.read(a, emu.memType.nesSaveRam) end
+local function put(a, v) emu.write(a, v, emu.memType.nesSaveRam) end
+local function checksum()
+  local v = 0x5a
+  for i = 0, 14 do v = ((v ~ save(i)) + 0x13) & 0xff end
+  return v
+end
+local function finish(msg, code)
+  local out = assert(io.open("{path}", "w"))
+  out:write(msg)
+  out:close()
+  emu.stop(code)
+end
+local function assert_stage(stage, flag)
+  if ram({state}) ~= 1 or ram({level}) ~= stage or ram({flags}) ~= flag
+    or save(6) ~= stage or save(7) ~= flag or save(15) ~= checksum() then
+    finish("expected stage "..stage.." flag "..flag.." got state "..ram({state})..
+      " level "..ram({level}).." flag "..ram({flags}).." SRAM stage "..save(6)..
+      " SRAM flag "..save(7).." SRAM checksum "..save(15).." expected checksum "..checksum(), 1)
+    return false
+  end
+  return true
+end
+emu.addEventCallback(function()
+  local inp = {{}}
+  if (f >= 25 and f <= 29) or (f >= 155 and f <= 159) or (f >= 285 and f <= 289) then
+    inp.b = true
+  end
+  if f >= 335 and f <= 339 then inp.start = true end
+  emu.setInput(inp, 0, 0)
+end, emu.eventType.inputPolled)
+emu.addEventCallback(function()
+  f = f + 1
+  if f == 6 then
+    -- A valid older-format checkpoint with stage 2 and story flag 3.
+    for i = 0, 15 do put(i, 0) end
+    put(0, 0x4d); put(1, 0x4e); put(6, 1); put(7, 8); put(15, checksum())
+  elseif f == 90 then
+    if not assert_stage(1, 8) then return end
+  elseif f == 110 then
+    -- This time the ROM itself produced the saved record.
+    emu.reset()
+  elseif f == 220 then
+    if not assert_stage(1, 8) then return end
+  elseif f == 240 then
+    -- A checksum error must never route the title to a stage.
+    put(15, save(15) ~ 1)
+    emu.reset()
+  elseif f == 320 then
+    if ram({state}) ~= 0 then finish("corrupt checkpoint accepted", 1); return end
+  elseif f == 400 then
+    if assert_stage(0, 0) then finish("pass", 0) end
+  end
+end, emu.eventType.endFrame)
+"#, path = result.display(), state = syms["state"], level = syms["level"], flags = syms["story_flags"]);
+        fs::write(&script, lua).unwrap();
+        let out = validate::mesen_command(&mesen, &rom, &script, &dir.join(format!("xdg_{genre}")))
+            .output().unwrap();
+        let message = fs::read_to_string(&result).unwrap_or_else(|_| format!("no metrics: stdout={} stderr={}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)));
+        assert_eq!(message, "pass", "{genre}: {message}");
+        assert!(out.status.success(), "{genre}: {out:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

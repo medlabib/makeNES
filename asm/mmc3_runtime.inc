@@ -120,8 +120,8 @@ sram_save:
     sta SRAM_BASE+15
     rts
 
-; Load from battery PRG-RAM if magic + checksum match. Output: C=1 loaded, C=0 empty/invalid.
-sram_load:
+; Validate magic and checksum without changing gameplay state.
+sram_valid:
     lda SRAM_BASE+0
     cmp #$4D
     bne @bad
@@ -131,6 +131,26 @@ sram_load:
     jsr sram_checksum
     cmp SRAM_BASE+15
     bne @bad
+    sec
+    rts
+@bad:
+    clc
+    rts
+
+; Only an unfinished campaign has a resumable stage.
+sram_has_checkpoint:
+    lda SRAM_BASE+6
+    cmp #NUM_LEVELS
+    bcs @bad
+    jmp sram_valid
+@bad:
+    clc
+    rts
+
+; Load from battery PRG-RAM if magic + checksum match. C=1 loaded, C=0 invalid.
+sram_load:
+    jsr sram_valid
+    bcc @bad
     ldx #0
 @lh:
     lda SRAM_BASE+2,x
@@ -155,6 +175,41 @@ sram_load:
 @bad:
     clc
     rts
+
+; Title-only B press: load a valid checkpoint, reset transient score.
+; START remains a new game; never load a completed or corrupt campaign.
+sram_continue_pressed:
+    lda pad_new
+    and #PAD_B
+    beq @no
+    jsr sram_has_checkpoint
+    bcc @no
+    jsr sram_load
+    lda #0
+    sta score
+    sta score+1
+    sta score+2
+    sta score+3
+    sec
+    rts
+@no:
+    clc
+    rts
+
+; Called with rendering off while drawing the title.
+sram_draw_continue:
+    jsr sram_has_checkpoint
+    bcc @no
+    lda #<STR_SRAM_CONTINUE
+    sta ptr
+    lda #>STR_SRAM_CONTINUE
+    sta ptr+1
+    lda #24
+    jmp print_center
+@no:
+    rts
+STR_SRAM_CONTINUE:
+    .byte "B CONTINUE", 0
 
 sram_checksum:
     lda #$5A

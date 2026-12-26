@@ -44,6 +44,7 @@ jobs:
               --replay "$dir/replay.json" \
               --output "release_dist/${name}.nes" \
               --validate \
+              --strict \
               --commit "${GITHUB_SHA::7}"
           done
           (cd release_dist && sha256sum *.nes > SHA256SUMS.txt && zip -q makeNES_showcase_roms.zip *.nes SHA256SUMS.txt)

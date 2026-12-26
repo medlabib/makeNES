@@ -1,0 +1,40 @@
+# makeNES roadmap
+
+makeNES is an agent-oriented compiler for authentic NES games. The agent authors the idea, GameSpec, assets, levels, and soundtrack. The compiler enforces bounded hardware resources and deterministically emits a native ROM. The emulator verifies observable behavior.
+
+## P0 — Correctness
+
+- Repair existing engine and game-rule defects. Keep engine templates small and preserve existing specs.
+- Make configurable fields effective or document their limited role. No silent claims of implemented mechanics.
+- Make saved progress resumable with an explicit new-game/continue distinction. MMC3 uses stage checkpoints, not exact mid-stage save states.
+- Verify that sports modes honor the selected controls and include viable opponent gameplay.
+
+## P1 — Verification
+
+- Require strict runtime checks for showcase and release validation. Preserve optional static-only workflows for compilation without Mesen.
+- Add controller replays for each level, transitions, victory and defeat, cutscenes, both controller ports, and save restoration.
+- Separate boot/play smoke tests, stage progression, full-campaign completion, and physical hardware evidence.
+- Measure actual PPU/OAM, CPU and vblank budgets and tie level linting to the engine physics.
+- Keep the 100% Rust line/function coverage gate and the locked Clippy/test checks. Add representative 6502 behavior tests.
+
+## P2 — Expressive GameSpec
+
+- Introduce opt-in bounded definitions for abilities, enemy behaviors, interactions, objectives, animation, and boss phases.
+- Provide schemas, resource accounting, clear diagnostics and deterministic compilation into genre-specific data and assembly.
+- Keep existing genre defaults compatible. Avoid arbitrary user code, unbounded scripting, and AI-provider dependencies.
+
+## P3 — Agent iteration
+
+- Extend the sandboxed MCP tools for resource inspection, art/music validation, deterministic input, emulator snapshots, and debugging.
+- Support agent-driven playtest, diagnose, rebuild, and verify workflows via bounded inputs and outputs.
+- Preserve provider independence and byte-identical outputs for identical specs, assets, seed, and pinned tools.
+
+## P4 — Selective expansion
+
+- Add genres and mappers when they provide documented creative benefits, fit NES limits, and reuse stable systems.
+- Broaden reproducible toolchain and physical hardware verification, and improve downloadable builds and the browser player.
+- Keep the CLI and MCP first-class. A full graphical editor is optional and outside the core compiler roadmap.
+
+## Evidence required for completion
+
+Every change must retain the project's existing test and coverage gates. A new engine capability needs a focused behavior test. A showcase is campaign-complete only with a repeatable controller replay reaching its actual victory ending, not merely a passed boot or movement check. Physical hardware claims require console evidence.

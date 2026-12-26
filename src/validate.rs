@@ -49,6 +49,8 @@ pub struct EmuMetrics {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lag_cnt: Option<u8>,
     pub max_scanline_sprites: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_visible_sprites: Option<u8>,
     pub bad_palette: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title_colors: Option<u32>,
@@ -361,7 +363,8 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
 
     let _ = writeln!(lua, "local f = 0");
     let _ = writeln!(lua, "local hit_main = false");
-    let _ = writeln!(lua, "local max_spr = 0");
+    let _ = writeln!(lua, "local max_spr = 0
+local max_oam = 0");
     let _ = writeln!(lua, "local bad_pal = false");
     let _ = writeln!(lua, "local apu_writes = 0");
     let _ = writeln!(lua, "local dmc_writes = 0");
@@ -524,9 +527,11 @@ end, emu.eventType.inputPolled)
 
 local function check_ppu()
   local line = {{}}
+  local active = 0
   for i = 0, 63 do
     local y = emu.read(i * 4, emu.memType.nesSpriteRam)
     if y < 239 then
+      active = active + 1
       for dy = 1, 8 do
         local sy = y + dy
         if sy < 240 then
@@ -537,6 +542,7 @@ local function check_ppu()
       end
     end
   end
+  if active > max_oam then max_oam = active end
   for i = 0, 31 do
     local v = emu.read(i, emu.memType.nesPaletteRam)
     if v == 0x0D or v > 0x3F then bad_pal = true end
@@ -549,6 +555,7 @@ local function write_metrics()
   out:write("frames=" .. tostring(f) .. "\n")
   out:write("hit_main=" .. tostring(hit_main) .. "\n")
   out:write("max_spr=" .. tostring(max_spr) .. "\n")
+  out:write("max_oam=" .. tostring(max_oam) .. "\n")
   out:write("bad_pal=" .. tostring(bad_pal) .. "\n")
   out:write("apu_writes=" .. tostring(apu_writes) .. "\n")
   out:write("dmc_writes=" .. tostring(dmc_writes) .. "\n")
@@ -677,6 +684,7 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
             "frames" => m.frames = v.parse().unwrap_or(0),
             "hit_main" => m.hit_main_loop = v == "true",
             "max_spr" => m.max_scanline_sprites = v.parse().unwrap_or(0),
+            "max_oam" => m.max_visible_sprites = v.parse().ok(),
             "bad_pal" => m.bad_palette = v == "true",
             "title_colors" => m.title_colors = v.parse().ok(),
             "sig_title" => m.sig_title = v.parse().ok(),
@@ -709,6 +717,19 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
         }
     }
     m
+}
+
+/// Require an emulator run with makeNES game symbols and fail any warning.
+pub fn enforce_strict_validation(report: &mut ValidationReport) {
+    for result in &mut report.checks {
+        if result.status == "warn" {
+            result.status = "fail".into();
+        }
+    }
+    if !report.checks.iter().any(|result| result.name == "emu_start") {
+        report.checks.push(check("runtime_coverage", "fail", "strict validation requires Mesen 2 and matching game debug symbols"));
+    }
+    report.passed = report.checks.iter().all(|result| result.status == "pass");
 }
 
 pub fn validate_rom(
@@ -966,6 +987,13 @@ pub fn validate_rom_with_mesen(
         if m.max_scanline_sprites <= 8 { "pass" } else { "warn" },
         format!("max sprites on any scanline = {}", m.max_scanline_sprites),
     ));
+    if let Some(sp) = spec {
+        checks.push(check(
+            "emu_oam_budget",
+            if m.max_visible_sprites.is_some_and(|n| n <= sp.sprite_budget) { "pass" } else { "fail" },
+            format!("peak visible OAM sprites={:?}, budget={}", m.max_visible_sprites, sp.sprite_budget),
+        ));
+    }
     checks.push(check(
         "emu_palette_ram",
         if !m.bad_palette { "pass" } else { "fail" },
@@ -1014,11 +1042,25 @@ pub struct ReplayExpect {
     pub min_distinct_colors: Option<u32>,
 }
 
+/// Read-only assertion against a one-byte debug symbol in NES internal RAM.
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct ReplayAssertion {
+    pub frame: u32,
+    pub symbol: String,
+    pub equals: u8,
+}
+
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ReplaySpec {
     pub frames: u32,
     #[serde(default)]
     pub inputs: Vec<ReplaySegment>,
+    /// Optional second controller timeline; both ports are explicitly set each frame.
+    #[serde(default)]
+    pub inputs_p2: Vec<ReplaySegment>,
+    /// Optional intermediate observations for progression and gameplay regression tests.
+    #[serde(default)]
+    pub assertions: Vec<ReplayAssertion>,
     #[serde(default)]
     pub expect: ReplayExpect,
 }
@@ -1027,10 +1069,12 @@ const VALID_BUTTONS: &[&str] = &["a", "b", "select", "start", "up", "down", "lef
 
 /// Verify that every replay button name is an allowed NES button before Lua code generation.
 pub fn validate_replay_buttons(replay: &ReplaySpec) -> Result<(), String> {
-    for (i, seg) in replay.inputs.iter().enumerate() {
-        for b in &seg.buttons {
-            if !VALID_BUTTONS.contains(&b.as_str()) {
-                return Err(format!("invalid replay button '{b}' in segment {i}"));
+    for (port, segments) in [(1, &replay.inputs), (2, &replay.inputs_p2)] {
+        for (i, seg) in segments.iter().enumerate() {
+            for b in &seg.buttons {
+                if !VALID_BUTTONS.contains(&b.as_str()) {
+                    return Err(format!("invalid replay button '{b}' in port {port} segment {i}"));
+                }
             }
         }
     }
@@ -1052,20 +1096,49 @@ pub fn parse_replay(raw: &str) -> Result<ReplaySpec, String> {
     if spec.frames == 0 || spec.frames > 7200 {
         return Err(format!("replay frames must be 1..=7200, got {}", spec.frames));
     }
-    for (i, seg) in spec.inputs.iter_mut().enumerate() {
-        if seg.from > seg.to || seg.to > spec.frames {
-            return Err(format!("replay segment {i} range {}..={} exceeds 0..={}", seg.from, seg.to, spec.frames));
-        }
-        for b in &mut seg.buttons {
-            *b = b.to_ascii_lowercase();
+    for (port, segments) in [(1, &mut spec.inputs), (2, &mut spec.inputs_p2)] {
+        for (i, seg) in segments.iter_mut().enumerate() {
+            if seg.from > seg.to || seg.to > spec.frames {
+                return Err(format!("replay port {port} segment {i} range {}..={} exceeds 0..={}", seg.from, seg.to, spec.frames));
+            }
+            for b in &mut seg.buttons {
+                *b = b.to_ascii_lowercase();
+            }
         }
     }
     validate_replay_buttons(&spec)?;
+    validate_replay_assertions(&spec)?;
     Ok(spec)
+}
+
+/// Bound the amount of scripted observation and reject unreachable frame numbers.
+fn validate_replay_assertions(replay: &ReplaySpec) -> Result<(), String> {
+    if replay.assertions.len() > 128 {
+        return Err("replay supports at most 128 assertions".into());
+    }
+    for assertion in &replay.assertions {
+        if assertion.frame == 0 || assertion.frame > replay.frames {
+            return Err(format!("assertion frame {} is outside 1..={}", assertion.frame, replay.frames));
+        }
+    }
+    Ok(())
+}
+
+/// Generate input-poll code shared by replay validation and preview capture.
+pub(crate) fn replay_input_lua(replay: &ReplaySpec) -> String {
+    let mut lua = String::new();
+    for (name, segments) in [("inp", &replay.inputs), ("inp2", &replay.inputs_p2)] {
+        for seg in segments {
+            let sets: String = seg.buttons.iter().map(|b| format!("{name}.{b}=true;")).collect();
+            let _ = writeln!(lua, "  if f >= {} and f <= {} then {sets} end", seg.from, seg.to);
+        }
+    }
+    lua
 }
 
 fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metrics_path: &Path) -> Result<String, String> {
     validate_replay_buttons(replay)?;
+    validate_replay_assertions(replay)?;
     let first_frame = replay.frames.min(10);
     let mut lua = String::new();
     let _ = writeln!(lua, "local f = 0");
@@ -1076,6 +1149,7 @@ fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metric
     let _ = writeln!(lua, "local seen_sigs = {{}}");
     let _ = writeln!(lua, "local unique_frames = 0");
     let _ = writeln!(lua, "local max_colors = 0");
+    let _ = writeln!(lua, "local observations = {{}}");
     let _ = writeln!(lua, "local metrics_file = \"{}\"", crate::lua_escape(&metrics_path.to_string_lossy()));
     let _ = writeln!(
         lua,
@@ -1098,12 +1172,10 @@ fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metric
 end
 emu.addEventCallback(function()
   local inp = {{}}
+  local inp2 = {{}}
 "#
     );
-    for seg in &replay.inputs {
-        let sets: String = seg.buttons.iter().map(|b| format!("inp.{b}=true;")).collect();
-        let _ = writeln!(lua, "  if f >= {} and f <= {} then {sets} end", seg.from, seg.to);
-    }
+    lua.push_str(&replay_input_lua(replay));
     let ppu_gate = match syms.get("frame") {
         Some(&fa) => format!("rb({fa}) >= 1"),
         None => format!("f >= {first_frame}"),
@@ -1111,10 +1183,18 @@ emu.addEventCallback(function()
     let _ = write!(
         lua,
         r#"  emu.setInput(inp, 0, 0)
+  emu.setInput(inp2, 0, 1)
 end, emu.eventType.inputPolled)
 emu.addEventCallback(function()
   f = f + 1
-  if {ppu_gate} then
+"#
+    );
+    for (i, assertion) in replay.assertions.iter().enumerate() {
+        let addr = syms.get(&assertion.symbol).copied().filter(|&a| a < 0x800)
+            .ok_or_else(|| format!("replay assertion requires a matching internal RAM symbol '{}'", assertion.symbol))?;
+        let _ = writeln!(lua, "  if f == {} then observations[{i}] = rb({addr}) end", assertion.frame);
+    }
+    let _ = write!(lua, r#"  if {ppu_gate} then
     local line = {{}}
     for i = 0, 63 do
       local y = emu.read(i * 4, emu.memType.nesSpriteRam)
@@ -1172,6 +1252,9 @@ emu.addEventCallback(function()
     if let Some(&a) = syms.get("lag_count") {
         let _ = writeln!(lua, "      out:write(\"lag=\" .. tostring(rb({a})) .. \"\\n\")");
     }
+    for i in 0..replay.assertions.len() {
+        let _ = writeln!(lua, "      if observations[{i}] ~= nil then out:write(\"assertion_{i}=\" .. tostring(observations[{i}]) .. \"\\n\") end");
+    }
     lua.push_str("      out:close()\n    end\n    emu.stop(0)\n  end\nend, emu.eventType.endFrame)\n");
     Ok(lua)
 }
@@ -1198,7 +1281,13 @@ pub fn validate_replay_with_mesen(
     let xdg_dir = tmpdir.join("xdg");
     let metrics_path = tmpdir.join("replay_metrics.txt");
     let lua_path = tmpdir.join("replay.lua");
-    let lua_src = generate_replay_lua(&syms, replay, &metrics_path)?;
+    let lua_src = match generate_replay_lua(&syms, replay, &metrics_path) {
+        Ok(lua) => lua,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&tmpdir);
+            return Err(error);
+        }
+    };
     fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
     let out = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
@@ -1252,12 +1341,12 @@ pub fn validate_replay_with_mesen(
     }
     let ex = &replay.expect;
     if let Some(min_sc) = ex.min_score {
-        if score.unwrap_or(0) < min_sc {
+        if score.is_none_or(|s| s < min_sc) {
             fails.push(format!("score={score:?} < min_score={min_sc}"));
         }
     }
     if let Some(min_lv) = ex.level_at_least {
-        if level.unwrap_or(0) < min_lv {
+        if level.is_none_or(|l| l < min_lv) {
             fails.push(format!("level={level:?} < level_at_least={min_lv}"));
         }
     }
@@ -1298,13 +1387,22 @@ pub fn validate_replay_with_mesen(
         }
     }
 
+    let observed: BTreeMap<_, _> = text.lines().filter_map(|line| line.split_once('=')).collect();
+    for (i, assertion) in replay.assertions.iter().enumerate() {
+        let key = format!("assertion_{i}");
+        let actual = observed.get(key.as_str()).and_then(|v| v.parse::<u8>().ok());
+        if actual != Some(assertion.equals) {
+            fails.push(format!("frame {}: {}={actual:?}, expected {}", assertion.frame, assertion.symbol, assertion.equals));
+        }
+    }
+
     if fails.is_empty() {
         Ok(check(
             "emu_replay",
             "pass",
             format!(
-                "frames={} score={score:?} level={level:?} state={state:?} lag={lag:?} max_spr={max_spr} apu={apu} unique_frames={unique_frames} colors={max_colors}",
-                replay.frames
+                "frames={} score={score:?} level={level:?} state={state:?} lag={lag:?} max_spr={max_spr} apu={apu} unique_frames={unique_frames} colors={max_colors} assertions={}",
+                replay.frames, replay.assertions.len()
             ),
         ))
     } else {
