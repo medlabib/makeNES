@@ -1,18 +1,18 @@
 ---
 name: nes-pixel-art
-description: Workflow for authoring and normalizing NES 2C02 pixel art (sprites, animation strips, items, and 16x16 tiles) with nes-forge art.
+description: Workflow for authoring and normalizing NES 2C02 pixel art (sprites, animation strips, items, and 16x16 tiles) with makenes art.
 ---
 
 # NES Pixel Art Workflow
 
-Use this skill when creating, normalizing, checking, or polishing PNG assets for `nes-forge` (`player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`).
+Use this skill when creating, normalizing, checking, or polishing PNG assets for `makenes` (`player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`).
 
 ## 1. Workflow
 
 1. Concept or AI draft (optional): generate one horizontal strip holding all poses of a character on a flat single-color chroma background. Separate per-frame generations cause proportion drift.
-2. Normalize with `nes-forge art`:
+2. Normalize with `makenes art`:
    ```bash
-   nes-forge art raw_player.png -o assets/player.png \
+   makenes art raw_player.png -o assets/player.png \
      --width 16 --height 16 --frames 3 --strip-bg --anchor bottom \
      --preview scratch/player_6x.png --scale 6
    ```
@@ -21,7 +21,7 @@ Use this skill when creating, normalizing, checking, or polishing PNG assets for
 3. Inspect at 1x and zoomed 6x on the dark checkerboard preview (`--preview`): check silhouettes, eyes, outlines, contact alignment, and isolated pixels.
 4. Refine and check: fix single-pixel jaggies, outline breaks, or floating feet in your source or generator script, then run:
    ```bash
-   nes-forge art assets/player.png --audit-only --frames 3 --anchor bottom \
+   makenes art assets/player.png --audit-only --frames 3 --anchor bottom \
      --preview scratch/player_6x.png --scale 6
    ```
 
@@ -47,7 +47,7 @@ Ask for these constraints explicitly:
   - Flyer (`flyer.png`): clear wing-up vs wing-down span.
 - Tiles: check repeating terrain tiles for steady rhythm and avoid dense checkerboards that bleed on NTSC composite CRTs.
 
-## 4. `nes-forge` Asset Directory Layout
+## 4. `makenes` Asset Directory Layout
 
 | File | Dimensions | Notes |
 |---|---|---|

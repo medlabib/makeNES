@@ -51,7 +51,7 @@ Omit `rules` (or any field inside it) to keep each engine's default constants.
 ## 3. Tuning Guidelines
 
 - **Platformer feel**: Start with `difficulty: "normal"`, `coyote_frames: 6`, and `jump_buffer_frames: 6`. Use `jump_power: "moon"` for low-gravity space stages (`GRAV_HOLD = $18`); raise `gravity` slightly (`92..=104`) only with `"normal"` or `"high"` jump power.
-- **Difficulty curve**: Keep early stages forgiving (`easy` or `normal`), escalate level geometry and enemy tiers (`E` -> `F` -> `J` -> `G`) via `nes-forge level`, and tie late cutscenes or `endings[]` thresholds (`min_score_thousands`) to skillful play.
+- **Difficulty curve**: Keep early stages forgiving (`easy` or `normal`), escalate level geometry and enemy tiers (`E` -> `F` -> `J` -> `G`) via `makenes level`, and tie late cutscenes or `endings[]` thresholds (`min_score_thousands`) to skillful play.
 - **Arcade pacing**: In `shmup`, lowering `fire_cooldown` from `10` to `6` makes bullet-heavy stages brisker; pair with `speed_preset: "fast"` only if enemies stay readable. In `fighting`, `ai_skill: "calm"` (`32/36` frame cooldowns) works well for 1P onboarding, while `"fierce"` (`14/18`) demands blocking and spacing.
 - **Sports**: Lower `shot_clock` (`14..=18`) for faster basketball possessions; adjust `td_points` if pairing football rules with custom `win_score_thousands` or story endings.
 
@@ -59,7 +59,7 @@ Omit `rules` (or any field inside it) to keep each engine's default constants.
 
 1. Validate `GameSpec.rules`, level reachability, and story graph before releasing a ROM:
    ```bash
-   nes-forge build --spec game.json --levels levels.txt -o out.nes \
+   makenes build --spec game.json --levels levels.txt -o out.nes \
      --validate --replay replay.json --screenshot out.png --report report.md
    ```
 2. Confirm `level_lint` and `story_lint` pass, `emu_lag_frames == 0`, `emu_sprite_limit <= 8`, and `emu_replay` reaches the expected state/score/position without softlocks.

@@ -1,6 +1,6 @@
 # makeNES: PRD Review and Phase 1 Implementation Plan
 
-Reviewed: `NES_Forge_PRD.md` v0.1 · Target repo: `medlabib/makeNES` (initially empty)
+Reviewed: `PRD.md` v0.1 · Target repo: `medlabib/makeNES` (initially empty)
 Toolchain check on VM at review time: `cc65 2.19` and `fceux 2.6.5` available via apt; Python 3.12 and Rust 1.100 installed.
 
 ---
@@ -50,10 +50,10 @@ Toolchain check on VM at review time: `cc65 2.19` and `fceux 2.6.5` available vi
 
 ```text
 makeNES/
-├── pyproject.toml              # package `nes_forge`, console script `nes-forge`
+├── pyproject.toml              # package `makenes`, console script `makenes`
 ├── docs/PRD.md, docs/REVIEW_AND_PLAN.md
 ├── scripts/setup.sh            # apt install cc65; optional Mesen2 download
-├── nes_forge/
+├── makenes/
 │   ├── cli.py                  # build / plan / validate subcommands
 │   ├── spec.py                 # GameSpec dataclass + JSON Schema
 │   ├── planner.py              # rule-based idea -> GameSpec (seeded)
@@ -97,7 +97,7 @@ flowchart LR
 | M1 Runtime | Hardware-safe reset, NMI with OAM DMA + VRAM buffer + scroll, controller read, frame flag | Sprite moves with D-pad; NMI fits cycle budget |
 | M2 Assets + level | Tile library -> CHR packer (dedupe, budget check), palette assignment, metatiles, ASCII level -> nametable + attributes | Static one-screen level renders; bad palette or excess tiles fails build |
 | M3 Platformer | Gravity/jump with fixed-point velocity, metatile collision, walkers, collectibles + score, exit -> win screen, column streaming (up to 8 screens), sprite HUD, 4 SFX | `examples/level1.txt` is playable start to finish |
-| M4 Planner + CLI | Keyword/rule planner, `nes-forge build/plan` with `--idea --spec --levels --output --seed --source` | Same inputs built twice produce identical SHA-256 |
+| M4 Planner + CLI | Keyword/rule planner, `makenes build/plan` with `--idea --spec --levels --output --seed --source` | Same inputs built twice produce identical SHA-256 |
 | M5 Validation | Static checks + emulator harness (reset label, Right input moves `player_x`, A jumps, OAM <= 8 sprites/scanline, lag check, PNG screenshot, JSON + Markdown report) | Criterion 1 passes in CI |
 
 Phase 1 acceptance covers PRD success criteria 1 to 4. Criterion 5 (MCP) moves to Phase 3 and criterion 6 (hardware) to Phase 4.

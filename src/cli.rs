@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
-#[command(name = "nes-forge", version, about = "Deterministic NES ROM compiler, pixel-art pipeline, and Mesen 2 validator")]
+#[command(name = "makenes", version, about = "Deterministic NES ROM compiler, pixel-art pipeline, and Mesen 2 validator")]
 struct Cli {
     #[command(subcommand)]
     command: Commands,

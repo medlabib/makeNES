@@ -1,6 +1,6 @@
 # CLI Reference
 
-The makeNES CLI binary is built as `nes-forge` (`cargo run -- <subcommand>`).
+The makeNES CLI binary is built as `makenes` (`cargo run -- <subcommand>`).
 
 ## `plan`
 

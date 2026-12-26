@@ -1,4 +1,4 @@
-use nes_forge::{art, build, chr, cli, hardware, level, mcp, palette, png_import, preview, spec, validate};
+use makenes::{art, build, chr, cli, hardware, level, mcp, palette, png_import, preview, spec, validate};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Cursor;
@@ -10,7 +10,7 @@ static TEST_ID: AtomicU64 = AtomicU64::new(0);
 
 fn tmp_dir(tag: &str) -> PathBuf {
     let id = TEST_ID.fetch_add(1, Ordering::Relaxed);
-    let d = std::env::temp_dir().join(format!("nes_forge_it_{tag}_{}_{id}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("makenes_it_{tag}_{}_{id}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -268,7 +268,7 @@ fn planner_and_spec_validation_coverage() {
     // Number words + clamp + empty title fallback + quick keyword.
     let q = spec::plan("20 stages quick \"@@@\" top-down", Some(1));
     assert_eq!(q.levels, 16);
-    assert_eq!(q.title, "NES FORGE");
+    assert_eq!(q.title, "MAKENES");
     assert_eq!(q.screens, 2);
 
     // Validation error branches (including title, level_themes, mt_palettes).
@@ -704,7 +704,7 @@ fn preview_hardware_mcp_and_cli_coverage() {
     for req_ver in ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"] {
         let init: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":req_ver}}).to_string(), &dir).unwrap()).unwrap();
         assert_eq!(init["result"]["protocolVersion"], req_ver);
-        assert_eq!(init["result"]["serverInfo"]["name"], "nes-forge");
+        assert_eq!(init["result"]["serverInfo"]["name"], "makenes");
     }
     let init_def: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":1,"method":"initialize"}).to_string(), &dir).unwrap()).unwrap();
     assert_eq!(init_def["result"]["protocolVersion"], "2025-11-25");
@@ -717,7 +717,7 @@ fn preview_hardware_mcp_and_cli_coverage() {
     assert!(tools_mod["result"]["tools"][1]["inputSchema"]["oneOf"].is_array());
     assert!(tools_mod["result"]["tools"][2]["inputSchema"]["properties"]["genre"]["enum"].is_array());
     assert!(tools_mod["result"]["tools"][3]["inputSchema"]["properties"]["genre"]["enum"].is_array());
-    assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}).to_string(), &dir).unwrap().contains("nes_forge_preview"));
+    assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}).to_string(), &dir).unwrap().contains("makenes_preview"));
     assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":4,"method":"unknown"}).to_string(), &dir).unwrap().contains("-32601"));
 
     // Standalone ROM with no sibling .dbg: validate/preview MUST reject omitted genre rather than defaulting to platformer.
@@ -726,26 +726,26 @@ fn preview_hardware_mcp_and_cli_coverage() {
     fs::copy(&rom_path, nodbg_dir.join("bare.nes")).unwrap();
 
     let reqs = [
-        json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"nes_forge_plan","arguments":{"idea":"cat collecting fish","seed":42}}}),
-        json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat collecting fish","assets":"cat_sprite.png","levels":"level1.txt","output":"sub/mcp.nes"}}}),
-        json!({"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"sub/mcp.nes"}}}),
-        json!({"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"sub/mcp.nes","output":"mcp.png","format":"png"}}}),
-        json!({"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"nes_forge_plan","arguments":{}}}),
-        json!({"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{}}}),
-        json!({"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"spec":"bad","output":"mcp.nes"}}}),
-        json!({"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"output":"mcp.nes"}}}),
-        json!({"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","assets":"no.png","output":"mcp.nes"}}}),
-        json!({"jsonrpc":"2.0","id":19,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","levels":"no.txt","output":"mcp.nes"}}}),
-        json!({"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{}}}),
-        json!({"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{}}}),
-        json!({"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"sub/mcp.nes","output":"x.bmp","format":"bmp"}}}),
+        json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"makenes_plan","arguments":{"idea":"cat collecting fish","seed":42}}}),
+        json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"cat collecting fish","assets":"cat_sprite.png","levels":"level1.txt","output":"sub/mcp.nes"}}}),
+        json!({"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"sub/mcp.nes"}}}),
+        json!({"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"makenes_preview","arguments":{"rom":"sub/mcp.nes","output":"mcp.png","format":"png"}}}),
+        json!({"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"makenes_plan","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"makenes_build","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"makenes_build","arguments":{"spec":"bad","output":"mcp.nes"}}}),
+        json!({"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"makenes_build","arguments":{"output":"mcp.nes"}}}),
+        json!({"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"cat","assets":"no.png","output":"mcp.nes"}}}),
+        json!({"jsonrpc":"2.0","id":19,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"cat","levels":"no.txt","output":"mcp.nes"}}}),
+        json!({"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"makenes_validate","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"makenes_preview","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"makenes_preview","arguments":{"rom":"sub/mcp.nes","output":"x.bmp","format":"bmp"}}}),
         json!({"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"nope","arguments":{}}}),
-        json!({"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","spec":{},"output":"both.nes"}}}),
-        json!({"jsonrpc":"2.0","id":25,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":123,"output":"badidea.nes"}}}),
-        json!({"jsonrpc":"2.0","id":26,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes"}}}),
-        json!({"jsonrpc":"2.0","id":27,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes","genre":"puzzle"}}}),
-        json!({"jsonrpc":"2.0","id":28,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes","genre":42}}}),
-        json!({"jsonrpc":"2.0","id":29,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"nodbg/bare.nes","output":"bare.png"}}}),
+        json!({"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"cat","spec":{},"output":"both.nes"}}}),
+        json!({"jsonrpc":"2.0","id":25,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":123,"output":"badidea.nes"}}}),
+        json!({"jsonrpc":"2.0","id":26,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"nodbg/bare.nes"}}}),
+        json!({"jsonrpc":"2.0","id":27,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"nodbg/bare.nes","genre":"puzzle"}}}),
+        json!({"jsonrpc":"2.0","id":28,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"nodbg/bare.nes","genre":42}}}),
+        json!({"jsonrpc":"2.0","id":29,"method":"tools/call","params":{"name":"makenes_preview","arguments":{"rom":"nodbg/bare.nes","output":"bare.png"}}}),
     ];
     let mut input = String::new();
     for r in &reqs {
@@ -765,9 +765,9 @@ fn preview_hardware_mcp_and_cli_coverage() {
     assert!(dir.join("sub/mcp.dbg").is_file());
 
     // Shmup build + validate with omitted genre proves .dbg genre inference runs shmup checks (emu_fire), not platformer.
-    let sh_b: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":30,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"space shmup shooter with a ship","output":"sh/game.nes"}}}).to_string(), &dir).unwrap()).unwrap();
+    let sh_b: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":30,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"space shmup shooter with a ship","output":"sh/game.nes"}}}).to_string(), &dir).unwrap()).unwrap();
     assert_eq!(sh_b["result"]["isError"], false);
-    let sh_v: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"sh/game.nes"}}}).to_string(), &dir).unwrap()).unwrap();
+    let sh_v: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"sh/game.nes"}}}).to_string(), &dir).unwrap()).unwrap();
     assert_eq!(sh_v["result"]["isError"], false);
     assert!(sh_v["result"]["content"][0]["text"].as_str().unwrap().contains("emu_fire"));
 
@@ -779,10 +779,10 @@ fn preview_hardware_mcp_and_cli_coverage() {
     let rep_json = dir.join("rep.json");
     let shot = dir.join("cli.png");
     let os = |a: &[&str]| -> Vec<std::ffi::OsString> { a.iter().map(std::ffi::OsString::from).collect() };
-    assert!(cli::run_args(&os(&["nes-forge", "plan", "--idea", "cat collecting fish", "-o", spec_out.to_str().unwrap()])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "plan", "--idea", "cat collecting fish"])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "plan", "--idea", "cat collecting fish", "-o", spec_out.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "plan", "--idea", "cat collecting fish"])).unwrap());
     assert!(cli::run_args(&os(&[
-        "nes-forge", "build", "--spec", spec_out.to_str().unwrap(),
+        "makenes", "build", "--spec", spec_out.to_str().unwrap(),
         "--assets", "examples/cat_sprite.png", "--levels", "examples/level1.json",
         "--seed", "9", "--genre", "platformer", "--mapper", "nrom",
         "--source", dir.join("src_out").to_str().unwrap(),
@@ -790,15 +790,15 @@ fn preview_hardware_mcp_and_cli_coverage() {
         "--screenshot", shot.to_str().unwrap(), "--report", rep_md.to_str().unwrap(),
     ])).unwrap());
     assert!(custom_dbg.is_file());
-    assert!(cli::run_args(&os(&["nes-forge", "validate", rom_out.to_str().unwrap(), "--dbg", dbg_path.to_str().unwrap(), "--report", rep_json.to_str().unwrap()])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "validate", rom_out.to_str().unwrap()])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "preview", rom_out.to_str().unwrap(), "-o", dir.join("c.png").to_str().unwrap()])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "flash", rom_out.to_str().unwrap(), "--target", "everdrive"])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "flash", rom_out.to_str().unwrap(), "--target", "everdrive", "--json"])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "build"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "validate", rom_out.to_str().unwrap(), "--dbg", dbg_path.to_str().unwrap(), "--report", rep_json.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "validate", rom_out.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "preview", rom_out.to_str().unwrap(), "-o", dir.join("c.png").to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "flash", rom_out.to_str().unwrap(), "--target", "everdrive"])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "flash", rom_out.to_str().unwrap(), "--target", "everdrive", "--json"])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "build"])).is_err());
 
-    // Real binary smoke check via CARGO_BIN_EXE_nes-forge.
-    let bin = env!("CARGO_BIN_EXE_nes-forge");
+    // Real binary smoke check via CARGO_BIN_EXE_makenes.
+    let bin = env!("CARGO_BIN_EXE_makenes");
     let st = Command::new(bin).args(["plan", "--idea", "cat"]).status().unwrap();
     assert!(st.success());
     let st_err = Command::new(bin).args(["build"]).status().unwrap();
@@ -809,7 +809,7 @@ fn preview_hardware_mcp_and_cli_coverage() {
 
 #[test]
 fn oklab_art_gen_and_cli_art() {
-    use nes_forge::{art_gen, palette};
+    use makenes::{art_gen, palette};
 
     // OKLab math + saliency-aware 3-color extraction preserving rare high-contrast outline/accent.
     let black = palette::rgb_to_oklab(0, 0, 0);
@@ -917,7 +917,7 @@ fn oklab_art_gen_and_cli_art() {
     let tied = vec![[255, 255, 255, 255], [0, 0, 0, 255], [255, 255, 255, 255], [0, 0, 0, 255]];
     let _ = art_gen::normalize_frames(2, 2, &tied, &art_gen::ArtOptions { width: 1, height: 1, anchor: art_gen::Anchor::Full, ..Default::default() }).unwrap();
 
-    // File I/O + CLI `nes-forge art`.
+    // File I/O + CLI `makenes art`.
     let dir = tmp_dir("art_cli");
     let raw_p = dir.join("raw.png");
     let out_p = dir.join("out.png");
@@ -928,7 +928,7 @@ fn oklab_art_gen_and_cli_art() {
     art_gen::write_rgba_png(&noisy_p, 16, 16, &noisy).unwrap();
     let os = |a: &[&str]| -> Vec<std::ffi::OsString> { a.iter().map(std::ffi::OsString::from).collect() };
     assert!(cli::run_args(&os(&[
-        "nes-forge", "art", raw_p.to_str().unwrap(),
+        "makenes", "art", raw_p.to_str().unwrap(),
         "-o", out_p.to_str().unwrap(),
         "--width", "16", "--height", "16", "--frames", "2",
         "--strip-bg", "--anchor", "bottom", "--dither",
@@ -936,21 +936,21 @@ fn oklab_art_gen_and_cli_art() {
         "--preview", prev_p.to_str().unwrap(), "--scale", "4",
     ])).unwrap());
     assert!(cli::run_args(&os(&[
-        "nes-forge", "art", raw_p.to_str().unwrap(),
+        "makenes", "art", raw_p.to_str().unwrap(),
         "-o", out_p.to_str().unwrap(), "--strip-bg",
     ])).unwrap());
     assert!(out_p.is_file() && prev_p.is_file());
     assert!(!cli::run_args(&os(&[
-        "nes-forge", "art", noisy_p.to_str().unwrap(),
+        "makenes", "art", noisy_p.to_str().unwrap(),
         "--audit-only", "--preview", prev_a.to_str().unwrap(),
     ])).unwrap());
     assert!(!cli::run_args(&os(&[
-        "nes-forge", "art", noisy_p.to_str().unwrap(),
+        "makenes", "art", noisy_p.to_str().unwrap(),
         "--audit-only",
     ])).unwrap());
     assert!(prev_a.is_file());
-    assert!(cli::run_args(&os(&["nes-forge", "art", raw_p.to_str().unwrap()])).is_err());
-    assert!(cli::run_args(&os(&["nes-forge", "art", raw_p.to_str().unwrap(), "-o", out_p.to_str().unwrap(), "--backdrop", "ZZ"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "art", raw_p.to_str().unwrap()])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "art", raw_p.to_str().unwrap(), "-o", out_p.to_str().unwrap(), "--backdrop", "ZZ"])).is_err());
     assert!(art_gen::write_rgba_png(&dir.join("zero.png"), 0, 0, &[]).is_err());
     let _ = fs::remove_dir_all(&dir);
 }

@@ -386,7 +386,7 @@ pub fn build_rom_with_tools(
             fs::create_dir_all(p).map_err(crate::io_err)?;
             (p.to_path_buf(), false)
         }
-        None => (crate::make_private_temp_dir("nes_forge_build")?, true),
+        None => (crate::make_private_temp_dir("makenes_build")?, true),
     };
 
     let asm_src = match spec.genre.as_str() {

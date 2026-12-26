@@ -4,7 +4,7 @@ makeNES emits bootable iNES 1.0 (NROM-256, Mapper 0), NES 2.0 (UNROM 512, Mapper
 
 ## Supported Flash Cartridges
 
-Run `nes-forge flash <rom.nes> --target <target>` for ROM-specific flashing commands and CRT checks:
+Run `makenes flash <rom.nes> --target <target>` for ROM-specific flashing commands and CRT checks:
 
 | Target | Mapper 0 (NROM) | Mapper 4 (MMC3) | Mapper 30 (UNROM 512) | Notes |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ Run `nes-forge flash <rom.nes> --target <target>` for ROM-specific flashing comm
 
 ## CRT Safety Rules
 
-1. No `$0D` ("blacker than black"): can trigger sync loss on consumer CRTs. Checked statically, at runtime in Mesen 2, and by `nes-forge flash`.
+1. No `$0D` ("blacker than black"): can trigger sync loss on consumer CRTs. Checked statically, at runtime in Mesen 2, and by `makenes flash`.
 2. Sprite outline contrast: player and enemy palettes are checked against backdrop luminance (`delta luma >= 40`).
 3. Overscan title-safe HUD: sprite HUDs render at `Y = 11`, `X = 16..=218`, and BG / Sprite 0 HUDs sit on nametable row 1 (`Y = 8..=16`), inside the NTSC title-safe rectangle (`Y: 8..=224`, `X: 8..=240`).
 4. Bus-conflict safety (UNROM 512): PRG bank switches use `tax; sta BANK_TABLE,x` against an identity lookup table in the fixed bank (`$C000-$FFFF`).

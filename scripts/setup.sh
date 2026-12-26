@@ -39,7 +39,7 @@ if [[ ! -x "${MESEN_DIR}/Mesen" ]]; then
   chmod +x "${MESEN_DIR}/Mesen"
 fi
 
-# Note: nes-forge passes an isolated temporary XDG_CONFIG_HOME to Mesen 2 automatically.
+# Note: makenes passes an isolated temporary XDG_CONFIG_HOME to Mesen 2 automatically.
 echo "ca65:  $(ca65 --version 2>&1 | head -1)"
 echo "ld65:  $(ld65 --version 2>&1 | head -1)"
 echo "sdl2:  $(ldconfig -p 2>/dev/null | grep -m1 'libSDL2-2\.0\.so\.0' | awk '{print $NF}')"

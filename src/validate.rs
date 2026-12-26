@@ -776,7 +776,7 @@ pub fn validate_rom_with_mesen(
         .all(|k| syms.contains_key(*k));
 
     let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
-    let tmpdir = crate::make_private_temp_dir("nes_forge_val")?;
+    let tmpdir = crate::make_private_temp_dir("makenes_val")?;
     let xdg_dir = tmpdir.join("xdg");
     let metrics_path = tmpdir.join("metrics.txt");
     let lua_path = tmpdir.join("validate.lua");
@@ -1277,7 +1277,7 @@ pub fn validate_replay_with_mesen(
     check_rom_magic(rom_path)?;
     let syms = dbg.map(parse_dbg_symbols).unwrap_or_default();
     let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
-    let tmpdir = crate::make_private_temp_dir("nes_forge_replay")?;
+    let tmpdir = crate::make_private_temp_dir("makenes_replay")?;
     let xdg_dir = tmpdir.join("xdg");
     let metrics_path = tmpdir.join("replay_metrics.txt");
     let lua_path = tmpdir.join("replay.lua");
@@ -1432,7 +1432,7 @@ pub fn append_story_lint(rep: &mut ValidationReport, issues: &[String]) {
 
 pub fn format_markdown(report: &ValidationReport) -> String {
     let mut s = String::new();
-    let _ = writeln!(s, "# NES Forge Validation Report\n\nResult: **{}**\n", if report.passed { "PASS" } else { "FAIL" });
+    let _ = writeln!(s, "# makeNES Validation Report\n\nResult: **{}**\n", if report.passed { "PASS" } else { "FAIL" });
     if let Some(ref c) = report.commit {
         let _ = writeln!(s, "Commit: `{c}`\n");
     }

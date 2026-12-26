@@ -210,7 +210,7 @@ pub fn capture_preview_with_replay(
     let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
     crate::ensure_parent(output_path)?;
 
-    let tmpdir = crate::make_private_temp_dir("nes_forge_prev")?;
+    let tmpdir = crate::make_private_temp_dir("makenes_prev")?;
     let lua_path = tmpdir.join("preview.lua");
     let xdg_dir = tmpdir.join("xdg");
     let state_addr = crate::dbg_path_for(&abs_rom)

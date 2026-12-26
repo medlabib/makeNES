@@ -160,7 +160,7 @@ def main() -> int:
     ap.add_argument("--table", action="store_true", help="Emit canonical NOTE_LO/NOTE_HI tables")
     ap.add_argument("--track", help="Whitespace-separated notes (use - for rest)")
     ap.add_argument("--label", default="BGM_TRACK", help="ca65 label name for --track")
-    ap.add_argument("--json", action="store_true", help="Emit a MusicSpec JSON document for nes-forge --music")
+    ap.add_argument("--json", action="store_true", help="Emit a MusicSpec JSON document for makenes --music")
     ap.add_argument("--preset", choices=sorted(PRESETS), default="platformer", help="Base preset for --json")
     ap.add_argument("--tempo", type=int, help="Frames per step (3..24) for --json")
     ap.add_argument("--lead", help="Lead track note tokens for --json")

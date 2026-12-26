@@ -8,7 +8,7 @@ Date: 2026-12-26
 
 ## 1. Overview
 
-makeNES (`nes-forge`) generates playable Nintendo Entertainment System ROM images from a short idea or `GameSpec` JSON, with optional PNG assets, music, and level inputs. Output is a valid iNES or NES 2.0 `.nes` file that boots in emulators and on NES/Famicom hardware via flash cartridge.
+makeNES (`makenes`) generates playable Nintendo Entertainment System ROM images from a short idea or `GameSpec` JSON, with optional PNG assets, music, and level inputs. Output is a valid iNES or NES 2.0 `.nes` file that boots in emulators and on NES/Famicom hardware via flash cartridge.
 
 It is a constrained compilation pipeline with binary verification, not a general-purpose game engine.
 
@@ -160,7 +160,7 @@ Idea + optional PNGs + optional ASCII/JSON levels + optional music JSON
 
 ## 5. Interfaces
 
-### 5.1 CLI (`nes-forge`)
+### 5.1 CLI (`makenes`)
 
 - `plan --idea <text> [--seed <n>] [-o <spec.json>]`
 - `build (--idea <text> | --spec <spec.json>) [--assets <path>] [--levels <path>] [--music <music.json>] [-o <out.nes>] [--dbg <out.dbg>] [--genre <g>] [--mapper <m>] [--seed <n>] [--source <dir>] [--validate] [--replay <replay.json>] [--screenshot <png>] [--report <json|md>] [--commit <sha>]`
@@ -172,7 +172,7 @@ Idea + optional PNGs + optional ASCII/JSON levels + optional music JSON
 
 ### 5.2 MCP Server
 
-JSON-RPC 2.0 over stdio exposing `nes_forge_plan`, `nes_forge_build`, `nes_forge_validate`, and `nes_forge_preview`, path-sandboxed to `--root` with symlink checks and bounded reads.
+JSON-RPC 2.0 over stdio exposing `makenes_plan`, `makenes_build`, `makenes_validate`, and `makenes_preview`, path-sandboxed to `--root` with symlink checks and bounded reads.
 
 ---
 

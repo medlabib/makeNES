@@ -63,7 +63,7 @@ pub struct GameSpec {
 impl Default for GameSpec {
     fn default() -> Self {
         GameSpec {
-            title: "NES FORGE".into(),
+            title: "MAKENES".into(),
             genre: "platformer".into(),
             theme: "grass".into(),
             player: Player::default(),
@@ -359,7 +359,7 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
     };
     s.title = sanitize_title(&title);
     if s.title.is_empty() {
-        s.title = "NES FORGE".into();
+        s.title = "MAKENES".into();
     }
     s
 }

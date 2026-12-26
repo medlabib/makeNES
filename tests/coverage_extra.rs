@@ -1,4 +1,4 @@
-use nes_forge::{build, chr, cli, hardware, level, mcp, music, png_import, preview, spec, story, validate};
+use makenes::{build, chr, cli, hardware, level, mcp, music, png_import, preview, spec, story, validate};
 use serde_json::json;
 use std::ffi::OsString;
 use std::fs;
@@ -11,7 +11,7 @@ static EX_ID: AtomicU64 = AtomicU64::new(0);
 
 fn tmp_dir(tag: &str) -> PathBuf {
     let id = EX_ID.fetch_add(1, Ordering::Relaxed);
-    let d = std::env::temp_dir().join(format!("nes_forge_ex_{tag}_{}_{id}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("makenes_ex_{tag}_{}_{id}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -118,15 +118,15 @@ fn validate_helpers_and_edge_cases() {
     let _cmd2 = validate::mesen_command_with_config(&fake_mesen, Path::new("a.nes"), Path::new("a.lua"), &xdg_dir, true);
 
     // Shared helpers in lib.rs: lua_escape, dbg_path_for, read_text_bounded.
-    assert_eq!(nes_forge::lua_escape("a\\b\"c\nd\re\0f"), "a\\\\b\\\"c\\nd\\re\\000f");
-    assert_eq!(nes_forge::dbg_path_for(Path::new("foo/game.nes")), Some(PathBuf::from("foo/game.dbg")));
-    assert_eq!(nes_forge::dbg_path_for(Path::new("foo/.nes")), Some(PathBuf::from("foo/.nes.dbg")));
-    assert_eq!(nes_forge::dbg_path_for(Path::new("/")), None);
+    assert_eq!(makenes::lua_escape("a\\b\"c\nd\re\0f"), "a\\\\b\\\"c\\nd\\re\\000f");
+    assert_eq!(makenes::dbg_path_for(Path::new("foo/game.nes")), Some(PathBuf::from("foo/game.dbg")));
+    assert_eq!(makenes::dbg_path_for(Path::new("foo/.nes")), Some(PathBuf::from("foo/.nes.dbg")));
+    assert_eq!(makenes::dbg_path_for(Path::new("/")), None);
     let small_txt = dir.join("small.txt");
     fs::write(&small_txt, "hello").unwrap();
-    assert_eq!(nes_forge::read_text_bounded(&small_txt, 5).unwrap(), "hello");
-    assert!(nes_forge::read_text_bounded(&small_txt, 4).is_err());
-    assert!(nes_forge::read_text_bounded(&dir.join("missing.txt"), 10).is_err());
+    assert_eq!(makenes::read_text_bounded(&small_txt, 5).unwrap(), "hello");
+    assert!(makenes::read_text_bounded(&small_txt, 4).is_err());
+    assert!(makenes::read_text_bounded(&dir.join("missing.txt"), 10).is_err());
 
     // parse_dbg_symbols missing val=0x, validate_static without PALETTES, unknown metric key, failed markdown without screenshot.
     assert!(validate::parse_dbg_symbols("sym\tname=\"ONLY_NAME\"\n").is_empty());
@@ -183,7 +183,7 @@ fn validate_helpers_and_edge_cases() {
     // Grounded jumping still works with either of the optional assistance windows disabled.
     for (coyote, buffer) in [(0, 6), (6, 0), (0, 0)] {
         let mut tuned = sp.clone();
-        tuned.rules = Some(nes_forge::rules::GameRules {
+        tuned.rules = Some(makenes::rules::GameRules {
             coyote_frames: Some(coyote), jump_buffer_frames: Some(buffer), ..Default::default()
         });
         let tuned_rom = build::build_rom(&tuned, None, None).unwrap();
@@ -231,7 +231,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "id": 1,
             "method": "tools/call",
             "params": {
-                "name": "nes_forge_build",
+                "name": "makenes_build",
                 "arguments": { "spec": sp, "output": "m.nes" }
             }
         })
@@ -251,7 +251,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "id": 2,
             "method": "tools/call",
             "params": {
-                "name": "nes_forge_build",
+                "name": "makenes_build",
                 "arguments": { "idea": "cat", "output": "is_dir" }
             }
         })
@@ -270,7 +270,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "id": 3,
             "method": "tools/call",
             "params": {
-                "name": "nes_forge_build",
+                "name": "makenes_build",
                 "arguments": { "spec": bad_sp, "output": "m.nes" }
             }
         })
@@ -287,7 +287,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "id": 4,
             "method": "tools/call",
             "params": {
-                "name": "nes_forge_validate",
+                "name": "makenes_validate",
                 "arguments": { "rom": "m.nes", "dbg": "m.dbg", "genre": "platformer", "screenshot": "m.png", "strict": true }
             }
         })
@@ -305,7 +305,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "id": 5,
             "method": "tools/call",
             "params": {
-                "name": "nes_forge_validate",
+                "name": "makenes_validate",
                 "arguments": { "rom": "missing.nes" }
             }
         })
@@ -322,7 +322,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "id": 6,
             "method": "tools/call",
             "params": {
-                "name": "nes_forge_preview",
+                "name": "makenes_preview",
                 "arguments": { "rom": "m.nes", "output": "m.gif", "format": "gif", "genre": "platformer", "frames": 3 }
             }
         })
@@ -332,7 +332,7 @@ fn mcp_extra_branches_and_binary_stdio() {
     .unwrap();
     assert!(r_pg.contains("image/gif") && gif_path.is_file());
     let r_po = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"nes_forge_preview",
+        &json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"makenes_preview",
             "arguments":{"rom":"m.nes","output":"m2.gif","format":"gif","genre":"platformer","frames":3,"inline_image":false}}})
         .to_string(),
         &dir,
@@ -345,7 +345,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "id": 7,
             "method": "tools/call",
             "params": {
-                "name": "nes_forge_preview",
+                "name": "makenes_preview",
                 "arguments": { "rom": "missing.nes", "output": "x.png" }
             }
         })
@@ -372,12 +372,12 @@ fn mcp_extra_branches_and_binary_stdio() {
     assert!(mcp::resolve_in_root(&dir, &rom_path.to_string_lossy(), true).is_ok());
 
     for (tool, args) in [
-        ("nes_forge_build", json!({"idea": "cat", "output": "../out.nes"})),
-        ("nes_forge_validate", json!({"rom": "m.nes", "dbg": "../bad.dbg"})),
-        ("nes_forge_validate", json!({"rom": "m.nes", "screenshot": "../bad.png"})),
-        ("nes_forge_validate", json!({"rom": "is_dir", "genre": "platformer"})),
-        ("nes_forge_preview", json!({"rom": "m.nes", "output": "../bad.png"})),
-        ("nes_forge_preview", json!({"rom": "is_dir", "output": "dir_prev.png", "genre": "platformer"})),
+        ("makenes_build", json!({"idea": "cat", "output": "../out.nes"})),
+        ("makenes_validate", json!({"rom": "m.nes", "dbg": "../bad.dbg"})),
+        ("makenes_validate", json!({"rom": "m.nes", "screenshot": "../bad.png"})),
+        ("makenes_validate", json!({"rom": "is_dir", "genre": "platformer"})),
+        ("makenes_preview", json!({"rom": "m.nes", "output": "../bad.png"})),
+        ("makenes_preview", json!({"rom": "is_dir", "output": "dir_prev.png", "genre": "platformer"})),
     ] {
         let resp = mcp::handle_line_in_root(
             &json!({"jsonrpc":"2.0","id":99,"method":"tools/call","params":{"name":tool,"arguments":args}}).to_string(),
@@ -392,7 +392,7 @@ fn mcp_extra_branches_and_binary_stdio() {
     {
         std::os::unix::fs::symlink("/tmp/no_dbg_write", dir.join("sym.dbg")).unwrap();
         let resp = mcp::handle_line_in_root(
-            &json!({"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","output":"sym.nes"}}}).to_string(),
+            &json!({"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"cat","output":"sym.nes"}}}).to_string(),
             &dir,
         )
         .unwrap();
@@ -401,7 +401,7 @@ fn mcp_extra_branches_and_binary_stdio() {
 
     // tools/call without arguments field + CWD wrappers.
     let r_noargs = mcp::handle_line(
-        &json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"nes_forge_plan"}}).to_string(),
+        &json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"makenes_plan"}}).to_string(),
     )
     .unwrap();
     assert!(r_noargs.contains("\"isError\":true"));
@@ -421,15 +421,15 @@ fn mcp_extra_branches_and_binary_stdio() {
     assert!(mcp::serve_in_root_with_limit(&mut Cursor::new(b"\xFF\xFE\n".as_slice()), &mut ok_out, &dir, 64).is_err());
     assert!(mcp::serve_in_root_with_limit(&mut Cursor::new(b"\xFF\xFE".as_slice()), &mut ok_out, &dir, 64).is_err());
 
-    // Spawn real `nes-forge mcp --root <dir>` and `nes-forge mcp` binaries and verify full MCP lifecycle.
-    let bin = env!("CARGO_BIN_EXE_nes-forge");
+    // Spawn real `makenes mcp --root <dir>` and `makenes mcp` binaries and verify full MCP lifecycle.
+    let bin = env!("CARGO_BIN_EXE_makenes");
     let session = concat!(
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}}}\n",
         "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}\n",
         "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n",
         "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}\n",
-        "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"nes_forge_plan\",\"arguments\":{\"idea\":\"cat\"}}}\n",
-        "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"nes_forge_validate\",\"arguments\":{}}}\n",
+        "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"makenes_plan\",\"arguments\":{\"idea\":\"cat\"}}}\n",
+        "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"makenes_validate\",\"arguments\":{}}}\n",
         "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"ping\"}\n"
     );
     for args in [vec!["mcp", "--root", dir.to_str().unwrap()], vec!["mcp"]] {
@@ -445,7 +445,7 @@ fn mcp_extra_branches_and_binary_stdio() {
         let stdout = String::from_utf8_lossy(&out.stdout);
         assert!(stdout.contains("\"supportedVersions\""));
         assert!(stdout.contains("\"protocolVersion\":\"2025-11-25\""));
-        assert!(stdout.contains("\"nes_forge_build\""));
+        assert!(stdout.contains("\"makenes_build\""));
         assert!(stdout.contains("\"isError\":false"));
         assert!(stdout.contains("\"isError\":true"));
         assert!(stdout.contains("\"result\":{}"));
@@ -466,58 +466,58 @@ fn cli_remaining_branches_and_exit_failure() {
     fs::write(&good_spec, serde_json::to_string(&spec::GameSpec::default()).unwrap()).unwrap();
 
     // Parse error, missing read, unwritable parent, write-to-dir, bad spec JSON.
-    assert!(cli::run_args(&os(&["nes-forge", "--bad-flag"])).is_err());
-    assert!(cli::run_args(&os(&["nes-forge", "validate", "x.nes", "--dbg", dir.join("missing.dbg").to_str().unwrap()])).is_err());
-    assert!(cli::run_args(&os(&["nes-forge", "plan", "--idea", "cat", "-o", "/dev/null/sub/x.json"])).is_err());
-    assert!(cli::run_args(&os(&["nes-forge", "plan", "--idea", "cat", "-o", dir.to_str().unwrap()])).is_err());
-    assert!(cli::run_args(&os(&["nes-forge", "build", "--spec", bad_spec.to_str().unwrap()])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "--bad-flag"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "validate", "x.nes", "--dbg", dir.join("missing.dbg").to_str().unwrap()])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "plan", "--idea", "cat", "-o", "/dev/null/sub/x.json"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "plan", "--idea", "cat", "-o", dir.to_str().unwrap()])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "build", "--spec", bad_spec.to_str().unwrap()])).is_err());
 
     // Single-segment filename (ensure_parent empty parent branch), immediately cleaned up.
-    let rel = format!("nes_forge_rel_{}.json", std::process::id());
-    assert!(cli::run_args(&os(&["nes-forge", "plan", "--idea", "cat", "-o", &rel])).unwrap());
+    let rel = format!("makenes_rel_{}.json", std::process::id());
+    assert!(cli::run_args(&os(&["makenes", "plan", "--idea", "cat", "-o", &rel])).unwrap());
     let _ = fs::remove_file(&rel);
 
     // Build via --spec without --seed and with --validate without --report.
     let sp_rom = dir.join("sp.nes");
     assert!(cli::run_args(&os(&[
-        "nes-forge", "build", "--spec", good_spec.to_str().unwrap(),
+        "makenes", "build", "--spec", good_spec.to_str().unwrap(),
         "-o", sp_rom.to_str().unwrap(), "--strict",
     ]))
     .unwrap());
     assert!(dir.join("sp.dbg").is_file());
-    assert!(cli::run_args(&os(&["nes-forge", "validate", sp_rom.to_str().unwrap(), "--strict"])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "validate", sp_rom.to_str().unwrap(), "--strict"])).unwrap());
 
     // Build via --idea with notes (6 levels -> unrom512), auto-emitting m30.dbg, plus top-down genre override.
     assert!(cli::run_args(&os(&[
-        "nes-forge", "build", "--idea", "platformer with a cat 6 levels", "-o", m30_rom.to_str().unwrap(),
+        "makenes", "build", "--idea", "platformer with a cat 6 levels", "-o", m30_rom.to_str().unwrap(),
     ]))
     .unwrap());
     assert!(m30_dbg.is_file());
 
     assert!(cli::run_args(&os(&[
-        "nes-forge", "build", "--idea", "cat", "--genre", "top-down", "-o", td_rom.to_str().unwrap(), "--validate",
+        "makenes", "build", "--idea", "cat", "--genre", "top-down", "-o", td_rom.to_str().unwrap(), "--validate",
     ]))
     .unwrap());
     let sh_rom = dir.join("sh.nes");
     assert!(cli::run_args(&os(&[
-        "nes-forge", "build", "--idea", "space shmup shooter with a ship", "-o", sh_rom.to_str().unwrap(), "--validate",
+        "makenes", "build", "--idea", "space shmup shooter with a ship", "-o", sh_rom.to_str().unwrap(), "--validate",
     ]))
     .unwrap());
 
     // Flash with --dbg and PowerPak + Mapper 30 returns Ok(false) -> ExitCode::FAILURE in main.rs.
     assert!(!cli::run_args(&os(&[
-        "nes-forge", "flash", m30_rom.to_str().unwrap(), "--dbg", m30_dbg.to_str().unwrap(), "--target", "powerpak",
+        "makenes", "flash", m30_rom.to_str().unwrap(), "--dbg", m30_dbg.to_str().unwrap(), "--target", "powerpak",
     ]))
     .unwrap());
     // Flash without .dbg warns honestly.
     let nodbg_rom = dir.join("nodbg.nes");
     fs::copy(&m30_rom, &nodbg_rom).unwrap();
     assert!(!cli::run_args(&os(&[
-        "nes-forge", "flash", nodbg_rom.to_str().unwrap(), "--target", "powerpak",
+        "makenes", "flash", nodbg_rom.to_str().unwrap(), "--target", "powerpak",
     ]))
     .unwrap());
 
-    let bin = env!("CARGO_BIN_EXE_nes-forge");
+    let bin = env!("CARGO_BIN_EXE_makenes");
     let st = Command::new(bin)
         .args(["flash", m30_rom.to_str().unwrap(), "--target", "powerpak"])
         .status()
@@ -648,7 +648,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     assert_eq!(level::Level::parse_for_genre(td_ascii, "top-down").unwrap().ents.len(), 2);
 
     // 2x2 top-down grid (64 cols) with open seam between col 31 & 32 AND open north/south doorways.
-    let mut g2d = vec![[nes_forge::art::TD_WALL; level::ROWS]; 64];
+    let mut g2d = vec![[makenes::art::TD_WALL; level::ROWS]; 64];
     for col in &mut g2d {
         for cell in &mut col[1..14] {
             *cell = 0;
@@ -660,11 +660,11 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     g2d[39][0] = 0;
     g2d[23][14] = 0;
     g2d[55][0] = 0;
-    g2d[58][7] = nes_forge::art::TD_EXIT;
+    g2d[58][7] = makenes::art::TD_EXIT;
     let lv2d = level::Level { grid: g2d.clone(), ents: vec![], start: (3, 7) };
     assert!(level::lint_topdown_with_rooms(&lv2d, 0, Some(2)).is_empty());
     // Also traverse south-to-north (room 2 -> room 0) and cover room 1 -> room 3 transition.
-    g2d[5][7] = nes_forge::art::TD_EXIT;
+    g2d[5][7] = makenes::art::TD_EXIT;
     let lv2d_north = level::Level { grid: g2d, ents: vec![], start: (39, 7) };
     assert!(level::lint_topdown_with_rooms(&lv2d_north, 0, Some(2)).is_empty());
 
@@ -759,64 +759,64 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     fs::write(&fail_rp, r#"{"frames":30,"expect":{"min_score":9999}}"#).unwrap();
 
     assert!(cli::run_args(&os(&[
-        "nes-forge", "build", "--idea", "cat platformer", "--music", bad_music_path.to_str().unwrap(),
+        "makenes", "build", "--idea", "cat platformer", "--music", bad_music_path.to_str().unwrap(),
         "-o", cli_rom.to_str().unwrap(),
     ]))
     .is_err());
     assert!(cli::run_args(&os(&[
-        "nes-forge", "build", "--idea", "cat platformer", "--music", music_path.to_str().unwrap(),
+        "makenes", "build", "--idea", "cat platformer", "--music", music_path.to_str().unwrap(),
         "--replay", pass_rp.to_str().unwrap(), "-o", cli_rom.to_str().unwrap(),
     ]))
     .unwrap());
     assert!(!cli::run_args(&os(&[
-        "nes-forge", "build", "--idea", "cat platformer", "--music", music_path.to_str().unwrap(),
+        "makenes", "build", "--idea", "cat platformer", "--music", music_path.to_str().unwrap(),
         "--replay", fail_rp.to_str().unwrap(), "-o", cli_rom.to_str().unwrap(),
     ]))
     .unwrap());
     assert!(cli::run_args(&os(&[
-        "nes-forge", "validate", cli_rom.to_str().unwrap(), "--genre", "platformer",
+        "makenes", "validate", cli_rom.to_str().unwrap(), "--genre", "platformer",
         "--replay", pass_rp.to_str().unwrap(),
     ]))
     .unwrap());
     assert!(!cli::run_args(&os(&[
-        "nes-forge", "validate", cli_rom.to_str().unwrap(), "--genre", "platformer",
+        "makenes", "validate", cli_rom.to_str().unwrap(), "--genre", "platformer",
         "--replay", fail_rp.to_str().unwrap(),
     ]))
     .unwrap());
 
     // 6. src/mcp.rs: music (ok + invalid JSON + escape err) and replay (pass + fail + err).
     let r_bm_ok = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","music":"music.json","output":"mcp_m.nes"}}}).to_string(),
+        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"cat","music":"music.json","output":"mcp_m.nes"}}}).to_string(),
         &dir,
     )
     .unwrap();
     assert!(r_bm_ok.contains("\"isError\":false"), "{r_bm_ok}");
     let r_bm_bad = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","music":"bad_music.json","output":"mcp_m3.nes"}}}).to_string(),
+        &json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"cat","music":"bad_music.json","output":"mcp_m3.nes"}}}).to_string(),
         &dir,
     )
     .unwrap();
     assert!(r_bm_bad.contains("\"isError\":true"), "{r_bm_bad}");
     let r_bm_err = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","music":"../nope.json","output":"mcp_m2.nes"}}}).to_string(),
+        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"makenes_build","arguments":{"idea":"cat","music":"../nope.json","output":"mcp_m2.nes"}}}).to_string(),
         &dir,
     )
     .unwrap();
     assert!(r_bm_err.contains("\"isError\":true"), "{r_bm_err}");
     let r_vr_ok = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"mcp_m.nes","replay":"pass_replay.json"}}}).to_string(),
+        &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"mcp_m.nes","replay":"pass_replay.json"}}}).to_string(),
         &dir,
     )
     .unwrap();
     assert!(r_vr_ok.contains("\"isError\":false") && r_vr_ok.contains("emu_replay"), "{r_vr_ok}");
     let r_vr_fail = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"mcp_m.nes","replay":"fail_replay.json"}}}).to_string(),
+        &json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"mcp_m.nes","replay":"fail_replay.json"}}}).to_string(),
         &dir,
     )
     .unwrap();
     assert!(r_vr_fail.contains("\\\"passed\\\":false") || r_vr_fail.contains("\"passed\":false"), "{r_vr_fail}");
     let r_vr_err = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"mcp_m.nes","replay":"../nope.json"}}}).to_string(),
+        &json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"mcp_m.nes","replay":"../nope.json"}}}).to_string(),
         &dir,
     )
     .unwrap();
@@ -1104,7 +1104,7 @@ fn showcase_games_regression() {
         let rom_out = dir.join(format!("{name}.nes"));
 
         let mut args: Vec<String> = vec![
-            "nes-forge".into(),
+            "makenes".into(),
             "build".into(),
             "--spec".into(),
             spec_path.to_str().unwrap().into(),
@@ -1172,7 +1172,7 @@ fn milestone1_qa_strip_and_commit_coverage() {
     fs::write(&rp_path, serde_json::to_string(&rp_ok).unwrap()).unwrap();
     let strip_path = dir.join("strip.png");
     let cli_ok = cli::run_args(&[
-        OsString::from("nes-forge"),
+        OsString::from("makenes"),
         OsString::from("preview"),
         rom.clone().into_os_string(),
         OsString::from("-o"),
@@ -1189,10 +1189,10 @@ fn milestone1_qa_strip_and_commit_coverage() {
     .unwrap();
     assert!(cli_ok && strip_path.is_file());
 
-    // CLI validate --commit + MCP nes_forge_preview with strip & replay (ok + bad replay).
+    // CLI validate --commit + MCP makenes_preview with strip & replay (ok + bad replay).
     let rep_path = dir.join("val.md");
     let val_ok = cli::run_args(&[
-        OsString::from("nes-forge"),
+        OsString::from("makenes"),
         OsString::from("validate"),
         rom.clone().into_os_string(),
         OsString::from("--genre"),
@@ -1207,13 +1207,13 @@ fn milestone1_qa_strip_and_commit_coverage() {
     assert!(fs::read_to_string(&rep_path).unwrap().contains("Commit: `deadbeef`"));
 
     let mcp_ok = mcp::handle_line_in_root(
-        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"p.nes","output":"mcp_strip.png","format":"strip","replay":"rp.json","frames":4}}}"#,
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"makenes_preview","arguments":{"rom":"p.nes","output":"mcp_strip.png","format":"strip","replay":"rp.json","frames":4}}}"#,
         &dir,
     )
     .unwrap();
     assert!(mcp_ok.contains("\"isError\":false"), "{mcp_ok}");
     let mcp_bad = mcp::handle_line_in_root(
-        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"p.nes","output":"bad.png","format":"strip","replay":"missing.json"}}}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"makenes_preview","arguments":{"rom":"p.nes","output":"bad.png","format":"strip","replay":"missing.json"}}}"#,
         &dir,
     )
     .unwrap();
@@ -1221,7 +1221,7 @@ fn milestone1_qa_strip_and_commit_coverage() {
 
     // Bad replay file error in CLI preview.
     assert!(cli::run_args(&[
-        OsString::from("nes-forge"),
+        OsString::from("makenes"),
         OsString::from("preview"),
         rom.into_os_string(),
         OsString::from("-o"),
@@ -1318,13 +1318,13 @@ fn stage_c_sports_coverage() {
 
     // 6. MCP preview tool accepts football and basketball genres.
     let mcp_fb = mcp::handle_line_in_root(
-        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"football.nes","output":"mcp_fb.png","format":"png","genre":"football","frames":1}}}"#,
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"makenes_preview","arguments":{"rom":"football.nes","output":"mcp_fb.png","format":"png","genre":"football","frames":1}}}"#,
         &dir,
     )
     .unwrap();
     assert!(mcp_fb.contains("\"isError\":false"), "{mcp_fb}");
     let mcp_bb = mcp::handle_line_in_root(
-        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"basketball.nes","output":"mcp_bb.png","format":"png","genre":"basketball","frames":1}}}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"makenes_preview","arguments":{"rom":"basketball.nes","output":"mcp_bb.png","format":"png","genre":"basketball","frames":1}}}"#,
         &dir,
     )
     .unwrap();
@@ -1353,8 +1353,8 @@ fn security_and_hardening_coverage() {
     // Bounded reads.
     let big = dir.join("big.bin");
     fs::write(&big, [0u8; 64]).unwrap();
-    assert!(nes_forge::read_bytes_bounded(&big, 16).unwrap_err().contains("exceeds size limit"));
-    assert_eq!(nes_forge::read_bytes_bounded(&big, 64).unwrap().len(), 64);
+    assert!(makenes::read_bytes_bounded(&big, 16).unwrap_err().contains("exceeds size limit"));
+    assert_eq!(makenes::read_bytes_bounded(&big, 64).unwrap().len(), 64);
 
     // assets/ child symlink that points outside the sandbox is rejected.
     let assets = dir.join("assets");
@@ -1362,7 +1362,7 @@ fn security_and_hardening_coverage() {
     fs::write(outside.join("p.png"), b"x").unwrap();
     symlink(outside.join("p.png"), assets.join("player.png")).unwrap();
     let resp = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_build",
+        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"makenes_build",
             "arguments":{"idea":"cat platformer","output":"a.nes","assets":"assets"}}})
         .to_string(),
         &dir,
@@ -1373,7 +1373,7 @@ fn security_and_hardening_coverage() {
     // An assets dir with no PNG children walks the whole child loop.
     fs::create_dir_all(dir.join("assets_empty")).unwrap();
     let _ = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_build",
+        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"makenes_build",
             "arguments":{"idea":"cat platformer","output":"b.nes","assets":"assets_empty"}}})
         .to_string(),
         &dir,
@@ -1394,8 +1394,8 @@ fn security_and_hardening_coverage() {
     // Mismatched or empty frames are rejected by the encoders.
     let a = dir.join("a.png");
     let b = dir.join("b.png");
-    nes_forge::art_gen::write_preview_png(&a, 2, 2, &[[0, 0, 0, 255]; 4], 1).unwrap();
-    nes_forge::art_gen::write_preview_png(&b, 4, 4, &[[0, 0, 0, 255]; 16], 1).unwrap();
+    makenes::art_gen::write_preview_png(&a, 2, 2, &[[0, 0, 0, 255]; 4], 1).unwrap();
+    makenes::art_gen::write_preview_png(&b, 4, 4, &[[0, 0, 0, 255]; 16], 1).unwrap();
     let mut sink = Vec::new();
     assert!(preview::encode_gif_to(&[], &mut sink).is_err());
     assert!(preview::encode_gif_to(&[a.clone(), b.clone()], &mut sink).is_err());
@@ -1403,14 +1403,14 @@ fn security_and_hardening_coverage() {
 
     // CLI art: bad frame count and illegal backdrop.
     let png = dir.join("sheet.png");
-    nes_forge::art_gen::write_preview_png(&png, 4, 4, &[[0, 0, 0, 255]; 16], 1).unwrap();
-    assert!(cli::run_args(&os(&["nes-forge", "art", png.to_str().unwrap(), "--audit-only", "--frames", "99"])).is_err());
-    assert!(cli::run_args(&os(&["nes-forge", "art", png.to_str().unwrap(), "-o", dir.join("o.png").to_str().unwrap(), "--backdrop", "0X0D"])).is_err());
+    makenes::art_gen::write_preview_png(&png, 4, 4, &[[0, 0, 0, 255]; 16], 1).unwrap();
+    assert!(cli::run_args(&os(&["makenes", "art", png.to_str().unwrap(), "--audit-only", "--frames", "99"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "art", png.to_str().unwrap(), "-o", dir.join("o.png").to_str().unwrap(), "--backdrop", "0X0D"])).is_err());
 }
 
 #[test]
 fn engines_story_level_art_and_rules_coverage() {
-    use nes_forge::{art, chr, rules};
+    use makenes::{art, chr, rules};
     let dir = tmp_dir("engines");
 
     // 1. Rules engine: validation bounds, presets, BCD, config.inc emission, and ROM build.
@@ -1694,8 +1694,8 @@ fn engines_story_level_art_and_rules_coverage() {
             px[y * 32 + (x + 8)] = [255, 255, 255, 255]; // duplicate of tile (0,0)
         }
     }
-    nes_forge::art_gen::write_preview_png(&sa_dir.join("title.png"), 32, 16, &px, 1).unwrap();
-    nes_forge::art_gen::write_preview_png(&sa_dir.join("ending.png"), 32, 16, &px, 1).unwrap();
+    makenes::art_gen::write_preview_png(&sa_dir.join("title.png"), 32, 16, &px, 1).unwrap();
+    makenes::art_gen::write_preview_png(&sa_dir.join("ending.png"), 32, 16, &px, 1).unwrap();
     let ov = png_import::load_assets(&sa_dir, 0x0F).unwrap();
     assert!(ov.title_art.is_some() && ov.ending_art.is_some());
     assert_eq!(ov.title_art.as_ref().unwrap().tiles.len(), 1);
@@ -1704,7 +1704,7 @@ fn engines_story_level_art_and_rules_coverage() {
     assert_eq!(chr_ov.ending_art_h, 2);
     // Bad dimensions.
     let bad_dim = dir.join("bad_dim.png");
-    nes_forge::art_gen::write_preview_png(&bad_dim, 10, 8, &[[0, 0, 0, 255]; 80], 1).unwrap();
+    makenes::art_gen::write_preview_png(&bad_dim, 10, 8, &[[0, 0, 0, 255]; 80], 1).unwrap();
     assert!(png_import::import_screen_art(&bad_dim, 0x0F).is_err());
     // Too many unique tiles (> 48 in a 128x32 = 64-tile PNG).
     let mut many = vec![[0u8, 0, 0, 255]; 128 * 32];
@@ -1720,41 +1720,41 @@ fn engines_story_level_art_and_rules_coverage() {
         }
     }
     let too_many = dir.join("too_many.png");
-    nes_forge::art_gen::write_preview_png(&too_many, 128, 32, &many, 1).unwrap();
+    makenes::art_gen::write_preview_png(&too_many, 128, 32, &many, 1).unwrap();
     assert!(png_import::import_screen_art(&too_many, 0x0F).unwrap_err().contains("more than 48"));
 
     // 5. CLI `story` and `level` subcommands.
     assert!(cli::run_args(&os(&[
-        "nes-forge", "story", "--wrap",
+        "makenes", "story", "--wrap",
         "WELCOME, HERO? TAKE THE IRON KEY IN THIS HALL AND OPEN THE EAST GATE TO FACE THE LORD!"
     ])).unwrap());
     let tmpl_out = dir.join("tmpl.json");
-    assert!(cli::run_args(&os(&["nes-forge", "story", "--template", "top-down", "--levels", "2"])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "story", "--template", "shmup", "--levels", "2", "-o", tmpl_out.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "story", "--template", "top-down", "--levels", "2"])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "story", "--template", "shmup", "--levels", "2", "-o", tmpl_out.to_str().unwrap()])).unwrap());
     assert!(tmpl_out.exists());
-    assert!(cli::run_args(&os(&["nes-forge", "story"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "story"])).is_err());
     let good_spec_p = dir.join("good_spec.json");
     let bad_spec_p = dir.join("bad_spec.json");
     let junk_spec_p = dir.join("junk_spec.json");
     fs::write(&good_spec_p, serde_json::to_string(&intro_sp).unwrap()).unwrap();
     fs::write(&bad_spec_p, serde_json::to_string(&sp).unwrap()).unwrap();
     fs::write(&junk_spec_p, "{not json").unwrap();
-    assert!(cli::run_args(&os(&["nes-forge", "story", "--spec", good_spec_p.to_str().unwrap()])).unwrap());
-    assert!(!cli::run_args(&os(&["nes-forge", "story", "--spec", bad_spec_p.to_str().unwrap()])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "story", "--spec", junk_spec_p.to_str().unwrap()])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "story", "--spec", good_spec_p.to_str().unwrap()])).unwrap());
+    assert!(!cli::run_args(&os(&["makenes", "story", "--spec", bad_spec_p.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "story", "--spec", junk_spec_p.to_str().unwrap()])).is_err());
 
     let lvl_txt = dir.join("gen_lv.txt");
     let lvl_json = dir.join("gen_lv.json");
-    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "platformer", "--levels", "2", "--screens", "2", "-o", lvl_txt.to_str().unwrap()])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "racing", "--levels", "2", "--format", "json", "-o", lvl_json.to_str().unwrap()])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "fighting", "--levels", "1"])).unwrap());
-    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "platformer", "--format", "xml"])).is_err());
-    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "platformer", "--lint", lvl_txt.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "level", "--genre", "platformer", "--levels", "2", "--screens", "2", "-o", lvl_txt.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "level", "--genre", "racing", "--levels", "2", "--format", "json", "-o", lvl_json.to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "level", "--genre", "fighting", "--levels", "1"])).unwrap());
+    assert!(cli::run_args(&os(&["makenes", "level", "--genre", "platformer", "--format", "xml"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "level", "--genre", "platformer", "--lint", lvl_txt.to_str().unwrap()])).unwrap());
     let bad_lvl = dir.join("bad_lv.txt");
     fs::write(&bad_lvl, level::Level::generate_fighting(0, 0).to_ascii("fighting").replace('#', ".")).unwrap();
-    assert!(!cli::run_args(&os(&["nes-forge", "level", "--genre", "fighting", "--lint", bad_lvl.to_str().unwrap()])).unwrap());
+    assert!(!cli::run_args(&os(&["makenes", "level", "--genre", "fighting", "--lint", bad_lvl.to_str().unwrap()])).unwrap());
 
-    // 6. MCP nes_forge_build surfaces non-empty level_issues and story_issues.
+    // 6. MCP makenes_build surfaces non-empty level_issues and story_issues.
     let mcp_root = dir.join("mcp_issues");
     fs::create_dir_all(&mcp_root).unwrap();
     let mut issue_sp = spec::plan("cat platformer", Some(2));
@@ -1769,7 +1769,7 @@ fn engines_story_level_art_and_rules_coverage() {
     fs::write(mcp_root.join("sp.json"), serde_json::to_string(&mcp_bad).unwrap()).unwrap();
     let mcp_bad_val = serde_json::to_value(&mcp_bad).unwrap();
     let resp = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nes_forge_build",
+        &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"makenes_build",
             "arguments":{"spec":mcp_bad_val,"levels":"lv.txt","output":"out.nes"}}})
         .to_string(),
         &mcp_root,
@@ -1784,7 +1784,7 @@ fn engines_story_level_art_and_rules_coverage() {
     unreach.push_str("################\n");
     fs::write(mcp_root.join("lv2.txt"), unreach).unwrap();
     let resp2 = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nes_forge_build",
+        &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"makenes_build",
             "arguments":{"spec":mcp_bad_val,"levels":"lv2.txt","output":"out2.nes"}}})
         .to_string(),
         &mcp_root,
@@ -1795,7 +1795,7 @@ fn engines_story_level_art_and_rules_coverage() {
 
 #[test]
 fn audit_fixes_regression_and_coverage() {
-    use nes_forge::{art, palette, rules};
+    use makenes::{art, palette, rules};
 
     let dir = tmp_dir("audit_fixes");
     let mesen = validate::find_mesen().expect("Mesen 2 required");
@@ -1909,10 +1909,10 @@ fn audit_fixes_regression_and_coverage() {
     let _ = level::lint_levels_for_genre(&[oob_m], "platformer", None);
 
     // 6. CLI genre validation errors.
-    assert!(cli::run_args(&os(&["nes-forge", "story", "--template", "badgenre"])).is_err());
-    assert!(cli::run_args(&os(&["nes-forge", "level", "--genre", "badgenre"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "story", "--template", "badgenre"])).is_err());
+    assert!(cli::run_args(&os(&["makenes", "level", "--genre", "badgenre"])).is_err());
 
-    // 7. MCP nes_forge_story and nes_forge_level full branch coverage.
+    // 7. MCP makenes_story and makenes_level full branch coverage.
     let mcp_root = dir.join("mcp");
     fs::create_dir_all(&mcp_root).unwrap();
     let call_mcp = |name: &str, args: serde_json::Value| -> String {
@@ -1922,39 +1922,39 @@ fn audit_fixes_regression_and_coverage() {
         )
         .unwrap()
     };
-    let sw = call_mcp("nes_forge_story", json!({"wrap":"HELLO WORLD! OPEN THE NORTH GATE AND FIND THE IRON KEY TO DEFEAT THE SHADOW LORD IN THE FINAL HALL TODAY."}));
+    let sw = call_mcp("makenes_story", json!({"wrap":"HELLO WORLD! OPEN THE NORTH GATE AND FIND THE IRON KEY TO DEFEAT THE SHADOW LORD IN THE FINAL HALL TODAY."}));
     assert!(sw.contains("pages") && sw.contains("\\n"), "{sw}");
     let sw_outer: serde_json::Value = serde_json::from_str(&sw).unwrap();
     let sw_inner: serde_json::Value = serde_json::from_str(sw_outer["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(sw_inner["pages"].as_array().unwrap().len(), 2, "{sw_inner}");
-    assert!(call_mcp("nes_forge_story", json!({"wrap":"bad lowercase"})).contains("\"isError\":true"));
-    assert!(call_mcp("nes_forge_story", json!({"template":"top-down","levels":2})).contains("dialogues"));
-    assert!(call_mcp("nes_forge_story", json!({"template":"nope"})).contains("\"isError\":true"));
-    assert!(call_mcp("nes_forge_story", json!({})).contains("\"isError\":true"));
-    assert!(call_mcp("nes_forge_story", json!({"spec":"not-an-object"})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_story", json!({"wrap":"bad lowercase"})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_story", json!({"template":"top-down","levels":2})).contains("dialogues"));
+    assert!(call_mcp("makenes_story", json!({"template":"nope"})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_story", json!({})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_story", json!({"spec":"not-an-object"})).contains("\"isError\":true"));
     let mut bad_val_sp = spec::plan("cat platformer", Some(2));
     bad_val_sp.title = "bad lowercase title".into();
-    assert!(call_mcp("nes_forge_story", json!({"spec": bad_val_sp})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_story", json!({"spec": bad_val_sp})).contains("\"isError\":true"));
     let clean_sp = spec::plan("cat platformer", Some(2));
-    assert!(call_mcp("nes_forge_story", json!({"spec": clean_sp})).contains("\\\"passed\\\":true"));
-    assert!(call_mcp("nes_forge_story", json!({"spec": g_sp})).contains("\\\"passed\\\":false"));
+    assert!(call_mcp("makenes_story", json!({"spec": clean_sp})).contains("\\\"passed\\\":true"));
+    assert!(call_mcp("makenes_story", json!({"spec": g_sp})).contains("\\\"passed\\\":false"));
 
-    assert!(call_mcp("nes_forge_level", json!({"genre":"nope"})).contains("\"isError\":true"));
-    let lv_def = call_mcp("nes_forge_level", json!({"levels":1,"screens":2,"seed":3,"room_cols":2}));
+    assert!(call_mcp("makenes_level", json!({"genre":"nope"})).contains("\"isError\":true"));
+    let lv_def = call_mcp("makenes_level", json!({"levels":1,"screens":2,"seed":3,"room_cols":2}));
     assert!(lv_def.contains("\\\"format\\\":\\\"txt\\\""), "{lv_def}");
-    let lv_json = call_mcp("nes_forge_level", json!({"genre":"racing","levels":1,"format":"json","output":"race.json"}));
+    let lv_json = call_mcp("makenes_level", json!({"genre":"racing","levels":1,"format":"json","output":"race.json"}));
     assert!(lv_json.contains("race.json") && mcp_root.join("race.json").is_file(), "{lv_json}");
-    assert!(call_mcp("nes_forge_level", json!({"genre":"platformer","format":"xml"})).contains("\"isError\":true"));
-    assert!(call_mcp("nes_forge_level", json!({"genre":"platformer","output":"../escape.txt"})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_level", json!({"genre":"platformer","format":"xml"})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_level", json!({"genre":"platformer","output":"../escape.txt"})).contains("\"isError\":true"));
     let blocker = mcp_root.join("blocker");
     fs::write(&blocker, "x").unwrap();
-    assert!(call_mcp("nes_forge_level", json!({"genre":"platformer","output":"blocker/sub.txt"})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_level", json!({"genre":"platformer","output":"blocker/sub.txt"})).contains("\"isError\":true"));
     fs::write(mcp_root.join("mp.txt"), &mp_txt).unwrap();
-    assert!(call_mcp("nes_forge_level", json!({"genre":"platformer","lint":"mp.txt"})).contains("\\\"passed\\\":true"));
+    assert!(call_mcp("makenes_level", json!({"genre":"platformer","lint":"mp.txt"})).contains("\\\"passed\\\":true"));
     fs::write(mcp_root.join("no_m.txt"), &no_m_txt).unwrap();
-    let bad_lint = call_mcp("nes_forge_level", json!({"genre":"platformer","lint":"no_m.txt"}));
+    let bad_lint = call_mcp("makenes_level", json!({"genre":"platformer","lint":"no_m.txt"}));
     assert!(bad_lint.contains("\\\"passed\\\":false") && bad_lint.contains("unreachable_exit"), "{bad_lint}");
-    assert!(call_mcp("nes_forge_level", json!({"genre":"platformer","lint":"missing.txt"})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_level", json!({"genre":"platformer","lint":"missing.txt"})).contains("\"isError\":true"));
 
     // 8. End-to-end Mesen 2 smoke builds for modified engine paths.
     let write_and_validate = |tag: &str, sp: &spec::GameSpec| -> (PathBuf, validate::ValidationReport) {
