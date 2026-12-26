@@ -169,6 +169,7 @@ Generate paced multi-stage ASCII or JSON level campaigns or lint existing level 
 cargo run -- level --genre platformer --levels 3 --screens 4 --seed 42 --format txt -o levels.txt
 cargo run -- level --genre top-down --levels 2 --screens 4 --format json -o levels.json
 cargo run -- level --genre racing --levels 4 --lint levels.txt
+cargo run -- level --spec game.json --lint levels.txt
 ```
 
 | Flag | Description |
@@ -176,7 +177,8 @@ cargo run -- level --genre racing --levels 4 --lint levels.txt
 | `--genre <NAME>` | Target genre (default `platformer`) |
 | `--levels <N>` | Number of stages to generate (`1..=16`, default `3`) |
 | `--screens <N>` | Screens per generated level (`2..=8`, default `4`) |
-| `--room-cols <N>` | Optional 2D room grid columns for `top-down` linting |
+| `--spec <FILE>` | Read genre, room columns and platformer jump physics from a validated GameSpec. Omit `--genre`. Generation still uses the level command's seed, count and size options. |
+| `--room-cols <N>` | Override 2D room grid columns for `top-down` linting |
 | `--seed <U64>` | Deterministic PRNG seed (default `1`) |
 | `--format <FMT>` | Output format: `txt` or `json` (default `txt`) |
 | `--lint <PATH>` | Parse and run `lint_levels_for_genre` on an existing level file |

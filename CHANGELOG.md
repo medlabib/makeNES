@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Derive platformer jump reach from the compiler's jump velocity and gravity settings. Support a GameSpec in CLI and MCP level linting.
 - Give both teams playable possessions in basketball and football. Add CPU drives, contested jumpers, shot-clock turnovers, match losses, team-aware HUDs and controller tests. Preserve airborne football passes across camera updates.
 - Run full three-stage controller campaigns for Hoop Dynasty and Gridiron Blitz alongside the short showcase replays.
 - Restore checksummed MMC3 stage checkpoints through an explicit title-screen B Continue action across all eight engines; START continues to start a new campaign. Save at actual stage entry and campaign victory.

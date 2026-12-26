@@ -24,7 +24,7 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 | `makenes_validate` | `rom` (plus `genre` when no `.dbg` allows inference) | Run static, CRT, visual, `emu_audio`, and headless Mesen 2 checks (optional `dbg`, `genre` enum, `replay`, `screenshot`, `strict` boolean) |
 | `makenes_preview` | `rom`, `output` (plus `genre` when no `.dbg` allows inference) | Capture PNG screenshot, animated GIF, or contact-sheet `strip` preview via Mesen 2 (optional `replay`) and return base64 image data. Optional `inline_image` (boolean) forces or suppresses the image. By default the image is omitted when it is larger than 32 KB, and the reply carries `image_omitted: true` plus the output path |
 | `makenes_story` | `spec`, `template`, or `wrap` | Lint a `GameSpec` story graph (`spec`), generate a multi-act starter template (`template`), or preview `26x3` word wrapping (`wrap`) |
-| `makenes_level` | `genre` (or `lint`) | Generate ASCII/JSON levels for any of the 8 genres or lint an existing level file inside `--root` (optional `output` writes inside `--root`) |
+| `makenes_level` | Optional `spec` object or `genre`, plus `lint` for an existing file | Generate ASCII/JSON levels for any of the 8 genres or lint an existing level file inside `--root` (optional `output` writes inside `--root`) |
 
 Tool results are compact JSON to keep token use low. Use `strict: true` to require runtime verification with makeNES debug symbols and fail on warnings. Replay JSON supports `inputs_p2` for the second controller.
 

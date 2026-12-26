@@ -111,6 +111,19 @@ pub fn to_bcd(v: u8) -> u8 {
     ((v / 10) << 4) | (v % 10)
 }
 
+/// Shared by the assembly emitter and the level reachability calculation.
+/// Returns gravity, signed 8.8 jump velocity bytes, and held-jump gravity.
+pub(crate) fn platformer_physics(r: &GameRules) -> (u8, u8, u8, u8) {
+    let grav = r.gravity.unwrap_or(0x50);
+    let (jump_hi, jump_lo, grav_hold) = match r.jump_power.as_deref().unwrap_or("normal") {
+        "low" => (0xFCu8, 0xC0u8, (grav / 2).max(0x18)),
+        "high" => (0xF9u8, 0x40u8, (grav / 2).max(0x18)),
+        "moon" => (0xFBu8, 0x80u8, 0x18u8),
+        _ => (0xFBu8, 0x80u8, (grav / 2).max(0x18)),
+    };
+    (grav, jump_hi, jump_lo, grav_hold)
+}
+
 /// Emit `config.inc` constants for the game engine's physics, pacing, and rules.
 pub fn emit_rules_config(spec: &GameSpec) -> String {
     let r = spec.rules.clone().unwrap_or_default();
@@ -123,13 +136,7 @@ pub fn emit_rules_config(spec: &GameSpec) -> String {
     let lives = r.lives.unwrap_or(def_lives);
     let hp = r.player_hp.unwrap_or(def_hp);
     let win_score = r.win_score_thousands.unwrap_or(0);
-    let grav = r.gravity.unwrap_or(0x50);
-    let (jump_hi, jump_lo, grav_hold) = match r.jump_power.as_deref().unwrap_or("normal") {
-        "low" => (0xFCu8, 0xC0u8, (grav / 2).max(0x18)),
-        "high" => (0xF9u8, 0x40u8, (grav / 2).max(0x18)),
-        "moon" => (0xFBu8, 0x80u8, 0x18u8),
-        _ => (0xFBu8, 0x80u8, (grav / 2).max(0x18)),
-    };
+    let (grav, jump_hi, jump_lo, grav_hold) = platformer_physics(&r);
     let coyote = r.coyote_frames.unwrap_or(6);
     let jbuf = r.jump_buffer_frames.unwrap_or(6);
     let (td_spd_int, td_spd_sub, td_diag_int, td_diag_sub, sh_card_int, sh_diag_int, sh_diag_sub) =

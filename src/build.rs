@@ -369,7 +369,7 @@ pub fn build_rom_with_tools(
             .collect(),
     };
 
-    let level_issues: Vec<String> = crate::level::lint_levels_for_genre(&levels, &spec.genre, spec.room_cols)
+    let level_issues: Vec<String> = crate::level::lint_levels_with_rules(&levels, &spec.genre, spec.room_cols, spec.rules.as_ref())
         .into_iter()
         .map(|issue| issue.format_issue())
         .collect();

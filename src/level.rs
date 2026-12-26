@@ -1,5 +1,6 @@
 //! Levels: ASCII & JSON parsers, multi-level splitter, genre generators, and ROM encoding.
 use crate::art::*;
+use crate::rules::{GameRules, platformer_physics};
 use serde::{Deserialize, Serialize};
 
 use std::collections::VecDeque;
@@ -661,6 +662,43 @@ fn is_solid_tile(mt: u8) -> bool {
 /// Statically check a platformer level for pit spawns, edge-clipped exits, enemies/decor over pits,
 /// unreachable exits, and unreachable one-way platforms (based on engine jump physics).
 pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
+    lint_platformer_with_rules(lv, level_index, &GameRules::default())
+}
+
+/// Maximum full-speed column displacement for each signed change of floor row.
+/// Match player_move_y: apply gravity before motion, use GRAV_HOLD only on
+/// ascent, and clamp falling speed at 4 px/frame. Positions use signed 8.8.
+/// This optimistic bound assumes full sprint and an unobstructed, held jump.
+fn jump_reach(rules: &GameRules) -> ([usize; 2 * ROWS - 1], usize) {
+    const TILE: i32 = 16 * 256;
+    const SPRINT: usize = 0x240;
+    let (gravity, hi, lo, held) = platformer_physics(rules);
+    let mut vy = i32::from(i16::from_be_bytes([hi, lo]));
+    let mut y = 0i32;
+    let mut apex = 0i32;
+    let mut columns = [0; 2 * ROWS - 1];
+    // Even the highest validated jump falls below the full map within 192 ticks.
+    for frame in 1..=192 {
+        let previous = y;
+        vy = (vy + i32::from(if vy < 0 { held } else { gravity })).min(4 * 256);
+        y += vy;
+        apex = apex.min(y);
+        if vy > 0 {
+            let row = y.div_euclid(TILE);
+            if row >= ROWS as i32 {
+                break;
+            }
+            if previous <= row * TILE && row > -(ROWS as i32) {
+                columns[(row + ROWS as i32 - 1) as usize] = frame * SPRINT / TILE as usize;
+            }
+        }
+    }
+    (columns, (-apex / TILE) as usize)
+}
+
+fn lint_platformer_with_rules(lv: &Level, level_index: usize, rules: &GameRules) -> Vec<LevelIssue> {
+    let (reach, max_rise) = jump_reach(rules);
+    let max_distance = reach.iter().copied().max().unwrap();
     let mut issues = Vec::new();
     let cols = lv.cols();
     let issue = |kind: &'static str, col: usize, row: usize, msg: String| LevelIssue {
@@ -732,28 +770,21 @@ pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
     }
 
     while let Some((c, r)) = queue.pop_front() {
-        let c_lo = c.saturating_sub(6);
-        let c_hi = (c + 6).min(cols - 1);
+        let c_lo = c.saturating_sub(max_distance);
+        let c_hi = (c + max_distance).min(cols - 1);
         for (c2, vis_col) in visited.iter_mut().enumerate().take(c_hi + 1).skip(c_lo) {
             for (r2, vis) in vis_col.iter_mut().enumerate() {
                 if *vis || !is_standable(c2, r2) {
                     continue;
                 }
                 let dc = c.abs_diff(c2);
-                let ok_jump = if r2 < r {
-                    let up = r - r2;
-                    up <= 3 && dc <= if up >= 2 { 3 } else { 4 }
-                } else {
-                    let down = r2 - r;
-                    dc <= (4 + down / 2).min(6)
-                };
-                if !ok_jump {
+                if r.saturating_sub(r2) > max_rise || dc > reach[ROWS - 1 + r2 - r] {
                     continue;
                 }
                 let mut clear = true;
                 if dc > 1 {
                     let (lo_c, hi_c) = (c.min(c2), c.max(c2));
-                    let lo_r = r.min(r2).saturating_sub(3);
+                    let lo_r = r.saturating_sub(max_rise);
                     let hi_r = r.max(r2);
                     for col_slice in lv.grid.iter().take(hi_c).skip(lo_c + 1) {
                         if !(lo_r..=hi_r).any(|mr| !is_solid_tile(col_slice[mr])) {
@@ -780,7 +811,7 @@ pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
                 exit_pos = (c, r);
                 let near = visited.iter().enumerate().any(|(vc, vis_col)| {
                     vis_col.iter().enumerate().any(|(vr, &v)| {
-                        v && vc.abs_diff(c) <= 2 && vr >= r && vr - r <= 3
+                        v && vc.abs_diff(c) <= 2 && vr >= r && vr - r <= max_rise
                     })
                 });
                 if visited[c][r] || near {
@@ -1147,10 +1178,18 @@ impl Level {
 
 /// Static linter dispatching across all 8 makeNES genres.
 pub fn lint_levels_for_genre(levels: &[Level], genre: &str, room_cols: Option<u8>) -> Vec<LevelIssue> {
+    lint_levels_with_rules(levels, genre, room_cols, None)
+}
+
+/// Evaluate the same movement settings used by the ROM compiler.
+pub fn lint_levels_with_rules(levels: &[Level], genre: &str, room_cols: Option<u8>, rules: Option<&GameRules>) -> Vec<LevelIssue> {
     let mut issues = Vec::new();
     for (i, lv) in levels.iter().enumerate() {
         match genre {
-            "platformer" => issues.extend(lint_platformer(lv, i)),
+            "platformer" => issues.extend(match rules {
+                Some(r) => lint_platformer_with_rules(lv, i, r),
+                None => lint_platformer(lv, i),
+            }),
             "top-down" => issues.extend(lint_topdown_with_rooms(lv, i, room_cols)),
             "racing" | "pseudo3d" => {
                 let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);

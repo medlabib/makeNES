@@ -101,3 +101,9 @@ Other genres checked by `lint_levels_for_genre` (via `makenes build --validate` 
 - `basketball`: `missing_hoop` (`H`/`X`)
 
 Use `makenes level --genre <G> --levels <N> --format txt|json` to generate paced campaign stages (`?` blocks, `C` checkpoints, chests, flyers, heavy enemies, and final bosses) or `--lint <file>` to check existing files.
+
+## Platformer jump checks
+
+Use `makenes level --spec game.json --lint levels.txt` to check a level with the same jump power and gravity that the build emits. The equivalent MCP call takes the GameSpec as the `spec` object and a workspace-relative `lint` path. Without a spec, the level tool uses the default rules.
+
+The linter integrates held-jump velocity in 8.8 fixed point, applies the four-pixel fall-speed cap and estimates how far a sprinting player can travel before landing at each height. A clear result still needs a controller replay. The estimate assumes a running start and approximates moving platforms, clearances and timing.

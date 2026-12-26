@@ -183,6 +183,7 @@ fn tool_definitions() -> Value {
                         "levels": { "type": "integer" },
                         "screens": { "type": "integer" },
                         "room_cols": { "type": "integer" },
+                        "spec": { "type": "object", "description": "GameSpec supplying genre, room layout and movement rules. Omit genre when using spec." },
                         "seed": { "type": "integer" },
                         "format": { "type": "string", "enum": ["txt", "json"] },
                         "lint": { "type": "string" },
@@ -500,21 +501,32 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
             ok_text(json!({ "passed": issues.is_empty(), "issues": issues }))
         }
         "makenes_level" => {
-            let genre = match args.get("genre") {
-                Some(v) => match resolve_tool_genre(Some(v), None) {
-                    Ok(g) => g,
+            let room_cols = args.get("room_cols").and_then(|v| v.as_u64()).map(|n| n.clamp(1, 4) as u8);
+            let (genre, room_cols, rules) = match (args.get("spec"), args.get("genre")) {
+                (Some(_), Some(_)) => return err_text("choose either 'spec' or 'genre'".into()),
+                (Some(value), None) => {
+                    let sp = match serde_json::from_value::<spec::GameSpec>(value.clone()) {
+                        Ok(s) => s,
+                        Err(e) => return err_text(format!("invalid spec: {e}")),
+                    };
+                    if let Err(e) = sp.validate() {
+                        return err_text(e);
+                    }
+                    (sp.genre, room_cols.or(sp.room_cols), sp.rules)
+                }
+                (None, Some(v)) => match resolve_tool_genre(Some(v), None) {
+                    Ok(g) => (g, room_cols, None),
                     Err(e) => return err_text(e),
                 },
-                None => "platformer".into(),
+                (None, None) => ("platformer".into(), room_cols, None),
             };
-            let room_cols = args.get("room_cols").and_then(|v| v.as_u64()).map(|n| n.clamp(1, 4) as u8);
             if let Some(lp) = args.get("lint").and_then(|v| v.as_str()) {
                 return match resolve_in_root(root, lp, true)
                     .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
                     .and_then(|t| level::Level::parse_many(&t, &genre))
                 {
                     Ok(parsed) => {
-                        let issues = format_level_issues(&parsed, &genre, room_cols);
+                        let issues = format_level_issues(&parsed, &genre, room_cols, rules.as_ref());
                         ok_text(json!({ "passed": issues.is_empty(), "levels": parsed.len(), "issues": issues }))
                     }
                     Err(e) => err_text(e),
@@ -527,7 +539,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
             let generated: Vec<level::Level> = (0..count)
                 .map(|i| level::Level::generate_campaign_level(&genre, seed, i, count, screens, true))
                 .collect();
-            let issues = format_level_issues(&generated, &genre, room_cols);
+            let issues = format_level_issues(&generated, &genre, room_cols, rules.as_ref());
             let body = if format == "json" {
                 let objs: Vec<level::LevelJson> = generated.iter().map(|lv| lv.to_json_obj()).collect();
                 serde_json::to_string_pretty(&objs).unwrap() + "\n"
@@ -552,8 +564,8 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
     }
 }
 
-fn format_level_issues(levels: &[level::Level], genre: &str, room_cols: Option<u8>) -> Vec<String> {
-    level::lint_levels_for_genre(levels, genre, room_cols)
+fn format_level_issues(levels: &[level::Level], genre: &str, room_cols: Option<u8>, rules: Option<&crate::rules::GameRules>) -> Vec<String> {
+    level::lint_levels_with_rules(levels, genre, room_cols, rules)
         .into_iter()
         .map(|i| i.format_issue())
         .collect()

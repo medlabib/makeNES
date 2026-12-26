@@ -1966,6 +1966,47 @@ fn audit_fixes_regression_and_coverage() {
     assert!(bad_lint.contains("\\\"passed\\\":false") && bad_lint.contains("unreachable_exit"), "{bad_lint}");
     assert!(call_mcp("makenes_level", json!({"genre":"platformer","lint":"missing.txt"})).contains("\"isError\":true"));
 
+    // Same level and geometry, different 8.8 velocities. The exit and its
+    // platform require three tiles of rise, beyond the low jump's apex.
+    let ledge = concat!(
+        ".......X........\n",
+        "......===.......\n",
+        "................\n",
+        "..P.............\n",
+        "################\n",
+    );
+    let ledge_path = mcp_root.join("ledge.txt");
+    fs::write(&ledge_path, ledge).unwrap();
+    let spec_path = mcp_root.join("physics.json");
+    let mut physics = spec::plan("cat platformer", Some(71));
+    physics.levels = 1;
+    let lint_args = os(&["makenes", "level", "--spec", spec_path.to_str().unwrap(),
+        "--lint", ledge_path.to_str().unwrap()]);
+    assert!(cli::run_args(&os(&["makenes", "level", "--lint", ledge_path.to_str().unwrap()])).unwrap());
+    for (jump, gravity, reachable) in [("low", 80, false), ("normal", 80, true),
+        ("normal", 120, false), ("moon", 120, true), ("high", 40, true)] {
+        physics.rules = Some(rules::GameRules {
+            jump_power: Some(jump.into()), gravity: Some(gravity), ..Default::default()
+        });
+        fs::write(&spec_path, serde_json::to_vec(&physics).unwrap()).unwrap();
+        assert_eq!(cli::run_args(&lint_args).unwrap(), reachable, "{jump} {gravity}");
+        let checked = call_mcp("makenes_level", json!({"spec":physics,"lint":"ledge.txt"}));
+        assert!(checked.contains(&format!("\\\"passed\\\":{reachable}")), "{checked}");
+        let parsed = level::Level::parse_many(ledge, "platformer").unwrap();
+        let built = build::build_rom(&physics, Some(parsed), None).unwrap();
+        assert_eq!(built.level_issues.is_empty(), reachable, "{:?}", built.level_issues);
+        if !reachable {
+            assert!(built.level_issues.iter().any(|s| s.contains("unreachable_exit")));
+            assert!(built.level_issues.iter().any(|s| s.contains("unreachable_platform")));
+        }
+    }
+    fs::write(&spec_path, "invalid").unwrap();
+    assert!(cli::run_args(&lint_args).is_err());
+    assert!(call_mcp("makenes_level", json!({"spec":42})).contains("\"isError\":true"));
+    assert!(call_mcp("makenes_level", json!({"spec":physics,"genre":"platformer"})).contains("\"isError\":true"));
+    physics.levels = 0;
+    assert!(call_mcp("makenes_level", json!({"spec":physics})).contains("\"isError\":true"));
+
     // 8. End-to-end Mesen 2 smoke builds for modified engine paths.
     let write_and_validate = |tag: &str, sp: &spec::GameSpec| -> (PathBuf, validate::ValidationReport) {
         let out = build::build_rom(sp, None, None).unwrap_or_else(|e| panic!("{tag} build failed: {e}"));
