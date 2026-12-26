@@ -1250,8 +1250,8 @@ step_live:
     bne @rl
 
 @def_ai:
-    ; Defense (5..9): P2 steers act 5 when JOY2 is pressed; otherwise CPU tracks the ball
-    lda joy2_cur
+    ; Defense (5..9): in 2P mode P2 steers act 5; in 1P mode CPU tracks the ball
+    lda two_player
     beq @cpu_def
     lda joy2_cur
     and #PAD_R

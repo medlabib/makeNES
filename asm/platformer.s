@@ -2498,13 +2498,17 @@ player_move_y:
     jmp @try_jump
 @dec_buf:
     lda jump_buf
-    beq @try_jump
-    dec jump_buf
-@try_jump:
-    lda jump_buf
     beq @nojump
+    dec jump_buf
+    beq @nojump
+@try_jump:
+    ; A fresh press works even with a zero-frame buffer.
+    ; Standing on the ground permits jumping with zero coyote frames.
+    lda on_ground
+    bne @jump
     lda coyote
     beq @nojump
+@jump:
     lda #0
     sta jump_buf
     sta coyote

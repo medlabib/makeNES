@@ -140,12 +140,13 @@ Play directly in your browser at [medlabib.github.io/makeNES](https://medlabib.g
 - Hardware guides (`src/hardware.rs`): flash-cart instructions for EverDrive N8 / Pro, INLRetro, NESMaker, and PowerPak across Mappers 0, 4 (MMC3), and 30 (UNROM 512).
 - Agent tooling (`src/mcp.rs`, `skills/`, `.claude-plugin/plugin.json`): sandboxed MCP server (protocol `2026-07-28` plus legacy clients) and 8 skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-logic`, `nes-game-qa`, `nes-storytelling` (with `story_check.py`), and `nes-arcade-genres`.
 - Verification scope:
+  - `--strict` on `build` or `validate` (and `strict: true` on `nes_forge_validate`) requires the actual emulator game checks and fails on warnings. Standard validation preserves static-only use with a warning. Showcase CI uses strict validation. Two-controller timelines use `inputs_p2` in replay JSON.
   - Rust compiler and validator (`src/`): 100.00% line and function coverage enforced in CI via `llvm-cov`, plus `cargo clippy --all-targets -- -D warnings`.
   - 6502 engines and example games (`asm/`, `games/`): checked with static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage numbers apply to Rust code in `src/`, not 6502 instructions.
   - Playtests: scripted Mesen 2 play sessions and frame audits (attribute tables, nametable seams, sprite alignment, AI lap progress, HUD readability) are covered in [skills/nes-game-qa/SKILL.md](skills/nes-game-qa/SKILL.md). Those passes caught and fixed 7 bugs in `racing`, `pseudo3d`, and `fighting`, 3 in `top-down` and `shmup`, and the `mt_id == 6` collectible overwrite plus court palette bugs in `football` and `basketball`.
   - Physical NES hardware: Mesen 2 checks ROM format, timing budgets, and mapper behavior, which is separate from running on a real console. See [docs/HARDWARE.md](docs/HARDWARE.md) for the hardware checklist.
 
-For the roadmap and engine notes, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md) and [docs/wiki/Genre-and-Story-Roadmap.md](docs/wiki/Genre-and-Story-Roadmap.md).
+For the [forward roadmap](docs/ROADMAP.md) and engine notes, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md) and [docs/wiki/Genre-and-Story-Roadmap.md](docs/wiki/Genre-and-Story-Roadmap.md).
 
 ## Quick Start
 
@@ -153,7 +154,7 @@ For the roadmap and engine notes, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/G
 
 - Rust (`cargo`, stable)
 - `cc65` (`ca65`, `ld65`)
-- Optional (needed for runtime validation and previews): Mesen 2.1.1, `xvfb`, and `libsdl2-2.0-0` (`./scripts/setup.sh` checks and installs missing Ubuntu packages and Mesen 2.1.1)
+- Optional for compilation (required for `--strict` runtime validation and previews): Mesen 2.1.1, `xvfb`, and `libsdl2-2.0-0` (`./scripts/setup.sh` checks and installs missing Ubuntu packages and Mesen 2.1.1)
 
 ### Build and Validate
 
@@ -229,8 +230,8 @@ makeNES/
 │   ├── starlight_paws/       # 5-level UNROM 512 platformer example
 │   └── turbo_drift/          # 4-circuit UNROM 512 top-down racer example
 ├── scripts/setup.sh          # Ubuntu setup script (cc65 + Mesen 2.1.1)
-├── skills/                   # 7 agent skills (pixel-art, music, level-design, 6502-physics,
-│                             #   game-qa, storytelling, arcade-genres)
+├── skills/                   # 8 agent skills (pixel-art, music, level-design, 6502-physics,
+│                             #   game-logic, game-qa, storytelling, arcade-genres)
 ├── src/                      # Rust CLI, music/story compilers, OKLab art pipeline, validator, MCP
 └── tests/                    # Integration tests (incl. live Mesen 2) and coverage suite
 ```

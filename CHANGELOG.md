@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Reliability and verification
+- Fix grounded jump handling when coyote time or jump buffering is disabled.
+- Honor the selected 1P/2P control mode in football and basketball.
+- Add opt-in strict CLI and MCP validation, with strict showcase regression tests. Fail warnings and missing runtime game checks.
+- Add optional `inputs_p2` to replay JSON and share replay input generation between validation and preview.
+
 ### Added
 - Browser WASM player (`web/`, `.github/workflows/pages.yml`): corrected the uploaded `nes-emulator` frontend (click-to-play user gesture gate so `?rom=` runs at 60 fps with audio, fixed `WASD` + `J`/`K` + `Space`=Select + `Enter`=Start keymap with `Arrow` + `Z`/`X` forwarding, single-target multi-touch pointer events, `256:240` aspect ratio, iNES 1.0 header checks rejecting NES 2.0 / Mapper 30 with clear guidance, `Pause`/`Reset`/`Scanlines`/`Fullscreen` controls, `favicon.svg`, and showcase cartridge manifest), deployed to GitHub Pages with direct browser-play links in `README.md`, `AGENTS.md`, `docs/wiki/AI-Agents.md`, and `skills/nes-game-qa/SKILL.md`.
 - Story engine upgrades (`src/story.rs`, `asm/story_runtime.inc`, `nes-forge story`): opening intro cutscenes (`after_level: 0` via `try_start_intro_cutscene`), `cutscenes[].flag_set` (`CUTSCENE_FSET`), `analyze_story_graph` (`story_lint` covering unreachable dialogues/endings, orphan rooms, duplicate/post-end cutscenes, shadowed endings, and unused flags), `template_story`, and CLI subcommand `nes-forge story` (`--spec`, `--template`, `--wrap`).

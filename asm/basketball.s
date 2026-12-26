@@ -1170,8 +1170,8 @@ play_frame:
     bne @tm
 
 @run_def:
-    ; Defense (3..5): P2 steers def_idx when JOY2 pressed, else CPU shadows offense
-    lda joy2_cur
+    ; Defense (3..5): in 2P mode P2 steers def_idx; in 1P mode CPU shadows offense
+    lda two_player
     beq @cpu_d
     lda joy2_new
     and #PAD_B

@@ -1,6 +1,6 @@
 //! PNG screenshot, animated GIF, and contact-sheet strip capture via headless Mesen 2.
 use crate::png_import::load_png_rgba;
-use crate::validate::{check_rom_magic, find_mesen, mesen_command, validate_replay_buttons, ReplaySpec};
+use crate::validate::{check_rom_magic, find_mesen, mesen_command, replay_input_lua, validate_replay_buttons, ReplaySpec};
 use gif::{Encoder, Frame, Repeat};
 use std::fmt::Write as _;
 use std::fs::{self, File};
@@ -49,11 +49,7 @@ fn build_preview_lua(
         let sc = if total < 36 { total.clamp(1, 10) } else { 36usize };
         let span = total.saturating_sub(sc);
         let st = (span / count.max(1)).max(1);
-        let mut inp = String::new();
-        for seg in &rep.inputs {
-            let sets: String = seg.buttons.iter().map(|b| format!("inp.{b}=true;")).collect();
-            let _ = writeln!(inp, "  if f >= {} and f <= {} then {sets} end", seg.from, seg.to);
-        }
+        let inp = replay_input_lua(rep);
         (sc, st, total.max(sc + 1), inp, String::new())
     } else {
         let sc = 36usize;
@@ -86,7 +82,9 @@ fn build_preview_lua(
         lua,
         r#"emu.addEventCallback(function()
   local inp = {{}}
+  local inp2 = {{}}
 {input_body}  emu.setInput(inp, 0, 0)
+  emu.setInput(inp2, 0, 1)
 end, emu.eventType.inputPolled)
 
 emu.addEventCallback(function()

@@ -711,6 +711,19 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
     m
 }
 
+/// Require an emulator run with makeNES game symbols and fail any warning.
+pub fn enforce_strict_validation(report: &mut ValidationReport) {
+    for result in &mut report.checks {
+        if result.status == "warn" {
+            result.status = "fail".into();
+        }
+    }
+    if !report.checks.iter().any(|result| result.name == "emu_start") {
+        report.checks.push(check("runtime_coverage", "fail", "strict validation requires Mesen 2 and matching game debug symbols"));
+    }
+    report.passed = report.checks.iter().all(|result| result.status == "pass");
+}
+
 pub fn validate_rom(
     rom_path: &Path,
     dbg: Option<&str>,
@@ -1019,6 +1032,9 @@ pub struct ReplaySpec {
     pub frames: u32,
     #[serde(default)]
     pub inputs: Vec<ReplaySegment>,
+    /// Optional second controller timeline; both ports are explicitly set each frame.
+    #[serde(default)]
+    pub inputs_p2: Vec<ReplaySegment>,
     #[serde(default)]
     pub expect: ReplayExpect,
 }
@@ -1027,10 +1043,12 @@ const VALID_BUTTONS: &[&str] = &["a", "b", "select", "start", "up", "down", "lef
 
 /// Verify that every replay button name is an allowed NES button before Lua code generation.
 pub fn validate_replay_buttons(replay: &ReplaySpec) -> Result<(), String> {
-    for (i, seg) in replay.inputs.iter().enumerate() {
-        for b in &seg.buttons {
-            if !VALID_BUTTONS.contains(&b.as_str()) {
-                return Err(format!("invalid replay button '{b}' in segment {i}"));
+    for (port, segments) in [(1, &replay.inputs), (2, &replay.inputs_p2)] {
+        for (i, seg) in segments.iter().enumerate() {
+            for b in &seg.buttons {
+                if !VALID_BUTTONS.contains(&b.as_str()) {
+                    return Err(format!("invalid replay button '{b}' in port {port} segment {i}"));
+                }
             }
         }
     }
@@ -1052,16 +1070,30 @@ pub fn parse_replay(raw: &str) -> Result<ReplaySpec, String> {
     if spec.frames == 0 || spec.frames > 7200 {
         return Err(format!("replay frames must be 1..=7200, got {}", spec.frames));
     }
-    for (i, seg) in spec.inputs.iter_mut().enumerate() {
-        if seg.from > seg.to || seg.to > spec.frames {
-            return Err(format!("replay segment {i} range {}..={} exceeds 0..={}", seg.from, seg.to, spec.frames));
-        }
-        for b in &mut seg.buttons {
-            *b = b.to_ascii_lowercase();
+    for (port, segments) in [(1, &mut spec.inputs), (2, &mut spec.inputs_p2)] {
+        for (i, seg) in segments.iter_mut().enumerate() {
+            if seg.from > seg.to || seg.to > spec.frames {
+                return Err(format!("replay port {port} segment {i} range {}..={} exceeds 0..={}", seg.from, seg.to, spec.frames));
+            }
+            for b in &mut seg.buttons {
+                *b = b.to_ascii_lowercase();
+            }
         }
     }
     validate_replay_buttons(&spec)?;
     Ok(spec)
+}
+
+/// Generate input-poll code shared by replay validation and preview capture.
+pub(crate) fn replay_input_lua(replay: &ReplaySpec) -> String {
+    let mut lua = String::new();
+    for (name, segments) in [("inp", &replay.inputs), ("inp2", &replay.inputs_p2)] {
+        for seg in segments {
+            let sets: String = seg.buttons.iter().map(|b| format!("{name}.{b}=true;")).collect();
+            let _ = writeln!(lua, "  if f >= {} and f <= {} then {sets} end", seg.from, seg.to);
+        }
+    }
+    lua
 }
 
 fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metrics_path: &Path) -> Result<String, String> {
@@ -1098,12 +1130,10 @@ fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metric
 end
 emu.addEventCallback(function()
   local inp = {{}}
+  local inp2 = {{}}
 "#
     );
-    for seg in &replay.inputs {
-        let sets: String = seg.buttons.iter().map(|b| format!("inp.{b}=true;")).collect();
-        let _ = writeln!(lua, "  if f >= {} and f <= {} then {sets} end", seg.from, seg.to);
-    }
+    lua.push_str(&replay_input_lua(replay));
     let ppu_gate = match syms.get("frame") {
         Some(&fa) => format!("rb({fa}) >= 1"),
         None => format!("f >= {first_frame}"),
@@ -1111,6 +1141,7 @@ emu.addEventCallback(function()
     let _ = write!(
         lua,
         r#"  emu.setInput(inp, 0, 0)
+  emu.setInput(inp2, 0, 1)
 end, emu.eventType.inputPolled)
 emu.addEventCallback(function()
   f = f + 1

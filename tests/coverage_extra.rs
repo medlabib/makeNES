@@ -153,6 +153,28 @@ fn validate_helpers_and_edge_cases() {
     .is_err());
     let _ = fs::remove_file("rel_val_shot.png");
 
+    // Static-only validation remains available, but strict mode cannot pass without Mesen.
+    let mut static_only = validate::validate_rom_with_mesen(
+        &rom_path, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), "platformer", None, None,
+    ).unwrap();
+    assert!(static_only.passed);
+    validate::enforce_strict_validation(&mut static_only);
+    assert!(!static_only.passed);
+    assert!(static_only.checks.iter().any(|c| c.name == "emulator" && c.status == "fail"));
+    assert!(static_only.checks.iter().any(|c| c.name == "runtime_coverage" && c.status == "fail"));
+
+    // Grounded jumping still works with either of the optional assistance windows disabled.
+    for (coyote, buffer) in [(0, 6), (6, 0), (0, 0)] {
+        let mut tuned = sp.clone();
+        tuned.rules = Some(nes_forge::rules::GameRules {
+            coyote_frames: Some(coyote), jump_buffer_frames: Some(buffer), ..Default::default()
+        });
+        let tuned_rom = build::build_rom(&tuned, None, None).unwrap();
+        fs::write(&rom_path, &tuned_rom.rom).unwrap();
+        let report = validate::validate_rom(&rom_path, Some(&tuned_rom.dbg), Some(&tuned), Some(tuned_rom.bg_tiles), None).unwrap();
+        assert!(report.checks.iter().any(|c| c.name == "emu_jump" && c.status == "pass"), "coyote={coyote}, buffer={buffer}: {report:?}");
+    }
+
     // Truncated PNG (valid signature + IHDR, corrupt IDAT) triggers next_frame error.
     let valid_png = fs::read("examples/cat_sprite.png").unwrap();
     let trunc_path = dir.join("trunc.png");
@@ -249,7 +271,7 @@ fn mcp_extra_branches_and_binary_stdio() {
             "method": "tools/call",
             "params": {
                 "name": "nes_forge_validate",
-                "arguments": { "rom": "m.nes", "dbg": "m.dbg", "genre": "platformer", "screenshot": "m.png" }
+                "arguments": { "rom": "m.nes", "dbg": "m.dbg", "genre": "platformer", "screenshot": "m.png", "strict": true }
             }
         })
         .to_string(),
@@ -257,6 +279,9 @@ fn mcp_extra_branches_and_binary_stdio() {
     )
     .unwrap();
     assert!(r_v.contains("\"isError\":false") && shot_path.is_file());
+    let parsed: serde_json::Value = serde_json::from_str(&r_v).unwrap();
+    let report: serde_json::Value = serde_json::from_str(parsed["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(report["passed"], true, "{report}");
     let r_ve = mcp::handle_line_in_root(
         &json!({
             "jsonrpc": "2.0",
@@ -439,10 +464,11 @@ fn cli_remaining_branches_and_exit_failure() {
     let sp_rom = dir.join("sp.nes");
     assert!(cli::run_args(&os(&[
         "nes-forge", "build", "--spec", good_spec.to_str().unwrap(),
-        "-o", sp_rom.to_str().unwrap(), "--validate",
+        "-o", sp_rom.to_str().unwrap(), "--strict",
     ]))
     .unwrap());
     assert!(dir.join("sp.dbg").is_file());
+    assert!(cli::run_args(&os(&["nes-forge", "validate", sp_rom.to_str().unwrap(), "--strict"])).unwrap());
 
     // Build via --idea with notes (6 levels -> unrom512), auto-emitting m30.dbg, plus top-down genre override.
     assert!(cli::run_args(&os(&[
@@ -637,6 +663,10 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     )
     .unwrap();
     assert_eq!(valid_rep.inputs[0].buttons, vec!["start"]);
+    let two_port = validate::parse_replay(r#"{"frames":20,"inputs_p2":[{"from":1,"to":5,"buttons":["RIGHT"]}]}"#).unwrap();
+    assert_eq!(two_port.inputs_p2[0].buttons, vec!["right"]);
+    assert!(validate::parse_replay(r#"{"frames":10,"inputs_p2":[{"from":1,"to":11,"buttons":["a"]}]}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":10,"inputs_p2":[{"from":1,"to":5,"buttons":["turbo"]}]}"#).is_err());
 
     let rom_path = dir.join("p6.nes");
     let dbg_path = dir.join("p6.dbg");
@@ -674,6 +704,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     let strict_rep = validate::ReplaySpec {
         frames: 20,
         inputs: vec![],
+        inputs_p2: vec![],
         expect: validate::ReplayExpect {
             min_score: Some(10),
             level_at_least: Some(1),
@@ -1067,7 +1098,7 @@ fn showcase_games_regression() {
             replay_path.to_str().unwrap().into(),
             "-o".into(),
             rom_out.to_str().unwrap().into(),
-            "--validate".into(),
+            "--strict".into(),
         ];
         if has_levels {
             args.push("--levels".into());
@@ -1944,6 +1975,7 @@ fn audit_fixes_regression_and_coverage() {
     let short_replay = validate::ReplaySpec {
         frames: 20,
         inputs: vec![validate::ReplaySegment { from: 10, to: 15, buttons: vec!["start".into()] }],
+        inputs_p2: vec![validate::ReplaySegment { from: 10, to: 15, buttons: vec!["right".into()] }],
         expect: validate::ReplayExpect::default(),
     };
     let short_gif = dir.join("short.gif");

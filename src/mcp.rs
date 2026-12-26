@@ -117,7 +117,7 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "nes_forge_validate",
-                "description": "Validate a generated NES ROM statically and in headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
+                "description": "Validate a generated NES ROM statically and in headless Mesen 2. Set strict=true to require runtime verification with no warnings. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -128,6 +128,7 @@ fn tool_definitions() -> Value {
                             "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
                         },
                         "replay": { "type": "string" },
+                        "strict": { "type": "boolean", "default": false },
                         "screenshot": { "type": "string" }
                     },
                     "required": ["rom"]
@@ -377,6 +378,9 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                         rep.passed = false;
                     }
                     rep.checks.push(rchk);
+                }
+                if args.get("strict").and_then(Value::as_bool).unwrap_or(false) {
+                    validate::enforce_strict_validation(&mut rep);
                 }
                 Ok(rep)
             }) {
