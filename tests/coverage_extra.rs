@@ -1,4 +1,4 @@
-use nes_forge::{build, chr, cli, hardware, level, mcp, music, png_import, preview, spec, validate};
+use nes_forge::{build, chr, cli, hardware, level, mcp, music, png_import, preview, spec, story, validate};
 use serde_json::json;
 use std::ffi::OsString;
 use std::fs;
@@ -561,7 +561,9 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     assert!(bad_sp.validate().is_err());
     bad_sp.npc_text = Some("A".repeat(29));
     assert!(bad_sp.validate().is_err());
-    bad_sp.npc_text = Some("BAD,COMMA".into());
+    bad_sp.npc_text = Some("OK, REALLY?".into());
+    assert!(bad_sp.validate().is_ok());
+    bad_sp.npc_text = Some("BAD;SEMI".into());
     assert!(bad_sp.validate().is_err());
 
     let asset_dir = dir.join("assets");
@@ -653,7 +655,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     let fake_fail = dir.join("fake_fail.sh");
     fs::write(
         &fake_fail,
-        "#!/bin/sh\nMF=$(grep '^local metrics_file' \"$6\" | cut -d'\"' -f2)\nprintf 'max_spr=12\\nbad_pal=true\\napu_writes=2\\nsig_first=1\\nsig_last=1\\nscore=0\\nlevel=0\\nstate=9\\nlag=3\\nunknown=1\\nignored\\n' > \"$MF\"\nexit 0\n",
+        "#!/bin/sh\nMF=$(grep '^local metrics_file' \"$7\" | cut -d'\"' -f2)\nprintf 'max_spr=12\\nbad_pal=true\\napu_writes=2\\nsig_first=1\\nsig_last=1\\nscore=0\\nlevel=0\\nstate=9\\nlag=3\\nunknown=1\\nignored\\n' > \"$MF\"\nexit 0\n",
     )
     .unwrap();
     #[cfg(unix)]
@@ -763,3 +765,306 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn stage_a_storytelling_coverage() {
+    let dir = tmp_dir("story");
+
+    // 1. Word-wrap & encoding unit tests covering tokens ($FE, $FD, $00) and error branches.
+    assert!(story::encode_wrapped_dialog("HI", 0, 3).is_err());
+    assert!(story::encode_wrapped_dialog("HI", 26, 0).is_err());
+    assert!(story::encode_wrapped_dialog("   ", 26, 3).is_err());
+    assert!(story::encode_wrapped_dialog("BAD;CHAR", 26, 3).is_err());
+    assert!(story::encode_wrapped_dialog("SUPERLONGWORDTHATCANTFITONONE26LINE", 26, 3).is_err());
+    assert!(story::encode_wrapped_dialog(&"WORD ".repeat(60), 26, 3).is_err());
+
+    let multi = story::encode_wrapped_dialog(
+        "GREETINGS, HERO? TAKE THE IRON KEY TO THE NORTH GATE! THE CRYPT LORD WAITS BEYOND THE HALLS OF EMBER.",
+        26,
+        3,
+    )
+    .unwrap();
+    assert!(multi.contains(&story::TOK_NEWLINE));
+    assert!(multi.contains(&story::TOK_PAGE));
+    assert_eq!(*multi.last().unwrap(), story::TOK_END);
+
+    // Deserialize defaults for DialogueEntry (room defaults to 255).
+    let d_def: story::DialogueEntry = serde_json::from_str(r#"{"text":"HELLO, HERO?"}"#).unwrap();
+    assert_eq!(d_def.room, 0xFF);
+    assert_eq!(d_def.flag_req, None);
+    assert_eq!(d_def.flag_set, None);
+
+    // 2. Spec validation error branches for dialogues, cutscenes, and endings.
+    let mut sp = spec::plan("top-down dungeon knight", Some(7));
+    sp.dialogues = vec![d_def.clone(); story::MAX_DIALOGUES + 1];
+    assert!(sp.validate().is_err());
+    sp.dialogues = vec![story::DialogueEntry { room: 8, flag_req: None, flag_set: None, text: "HI".into() }];
+    assert!(sp.validate().is_err());
+    sp.dialogues = vec![story::DialogueEntry { room: 0, flag_req: Some(64), flag_set: None, text: "HI".into() }];
+    assert!(sp.validate().is_err());
+    sp.dialogues = vec![story::DialogueEntry { room: 0, flag_req: None, flag_set: Some(64), text: "HI".into() }];
+    assert!(sp.validate().is_err());
+    sp.dialogues = vec![story::DialogueEntry { room: 0, flag_req: None, flag_set: None, text: "".into() }];
+    assert!(sp.validate().is_err());
+    sp.dialogues.clear();
+
+    let good_cut = story::CutsceneBeat {
+        after_level: 1,
+        speaker: Some("ELDER".into()),
+        song: Some(1),
+        text: "YOU SURVIVED, KNIGHT? NOW DESCEND INTO THE INNER VAULT!".into(),
+    };
+    sp.cutscenes = vec![good_cut.clone(); story::MAX_CUTSCENES + 1];
+    assert!(sp.validate().is_err());
+    sp.cutscenes = vec![story::CutsceneBeat { after_level: 0, ..good_cut.clone() }];
+    assert!(sp.validate().is_err());
+    sp.cutscenes = vec![story::CutsceneBeat { song: Some(3), ..good_cut.clone() }];
+    assert!(sp.validate().is_err());
+    sp.cutscenes = vec![story::CutsceneBeat { speaker: Some("".into()), ..good_cut.clone() }];
+    assert!(sp.validate().is_err());
+    sp.cutscenes = vec![story::CutsceneBeat { speaker: Some("BAD;SPK".into()), ..good_cut.clone() }];
+    assert!(sp.validate().is_err());
+    sp.cutscenes = vec![story::CutsceneBeat { text: "".into(), ..good_cut.clone() }];
+    assert!(sp.validate().is_err());
+    sp.cutscenes.clear();
+
+    let good_end = story::EndingVariant {
+        min_score_thousands: 1,
+        flag_req: Some(0),
+        text: "TRUE HERO OF THE REALM!".into(),
+    };
+    sp.endings = vec![good_end.clone(); story::MAX_ENDINGS + 1];
+    assert!(sp.validate().is_err());
+    sp.endings = vec![story::EndingVariant { min_score_thousands: 10, ..good_end.clone() }];
+    assert!(sp.validate().is_err());
+    sp.endings = vec![story::EndingVariant { flag_req: Some(64), ..good_end.clone() }];
+    assert!(sp.validate().is_err());
+    sp.endings = vec![story::EndingVariant { text: "".into(), ..good_end.clone() }];
+    assert!(sp.validate().is_err());
+    sp.endings = vec![story::EndingVariant { text: "BAD;END".into(), ..good_end.clone() }];
+    assert!(sp.validate().is_err());
+
+    // 3. Full build + headless Mesen 2 verification with multi-page dialogues, flags, cutscenes, endings.
+    sp.dialogues = vec![
+        story::DialogueEntry {
+            room: 0,
+            flag_req: None,
+            flag_set: Some(0),
+            text: "WELCOME, KNIGHT? FIND THE IRON KEY IN THIS HALL, THEN UNLOCK THE EAST GATE TO FACE THE LORD!".into(),
+        },
+        story::DialogueEntry {
+            room: 0,
+            flag_req: Some(0),
+            flag_set: Some(1),
+            text: "YOU HAVE MY BLESSING, GO!".into(),
+        },
+    ];
+    sp.cutscenes = vec![
+        good_cut,
+        story::CutsceneBeat {
+            after_level: 2,
+            speaker: None,
+            song: None,
+            text: "THE FINAL GATE FALLS SILENT.".into(),
+        },
+    ];
+    sp.endings = vec![
+        good_end,
+        story::EndingVariant { min_score_thousands: 0, flag_req: None, text: "THE CRYPT SLEEPS AGAIN.".into() },
+    ];
+    assert!(sp.validate().is_ok());
+
+    let out = build::build_rom(&sp, None, None).unwrap();
+    let rom_path = dir.join("story_td.nes");
+    fs::write(&rom_path, &out.rom).unwrap();
+    let rep = validate::validate_rom(&rom_path, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), None).unwrap();
+    assert!(rep.passed, "story top-down validation failed: {:?}", rep.checks);
+
+    // Verify story_flags, NPC_TEXT_LO, and ST_CUTSCENE symbols exist in .dbg
+    let syms = validate::parse_dbg_symbols(&out.dbg);
+    assert!(syms.contains_key("story_flags"));
+    assert!(syms.contains_key("NPC_TEXT_LO"));
+    assert!(syms.contains_key("CUTSCENE_LVL"));
+    assert!(syms.contains_key("ENDING_LO"));
+
+    // Also build platformer and shmup with cutscenes + multi-endings to verify all 3 engines assemble cleanly.
+    for genre in ["platformer", "shmup"] {
+        let mut gsp = spec::plan(genre, Some(3));
+        gsp.cutscenes = sp.cutscenes.clone();
+        gsp.endings = sp.endings.clone();
+        let gout = build::build_rom(&gsp, None, None).unwrap();
+        let gp = dir.join(format!("story_{genre}.nes"));
+        fs::write(&gp, &gout.rom).unwrap();
+        let grep = validate::validate_rom(&gp, Some(&gout.dbg), Some(&gsp), Some(gout.bg_tiles), None).unwrap();
+        assert!(grep.passed, "{genre} story validation failed: {:?}", grep.checks);
+    }
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn stage_a_and_b_genres_and_mmc3_coverage() {
+    let dir = tmp_dir("stage_ab");
+
+    // 1. Planner keyword detection and validation rules for Stage A & Stage B genres/mapper.
+    let rc_sp = spec::plan("top-down racing car circuit", Some(11));
+    assert_eq!(rc_sp.genre, "racing");
+    assert_eq!(rc_sp.player.sprite, "car");
+    assert!(rc_sp.validate().is_ok());
+
+    let fg_sp = spec::plan("1v1 fighting karate duel", Some(12));
+    assert_eq!(fg_sp.genre, "fighting");
+    assert_eq!(fg_sp.player.sprite, "fighter");
+    assert!(fg_sp.validate().is_ok());
+
+    let p3d_sp = spec::plan("rad racer pseudo-3d highway", Some(13));
+    assert_eq!(p3d_sp.genre, "pseudo3d");
+    assert_eq!(p3d_sp.mapper, "mmc3");
+    assert_eq!(p3d_sp.player.sprite, "car");
+    assert!(p3d_sp.validate().is_ok());
+
+    let mut bad_p3d = p3d_sp.clone();
+    bad_p3d.mapper = "nrom".into();
+    assert!(bad_p3d.validate().is_err());
+
+    let mmc3_plat = spec::plan("cat platformer with mmc3 battery save", Some(14));
+    assert_eq!(mmc3_plat.mapper, "mmc3");
+    assert!(mmc3_plat.validate().is_ok());
+
+    // 2. Level ASCII parsers and procedural generators for racing, fighting, and pseudo3d.
+    let rc_ascii = "WWWWWWWWWWWWWWWW\nW..P..>..O..F..W\nW..#..C..E.....W\nWWWWWWWWWWWWWWWW\n";
+    let rc_lvl = level::Level::parse_for_genre(rc_ascii, "racing").unwrap();
+    assert_eq!(rc_lvl.ents.len(), 1);
+    let fg_ascii = "................\n..B..=..P..E....\n################\n";
+    let fg_lvl = level::Level::parse_for_genre(fg_ascii, "fighting").unwrap();
+    assert_eq!(fg_lvl.ents.len(), 1);
+    for s in 0..4u64 {
+        let _ = level::Level::generate_for_genre("fighting", s, 0, 2, true);
+    }
+    let _ = level::Level::generate_for_genre("racing", 5, 0, 2, true);
+    let _ = level::Level::generate_for_genre("pseudo3d", 5, 0, 2, true);
+    assert_eq!(build::mmc3_level_banks(8), vec![0, 0, 0, 0, 0, 0, 0, 1]);
+
+    // 3. Stage A Top-Down Racing: build, Mesen 2 validate (emu_steer + emu_2p_input), .dbg infer, preview.
+    let rc_out = build::build_rom(&rc_sp, None, None).unwrap();
+    let rc_path = dir.join("racing.nes");
+    fs::write(&rc_path, &rc_out.rom).unwrap();
+    assert_eq!(validate::infer_genre_from_dbg(&rc_out.dbg), Some("racing"));
+    let rc_rep = validate::validate_rom(&rc_path, Some(&rc_out.dbg), Some(&rc_sp), Some(rc_out.bg_tiles), None).unwrap();
+    assert!(rc_rep.passed, "racing validation failed: {:?}", rc_rep.checks);
+    assert!(rc_rep.checks.iter().any(|c| c.name == "emu_steer" && c.status == "pass"));
+    assert!(rc_rep.checks.iter().any(|c| c.name == "emu_2p_input" && c.status == "pass"));
+    let rc_prev = dir.join("racing.png");
+    preview::capture_preview(&rc_path, &rc_prev, preview::PreviewFormat::Png, "racing", 1, None).unwrap();
+    assert!(rc_prev.is_file());
+
+    // 4. Stage A 1v1 Fighting: build (NROM & MMC3), Mesen 2 validate (emu_jump + emu_attack + emu_2p_input), preview.
+    let fg_out = build::build_rom(&fg_sp, None, None).unwrap();
+    let fg_path = dir.join("fighting.nes");
+    fs::write(&fg_path, &fg_out.rom).unwrap();
+    assert_eq!(validate::infer_genre_from_dbg(&fg_out.dbg), Some("fighting"));
+    let fg_rep = validate::validate_rom(&fg_path, Some(&fg_out.dbg), Some(&fg_sp), Some(fg_out.bg_tiles), None).unwrap();
+    assert!(fg_rep.passed, "fighting validation failed: {:?}", fg_rep.checks);
+    assert!(fg_rep.checks.iter().any(|c| c.name == "emu_attack" && c.status == "pass"));
+    assert!(fg_rep.checks.iter().any(|c| c.name == "emu_jump" && c.status == "pass"));
+    assert!(fg_rep.checks.iter().any(|c| c.name == "emu_2p_input" && c.status == "pass"));
+    let fg_prev = dir.join("fighting.png");
+    preview::capture_preview(&fg_path, &fg_prev, preview::PreviewFormat::Png, "fighting", 1, None).unwrap();
+    assert!(fg_prev.is_file());
+
+    let mut fg_mmc3 = fg_sp.clone();
+    fg_mmc3.mapper = "mmc3".into();
+    let fg_m4_out = build::build_rom(&fg_mmc3, None, None).unwrap();
+    assert_eq!(fg_m4_out.rom.len(), 81936);
+    let fg_m4_path = dir.join("fighting_mmc3.nes");
+    fs::write(&fg_m4_path, &fg_m4_out.rom).unwrap();
+    let fg_m4_rep = validate::validate_rom(&fg_m4_path, Some(&fg_m4_out.dbg), Some(&fg_mmc3), Some(fg_m4_out.bg_tiles), None).unwrap();
+    assert!(fg_m4_rep.passed, "fighting mmc3 validation failed: {:?}", fg_m4_rep.checks);
+
+    // 5. Stage B Pseudo-3D MMC3 Racing: build, Mesen 2 validate (emu_road_advance + emu_mmc3_irq + emu_dmc_audio), preview.
+    let p3d_out = build::build_rom(&p3d_sp, None, None).unwrap();
+    assert_eq!(p3d_out.rom.len(), 81936);
+    let p3d_path = dir.join("pseudo3d.nes");
+    fs::write(&p3d_path, &p3d_out.rom).unwrap();
+    assert_eq!(validate::infer_genre_from_dbg(&p3d_out.dbg), Some("pseudo3d"));
+    let p3d_rep = validate::validate_rom(&p3d_path, Some(&p3d_out.dbg), Some(&p3d_sp), Some(p3d_out.bg_tiles), None).unwrap();
+    assert!(p3d_rep.passed, "pseudo3d validation failed: {:?}", p3d_rep.checks);
+    assert!(p3d_rep.checks.iter().any(|c| c.name == "emu_road_advance" && c.status == "pass"));
+    assert!(p3d_rep.checks.iter().any(|c| c.name == "emu_mmc3_irq" && c.status == "pass"));
+    assert!(p3d_rep.checks.iter().any(|c| c.name == "emu_dmc_audio" && c.status == "pass"));
+    let p3d_prev = dir.join("pseudo3d.png");
+    preview::capture_preview(&p3d_path, &p3d_prev, preview::PreviewFormat::Png, "pseudo3d", 1, None).unwrap();
+    assert!(p3d_prev.is_file());
+
+    // 6. MMC3 static header error, unsupported mapper static error, and MMC3 flash guides across all 4 targets.
+    let mut bad_m4 = p3d_out.rom.clone();
+    bad_m4.pop();
+    let m4_err_checks = validate::validate_static(&bad_m4, None, None, None);
+    assert!(m4_err_checks.iter().any(|c| c.name == "ines_header" && c.status == "fail"));
+
+    let mut bad_m5 = rc_out.rom.clone();
+    bad_m5[6] = 0x50;
+    let m5_err_checks = validate::validate_static(&bad_m5, None, None, None);
+    assert!(m5_err_checks.iter().any(|c| c.name == "ines_header" && c.status == "fail"));
+
+    for target in [
+        hardware::FlashTarget::EverDrive,
+        hardware::FlashTarget::InlRetro,
+        hardware::FlashTarget::PowerPak,
+        hardware::FlashTarget::NesMaker,
+    ] {
+        let guide = hardware::flash_plan(&p3d_path, target, None).unwrap();
+        assert_eq!(guide.mapper, 4);
+        assert!(hardware::format_flash_guide(&guide).contains("Flash guide"));
+    }
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn showcase_games_regression() {
+    let dir = tmp_dir("showcase_reg");
+    let games = [
+        ("starlight_paws", true),
+        ("crypt_of_embers", true),
+        ("solar_drift", true),
+        ("turbo_drift", true),
+        ("iron_fist_dojo", true),
+        ("neon_horizon", false),
+    ];
+    for (name, has_levels) in games {
+        let base = Path::new("games").join(name);
+        let spec_path = base.join("spec.json");
+        let assets_path = base.join("assets");
+        let music_path = base.join("music.json");
+        let replay_path = base.join("replay.json");
+        let rom_out = dir.join(format!("{name}.nes"));
+
+        let mut args: Vec<String> = vec![
+            "nes-forge".into(),
+            "build".into(),
+            "--spec".into(),
+            spec_path.to_str().unwrap().into(),
+            "--assets".into(),
+            assets_path.to_str().unwrap().into(),
+            "--music".into(),
+            music_path.to_str().unwrap().into(),
+            "--replay".into(),
+            replay_path.to_str().unwrap().into(),
+            "-o".into(),
+            rom_out.to_str().unwrap().into(),
+            "--validate".into(),
+        ];
+        if has_levels {
+            args.push("--levels".into());
+            args.push(base.join("levels.txt").to_str().unwrap().into());
+        }
+        let os_args: Vec<OsString> = args.iter().map(OsString::from).collect();
+        let ok = cli::run_args(&os_args).unwrap_or_else(|e| panic!("showcase {name} build failed: {e}"));
+        assert!(ok, "showcase {name} validation or replay failed");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+
+

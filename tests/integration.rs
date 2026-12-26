@@ -289,10 +289,10 @@ fn planner_and_spec_validation_coverage() {
     bad.mt_palettes = Some(vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 4]);
     assert!(bad.validate().is_err());
     bad = base.clone();
-    bad.genre = "racing".into();
+    bad.genre = "puzzle".into();
     assert!(bad.validate().is_err());
     bad = base.clone();
-    bad.mapper = "mmc3".into();
+    bad.mapper = "mmc5".into();
     assert!(bad.validate().is_err());
     bad = base.clone();
     bad.mirroring = "horizontal".into();
@@ -453,7 +453,7 @@ fn level_parsers_and_generators_coverage() {
     assert!(level::Level::from_json(&bad_jsk).is_err());
     let bad_j_str = r#"{"width":16,"height":1,"grid":[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"entities":[{"col":25,"row":14,"kind":0}],"start":{"col":0,"row":14}}"#;
     assert!(level::Level::parse_many(bad_j_str, "platformer").is_err());
-    assert!(level::Level::parse_for_genre("..P..X..\n", "racing").is_err());
+    assert!(level::Level::parse_for_genre("..P..X..\n", "puzzle").is_err());
 
     // Top-down static reachability & key-door softlock linter.
     assert!(level::lint_topdown(&td[0], 0).is_empty());
@@ -680,7 +680,7 @@ fn preview_hardware_mcp_and_cli_coverage() {
     assert!(hardware::flash_plan(&bad_hdr, hardware::FlashTarget::EverDrive, None).is_err());
 
     let mut weird_mapper = out.rom.clone();
-    weird_mapper[6] = 0x40;
+    weird_mapper[6] = 0x50;
     let wm_path = dir.join("wm.nes");
     fs::write(&wm_path, &weird_mapper).unwrap();
     assert!(!hardware::flash_plan(&wm_path, hardware::FlashTarget::EverDrive, None).unwrap().compatible);
@@ -743,7 +743,7 @@ fn preview_hardware_mcp_and_cli_coverage() {
         json!({"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":"cat","spec":{},"output":"both.nes"}}}),
         json!({"jsonrpc":"2.0","id":25,"method":"tools/call","params":{"name":"nes_forge_build","arguments":{"idea":123,"output":"badidea.nes"}}}),
         json!({"jsonrpc":"2.0","id":26,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes"}}}),
-        json!({"jsonrpc":"2.0","id":27,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes","genre":"racing"}}}),
+        json!({"jsonrpc":"2.0","id":27,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes","genre":"puzzle"}}}),
         json!({"jsonrpc":"2.0","id":28,"method":"tools/call","params":{"name":"nes_forge_validate","arguments":{"rom":"nodbg/bare.nes","genre":42}}}),
         json!({"jsonrpc":"2.0","id":29,"method":"tools/call","params":{"name":"nes_forge_preview","arguments":{"rom":"nodbg/bare.nes","output":"bare.png"}}}),
     ];

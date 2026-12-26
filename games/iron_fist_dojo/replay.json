@@ -1,0 +1,21 @@
+{
+  "frames": 240,
+  "inputs": [
+    { "from": 15, "to": 20, "buttons": ["start"] },
+    { "from": 35, "to": 58, "buttons": ["right"] },
+    { "from": 62, "to": 66, "buttons": ["b"] },
+    { "from": 80, "to": 83, "buttons": ["down"] },
+    { "from": 84, "to": 88, "buttons": ["right", "a"] },
+    { "from": 108, "to": 116, "buttons": ["up"] },
+    { "from": 145, "to": 165, "buttons": ["left"] },
+    { "from": 180, "to": 195, "buttons": ["right"] },
+    { "from": 198, "to": 203, "buttons": ["b"] }
+  ],
+  "expect": {
+    "max_lag": 0,
+    "max_sprites": 8,
+    "min_apu_writes": 10,
+    "visual_change": true,
+    "state_in": [1]
+  }
+}

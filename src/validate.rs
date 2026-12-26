@@ -42,6 +42,11 @@ pub struct EmuMetrics {
     pub sig_play: Option<u32>,
     pub sig_end: Option<u32>,
     pub apu_writes: Option<u32>,
+    pub joy2_seen: Option<u8>,
+    pub fight_hits: Option<u8>,
+    pub road_dist: Option<u8>,
+    pub irq_hits: Option<u8>,
+    pub dmc_writes: Option<u32>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -84,6 +89,15 @@ pub fn parse_dbg_symbols(dbg: &str) -> BTreeMap<String, u32> {
 /// Infer the ROM genre from unique engine RAM symbols in an `ld65` `.dbg` file.
 pub fn infer_genre_from_dbg(dbg: &str) -> Option<&'static str> {
     let syms = parse_dbg_symbols(dbg);
+    if syms.contains_key("road_dist") {
+        return Some("pseudo3d");
+    }
+    if syms.contains_key("race_lap") {
+        return Some("racing");
+    }
+    if syms.contains_key("fight_hp1") {
+        return Some("fighting");
+    }
     match (
         syms.contains_key("coyote"),
         syms.contains_key("interact_cnt"),
@@ -101,7 +115,7 @@ pub fn extract_rom_palettes(rom: &[u8], dbg: &str) -> Option<[u8; 32]> {
     let syms = parse_dbg_symbols(dbg);
     let addr = *syms.get("PALETTES")?;
     let mapper = (rom.get(6)? >> 4) | (rom.get(7)? & 0xF0);
-    let off = if mapper == 30 && addr >= 0xC000 {
+    let off = if (mapper == 30 || mapper == 4) && addr >= 0xC000 {
         let prg_banks = rom[4] as usize;
         if prg_banks < 2 {
             return None;
@@ -128,6 +142,7 @@ pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, b
     let chr = rom[5];
     let mapper = (rom[6] >> 4) | (rom[7] & 0xF0);
     let mirroring = rom[6] & 1;
+    let battery = (rom[6] & 0x02) != 0;
     let nes2 = (rom[7] & 0x0C) == 0x08;
 
     let vec_base = if mapper == 0 {
@@ -138,6 +153,24 @@ pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, b
         }
         checks.push(check("ines_header", "pass", format!("iNES NROM-256, 32K PRG, 8K CHR, mapper 0, mirroring={mirroring}")));
         16usize
+    } else if mapper == 4 {
+        let prg_n = prg as usize;
+        let chr_n = chr as usize;
+        let expected = 16 + prg_n * 16384 + chr_n * 8192;
+        if prg_n < 2 || !prg_n.is_power_of_two() || chr_n < 1 || !chr_n.is_power_of_two() || rom.len() != expected {
+            checks.push(check(
+                "ines_header",
+                "fail",
+                format!("MMC3 mismatch: prg={prg_n} chr={chr_n} len={} expected={expected}", rom.len()),
+            ));
+            return checks;
+        }
+        checks.push(check(
+            "ines_header",
+            "pass",
+            format!("iNES MMC3 (Mapper 4), {}K PRG, {}K CHR-ROM, battery={battery}, mirroring={mirroring}", prg_n * 16, chr_n * 8),
+        ));
+        16 + (prg_n - 2) * 16384
     } else if mapper == 30 {
         let prg_n = prg as usize;
         let expected = 16 + prg_n * 16384;
@@ -161,6 +194,8 @@ pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, b
         return checks;
     };
 
+    checks.push(check("rom_sha256", "pass", crate::build::sha256_hex(rom)));
+
     if let Some(sp) = spec {
         let expected_m = sp.mirroring_bit();
         if mirroring == expected_m {
@@ -174,7 +209,7 @@ pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, b
     let nmi = u16_le(vec_base + 0x7FFA);
     let reset = u16_le(vec_base + 0x7FFC);
     let irq = u16_le(vec_base + 0x7FFE);
-    let min_vec = if mapper == 30 { 0xC000 } else { 0x8000 };
+    let min_vec = if mapper == 30 || mapper == 4 { 0xC000 } else { 0x8000 };
     if nmi >= min_vec && reset >= min_vec && irq >= min_vec {
         checks.push(check("vectors", "pass", format!("NMI=${nmi:04X} RESET=${reset:04X} IRQ=${irq:04X}")));
     } else {
@@ -267,6 +302,7 @@ pub fn mesen_command_with_config(
         "--timeout=30",
         "--debug.scriptWindow.allowIoOsAccess=true",
         "--nes.port1.type=NesController",
+        "--nes.port2.type=NesController",
     ])
     .arg(rom)
     .arg(lua)
@@ -291,6 +327,7 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
     let _ = writeln!(lua, "local max_spr = 0");
     let _ = writeln!(lua, "local bad_pal = false");
     let _ = writeln!(lua, "local apu_writes = 0");
+    let _ = writeln!(lua, "local dmc_writes = 0");
     let _ = writeln!(lua, "local metrics_file = \"{}\"", crate::lua_escape(&metrics_path.to_string_lossy()));
     match screenshot_path {
         Some(p) => {
@@ -304,6 +341,10 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
     let _ = writeln!(
         lua,
         "emu.addMemoryCallback(function() apu_writes = apu_writes + 1 end, emu.callbackType.write, 0x4000, 0x400F)"
+    );
+    let _ = writeln!(
+        lua,
+        "emu.addMemoryCallback(function() dmc_writes = dmc_writes + 1 end, emu.callbackType.write, 0x4012, 0x4013)"
     );
     if let Some(&main_addr) = syms.get("main_loop") {
         let _ = writeln!(
@@ -322,6 +363,20 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
         "shmup" => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 95 then inp.right = true; inp.down = true; inp.a = true end
   if f >= 110 and f <= 150 then inp.left = true; inp.up = true; inp.a = true end"#,
+        "racing" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.a = true end
+  if f >= 96 and f <= 135 then inp.a = true; inp.left = true end
+  if f >= 136 and f <= 175 then inp.a = true end"#,
+        "pseudo3d" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.a = true; inp.right = true end
+  if f >= 96 and f <= 175 then inp.a = true; inp.left = true end"#,
+        "fighting" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 58 then inp.right = true end
+  if f >= 62 and f <= 66 then inp.b = true end
+  if f >= 80 and f <= 83 then inp.down = true end
+  if f >= 84 and f <= 88 then inp.right = true; inp.a = true end
+  if f >= 106 and f <= 114 then inp.up = true end
+  if f >= 145 and f <= 165 then inp.left = true end"#,
         _ => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 95 then inp.right = true end
   if f >= 105 and f <= 125 then inp.a = true end
@@ -347,11 +402,32 @@ fn generate_lua(syms: &BTreeMap<String, u32>, genre: &str, metrics_path: &Path, 
         } else {
             let _ = writeln!(lua, "local INTERACT=nil");
         }
+        if let Some(&j2) = syms.get("joy2_cur") {
+            let _ = writeln!(lua, "local JOY2_RAM={j2}");
+        } else {
+            let _ = writeln!(lua, "local JOY2_RAM=nil");
+        }
+        if let Some(&fh) = syms.get("fight_hits") {
+            let _ = writeln!(lua, "local FHITS={fh}");
+        } else {
+            let _ = writeln!(lua, "local FHITS=nil");
+        }
+        if let Some(&rd) = syms.get("road_dist") {
+            let _ = writeln!(lua, "local RDIST={rd}");
+        } else {
+            let _ = writeln!(lua, "local RDIST=nil");
+        }
+        if let Some(&iq) = syms.get("irq_count") {
+            let _ = writeln!(lua, "local IRQC={iq}");
+        } else {
+            let _ = writeln!(lua, "local IRQC=nil");
+        }
 
         let _ = write!(
             lua,
             r#"
-local state_play, x0, y0, cam0, x_right, cam_right, x_left, y_down, y_up, min_y, shots, interact, frame_cnt, lag_cnt
+local state_play, x0, y0, cam0, x_right, cam_right, x_left, y_down, y_up, min_y, shots, interact, frame_cnt, lag_cnt, fhits, rdist, irqc
+local joy2_seen = 0
 local function rb(a) return emu.read(a, emu.memType.nesInternalRam) end
 local function rpx() return rb(PX_LO) + rb(PX_HI) * 256 end
 local function rcam() return rb(CAM_LO) + rb(CAM_HI) * 256 end
@@ -380,7 +456,10 @@ end
 emu.addEventCallback(function()
   local inp = {{}}
 {input_body}
-  emu.setInput(inp, 0)
+  emu.setInput(inp, 0, 0)
+  local inp2 = {{}}
+  if f >= 40 and f <= 70 then inp2.a = true; inp2.right = true end
+  emu.setInput(inp2, 0, 1)
 end, emu.eventType.inputPolled)
 
 local function check_ppu()
@@ -412,6 +491,7 @@ local function write_metrics()
   out:write("max_spr=" .. tostring(max_spr) .. "\n")
   out:write("bad_pal=" .. tostring(bad_pal) .. "\n")
   out:write("apu_writes=" .. tostring(apu_writes) .. "\n")
+  out:write("dmc_writes=" .. tostring(dmc_writes) .. "\n")
   if title_colors ~= nil then out:write("title_colors=" .. tostring(title_colors) .. "\n") end
   if sig_title ~= nil then out:write("sig_title=" .. tostring(sig_title) .. "\n") end
   if sig_start ~= nil then out:write("sig_start=" .. tostring(sig_start) .. "\n") end
@@ -436,6 +516,10 @@ local function write_metrics()
   if interact ~= nil then out:write("interact=" .. tostring(interact) .. "\n") end
   if frame_cnt ~= nil then out:write("frame_cnt=" .. tostring(frame_cnt) .. "\n") end
   if lag_cnt ~= nil then out:write("lag_cnt=" .. tostring(lag_cnt) .. "\n") end
+  if joy2_seen ~= 0 then out:write("joy2_seen=" .. tostring(joy2_seen) .. "\n") end
+  if fhits ~= nil then out:write("fhits=" .. tostring(fhits) .. "\n") end
+  if rdist ~= nil then out:write("rdist=" .. tostring(rdist) .. "\n") end
+  if irqc ~= nil then out:write("irqc=" .. tostring(irqc) .. "\n") end
 "#,
         );
     }
@@ -469,6 +553,10 @@ emu.addEventCallback(function()
     y0 = rb(PY)
     cam0 = rcam()
   end
+  if JOY2_RAM ~= nil and f >= 45 and f <= 65 then
+    local j2 = rb(JOY2_RAM)
+    if j2 ~= 0 then joy2_seen = j2 end
+  end
   if f == 95 then
     x_right = rpx()
     y_down = rb(PY)
@@ -483,6 +571,9 @@ emu.addEventCallback(function()
     y_up = rb(PY)
     if SHOTS ~= nil then shots = rb(SHOTS) end
     if INTERACT ~= nil then interact = rb(INTERACT) end
+    if FHITS ~= nil then fhits = rb(FHITS) end
+    if RDIST ~= nil then rdist = rb(RDIST) end
+    if IRQC ~= nil then irqc = rb(IRQC) end
     frame_cnt = rb(FRAME)
     lag_cnt = rb(LAG)
   end
@@ -537,6 +628,11 @@ pub fn parse_metrics(text: &str) -> EmuMetrics {
             "frame_cnt" => m.frame_cnt = v.parse().ok(),
             "lag_cnt" => m.lag_cnt = v.parse().ok(),
             "apu_writes" => m.apu_writes = v.parse().ok(),
+            "joy2_seen" => m.joy2_seen = v.parse().ok(),
+            "fhits" => m.fight_hits = v.parse().ok(),
+            "rdist" => m.road_dist = v.parse().ok(),
+            "irqc" => m.irq_hits = v.parse().ok(),
+            "dmc_writes" => m.dmc_writes = v.parse().ok(),
             _ => {}
         }
     }
@@ -683,6 +779,57 @@ pub fn validate_rom_with_mesen(
                 if interacted { "pass" } else { "fail" },
                 format!("interact_cnt={:?}", m.interact_cnt),
             ));
+        } else if genre == "racing" {
+            let steered = matches!((m.y_down, m.y_up), (Some(a), Some(b)) if b != a);
+            checks.push(check(
+                "emu_steer",
+                if steered { "pass" } else { "fail" },
+                format!("y: {:?} -> {:?}", m.y_down, m.y_up),
+            ));
+            let p2_ok = m.joy2_seen.unwrap_or(0) != 0;
+            checks.push(check(
+                "emu_2p_input",
+                if p2_ok { "pass" } else { "fail" },
+                format!("joy2_seen={:?}", m.joy2_seen),
+            ));
+        } else if genre == "pseudo3d" {
+            let advanced = m.road_dist.unwrap_or(0) > 0;
+            checks.push(check(
+                "emu_road_advance",
+                if advanced { "pass" } else { "fail" },
+                format!("road_dist={:?}", m.road_dist),
+            ));
+            let irq_ok = m.irq_hits.unwrap_or(0) > 0;
+            checks.push(check(
+                "emu_mmc3_irq",
+                if irq_ok { "pass" } else { "fail" },
+                format!("irq_hits={:?}", m.irq_hits),
+            ));
+            let dmc_ok = m.dmc_writes.unwrap_or(0) > 0;
+            checks.push(check(
+                "emu_dmc_audio",
+                if dmc_ok { "pass" } else { "fail" },
+                format!("dmc_writes={:?}", m.dmc_writes),
+            ));
+        } else if genre == "fighting" {
+            let jumped = matches!((m.y0, m.min_y_jump), (Some(a), Some(b)) if b < a);
+            checks.push(check(
+                "emu_jump",
+                if jumped { "pass" } else { "fail" },
+                format!("y0={:?} min_y_jump={:?}", m.y0, m.min_y_jump),
+            ));
+            let attacked = m.fight_hits.unwrap_or(0) > 0;
+            checks.push(check(
+                "emu_attack",
+                if attacked { "pass" } else { "fail" },
+                format!("fight_hits={:?}", m.fight_hits),
+            ));
+            let p2_ok = m.joy2_seen.unwrap_or(0) != 0;
+            checks.push(check(
+                "emu_2p_input",
+                if p2_ok { "pass" } else { "fail" },
+                format!("joy2_seen={:?}", m.joy2_seen),
+            ));
         } else {
             let scrolled = matches!((m.cam0, m.cam_right), (Some(a), Some(b)) if b > a);
             checks.push(check(
@@ -730,7 +877,9 @@ pub fn validate_rom_with_mesen(
     ));
 
     let passed = checks.iter().all(|c| c.status != "fail");
-    let shot_str = abs_shot.filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned());
+    let shot_str = screenshot
+        .filter(|_| abs_shot.as_ref().is_some_and(|p| p.is_file()))
+        .map(|p| p.to_string_lossy().into_owned());
     Ok(ValidationReport { passed, checks, metrics: Some(m), screenshot: shot_str })
 }
 

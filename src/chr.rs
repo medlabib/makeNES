@@ -222,6 +222,24 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
             art::TD_COLLISION,
             art::TD_PALETTE,
         ),
+        "racing" => (
+            [
+                art::RC_GRASS_ART,
+                art::RC_WALL_ART,
+                art::RC_BOOST_ART,
+                art::RC_OIL_ART,
+                art::RC_FINISH_ART,
+                art::RC_CURB_ART,
+                art::RC_GRASS_ART,
+                art::RC_GRASS_ART,
+                art::RC_GRASS_ART,
+                art::RC_GRASS_ART,
+                art::RC_GRASS_ART,
+                art::RC_GRASS_ART,
+            ],
+            art::RC_COLLISION,
+            art::RC_PALETTE,
+        ),
         "shmup" => (
             [
                 art::SH_STAR1_ART,
@@ -403,4 +421,84 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
         bg_tiles_used,
         spr_tiles_used: spr_used,
     })
+}
+
+/// Build a 16 KB (2 x 8 KB = 16 x 1 KB) CHR-ROM image for MMC3 (Mapper 4).
+/// Bank 0 ($0000..$1FFF) holds the base BG/SPR sheets; Bank 1 ($2000..$3FFF) holds
+/// pseudo-3D road stripe BG tiles, 3 depth-scaled car tiers (8x8 far, 16x16 mid, 32x16 near),
+/// and alternate 1 KB fighter/cutscene CHR sprite frames for live MMC3 bank swaps.
+pub fn build_mmc3_chr_rom(base: &ChrData) -> Result<Vec<u8>, String> {
+    let mut bank1 = [0u8; 8192];
+    // Copy font + base BG into Bank 1 low half so HUD text stays legible across BG swaps
+    bank1[0..4096].copy_from_slice(&base.chr[0..4096]);
+
+    // Pseudo-3D road band tiles ($C0..$C7 in Bank 1 BG):
+    // $C0 = grass solid (color 1), $C1 = road asphalt (color 2), $C2 = rumble strip (color 3),
+    // $C3 = center dashed stripe (color 3 on 2), $C4 = horizon mountain ridge
+    let road_tiles: [(u8, &str); 5] = [
+        (0xC0, "11111111 11111111 11111111 11111111 11111111 11111111 11111111 11111111"),
+        (0xC1, "22222222 22222222 22222222 22222222 22222222 22222222 22222222 22222222"),
+        (0xC2, "33333333 33333333 11111111 11111111 33333333 33333333 11111111 11111111"),
+        (0xC3, "22233222 22233222 22233222 22233222 22222222 22222222 22222222 22222222"),
+        (0xC4, ".......3 ......31 .....311 ....3111 ...31111 ..311111 .3111111 31111111"),
+    ];
+    for (slot, art_str) in road_tiles {
+        write_tile(&mut bank1, 0, slot, &encode_8x8_art(art_str)?);
+    }
+
+    // Bank 1 Sprite table ($1000..$1FFF = 1 KB banks 12..15):
+    // Copy base sprites first, then populate scaled car tiers and alternate fighter action poses
+    bank1[4096..8192].copy_from_slice(&base.chr[4096..8192]);
+    // Far 8x8 car ($80)
+    write_tile(
+        &mut bank1,
+        1,
+        0x80,
+        &encode_8x8_art("..3333.. .311113. 32222223 32222223 33222233 33333333 .3....3. ........")?,
+    );
+    // Mid 16x16 rear-view car ($84..$87)
+    let mid_car = split_16x16(
+        "....33333333.... ...3111111113... ..311111111113.. .33222222222233. \
+         3222222222222223 3222111111112223 3222222222222223 3322222222222233 \
+         3333222222223333 3333333333333333 333..........333 333..........333 \
+         .33..........33. ................ ................ ................",
+    )?;
+    for (i, tile) in mid_car.iter().enumerate() {
+        write_tile(&mut bank1, 1, 0x84 + i as u8, tile);
+    }
+    // Near 32x16 rear-view car left/right halves ($88..$8F)
+    let near_l = split_16x16(
+        "......3333333333 .....31111111111 ....311111111111 ...3322222222222 \
+         ..32222222222222 .322222111111111 3222222222222222 3222222222222222 \
+         3332222222222222 3333332222222222 3333333333333333 33333........... \
+         33333........... .3333........... ................ ................",
+    )?;
+    let near_r = split_16x16(
+        "3333333333...... 11111111113..... 111111111113.... 2222222222233... \
+         22222222222223.. 111111111222223. 2222222222222223 2222222222222223 \
+         2222222222222333 2222222222333333 3333333333333333 ...........33333 \
+         ...........33333 ...........3333. ................ ................",
+    )?;
+    for i in 0..4 {
+        write_tile(&mut bank1, 1, 0x88 + i as u8, &near_l[i]);
+        write_tile(&mut bank1, 1, 0x8C + i as u8, &near_r[i]);
+    }
+
+    // Alternate high-action fighter pose bank in 1 KB bank 13 ($1400-$17FF in Bank 1 -> $40..$7F):
+    // mirrors base $80..$BF so P1/P2/projectiles stay intact, while upgrading $84..$87 on attack!
+    bank1[4096 + 0x400..4096 + 0x800].copy_from_slice(&base.chr[4096 + 0x800..4096 + 0xC00]);
+    let alt_pose = split_16x16(
+        ".....333333..... ....31111113.... ...3122222213... ...3123223213... \
+         ....31222213.... ..333333333333.. .311122222211113 3111122222211113 \
+         .311122222211113 ..333311113333.. ...3222222223... ..3223....3223.. \
+         .3223......3223. .333........333. ................ ................",
+    )?;
+    for (i, tile) in alt_pose.iter().enumerate() {
+        write_tile(&mut bank1, 1, 0x44 + i as u8, tile);
+    }
+
+    let mut out = Vec::with_capacity(16384);
+    out.extend_from_slice(&base.chr);
+    out.extend_from_slice(&bank1);
+    Ok(out)
 }

@@ -5,12 +5,13 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | iNES NROM-256, 32K PRG, 8K CHR, mapper 0, mirroring=1 |
+| rom_sha256 | PASS | caa863c6a436d6b7af3022cfd7aff39a5e046eac95c41cc6765538a5714d08f7 |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
-| vectors | PASS | NMI=$80EF RESET=$8000 IRQ=$8166 |
+| vectors | PASS | NMI=$80F9 RESET=$8000 IRQ=$8170 |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
 | crt_contrast | PASS | player and enemy palettes have strong outline contrast |
 | crt_overscan | PASS | HUD sprites within title-safe area (y=11, x=16..=218) |
-| tile_budget | PASS | 82/256 BG tiles used |
+| tile_budget | PASS | 84/256 BG tiles used |
 | emu_boot | PASS | frames=180 hit_main_loop=true frame_cnt=Some(169) |
 | emu_start | PASS | state after Start = Some(1) (expected 1 = ST_PLAY) |
 | emu_move_right | PASS | x: Some(32) -> Some(111), cam: Some(6) -> Some(69) |
@@ -24,4 +25,4 @@ Result: **PASS**
 | emu_visual_response | PASS | title->start=true start->play=true play->end=true |
 | emu_replay | PASS | frames=240 score=Some(60) level=Some(0) state=Some(1) lag=Some(0) max_spr=8 apu=541 |
 
-Screenshot: `/home/antigravity/medlabib/makeNES/games/solar_drift/screenshot.png`
+Screenshot: `games/solar_drift/screenshot.png`

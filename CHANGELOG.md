@@ -7,9 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Added
+- **Three new showcase games** with custom pixel art (`make_assets.py`), 3-song soundtracks (`music.json`), deterministic replays (`replay.json`), animated `preview.gif`, and portable SHA-256 validation reports:
+  - Turbo Drift (`games/turbo_drift/`): 4-circuit UNROM 512 top-down racer (20/20 PASS, 0 lag).
+  - Iron Fist Dojo (`games/iron_fist_dojo/`): 3-stage MMC3 1v1 fighting game with live 1 KB CHR pose swaps, DMC SFX, and battery SRAM (21/21 PASS, 0 lag).
+  - Neon Horizon (`games/neon_horizon/`): 3-highway MMC3 pseudo-3D racer with 12-band scanline IRQ curves, 3 depth-scaled car tiers, DMC SFX, and battery SRAM (21/21 PASS, 0 lag).
+- **6-game showcase regression test** (`showcase_games_regression`) running all 6 showcase titles end-to-end in CI, plus portable validation reports recording `rom_sha256` and repository-relative screenshot paths (`src/validate.rs`).
+- **Stage B MMC3 (Mapper 4 / TxROM) & Pseudo-3D Racing**: `mapper = "mmc3"` toolchain (`src/build.rs`, `src/chr.rs::build_mmc3_chr_rom`, `asm/mmc3_runtime.inc`) with 64 KB PRG + 16 KB CHR-ROM, 1 KB/2 KB live CHR bank swaps, `$C000-$E001` scanline IRQs, checksummed `$6000-$7FFF` battery PRG-RAM save/load, APU DMC (`$4010-$4013`) 1-bit DPCM samples at `$FC00`, and `genre = "pseudo3d"` (`asm/pseudo3d.s`) with 12-band IRQ highway bending, NMI palette cycling, and 3 depth-scaled car tiers.
+- **Stage A Arcade Genres & Shared 6502 Primitives**: `asm/stage_a_common.inc` (simultaneous 2P `JOY1`/`JOY2`, Sprite 0 split HUD, variable metasprite renderer + OAM rotation, 16-angle `COS_16`/`SIN_16` LUTs), `genre = "racing"` (`asm/racing.s`: top-down circuit racing with 6 surface types, waypoints, 3 laps, 2P/CPU AI), and `genre = "fighting"` (`asm/fighting.s`: 1v1 fighting with frame-data tables, pushbox/hurtbox/hitbox AABBs, 8-frame input buffer, nametable life bars, best-of-3 rounds, and MMC3 CHR attack swaps).
+- **Stage A Storytelling Runtime**: `?` and `,` 5x7 font glyphs (43 glyphs total), `src/story.rs` and `asm/story_runtime.inc` for word-wrapped `26x3` multi-page NPC dialogue (`NPC_TEXT_LO/HI`), 64-bit `story_flags[8]`, `ST_CUTSCENE` between-level intermissions, and conditional `endings[]`.
+- Local `docs/assets/badge-codex.svg` replacing the removed Simple Icons `openai` badge slug in `README.md`.
 - Classic NES genre and storytelling gap analysis (`docs/GENRE_AND_STORY_ANALYSIS.md`) and wiki summary (`docs/wiki/Genre-and-Story-Roadmap.md`).
 - `skills/nes-arcade-genres/SKILL.md` covering NES football, basketball, racing (top-down and pseudo-3D), and 1v1 fighting architectures.
-- `skills/nes-storytelling/scripts/story_check.py` to validate `GameSpec` text fields and multi-beat dialog scripts against the 41-glyph `src/art.rs` font.
+- `skills/nes-storytelling/scripts/story_check.py` to validate `GameSpec` text fields and multi-beat dialog scripts against the 43-glyph `src/art.rs` font.
 - Claude Code plugin manifest (`.claude-plugin/plugin.json`) bundling all 7 skills under `skills/` and `.mcp.json`.
 - Crypt of Embers (`games/crypt_of_embers/`): 3-dungeon 2x2 UNROM 512 top-down game passing 22/22 validation checks with 0 lag frames.
 - 3-song 64-step 4-channel APU music compiler (`src/music.rs`, `--music`, `skills/nes-music/scripts/compose_nes.py`).

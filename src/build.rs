@@ -11,6 +11,12 @@ use std::process::Command;
 const PLATFORMER_ASM: &str = include_str!("../asm/platformer.s");
 const TOPDOWN_ASM: &str = include_str!("../asm/topdown.s");
 const SHMUP_ASM: &str = include_str!("../asm/shmup.s");
+const RACING_ASM: &str = include_str!("../asm/racing.s");
+const FIGHTING_ASM: &str = include_str!("../asm/fighting.s");
+const PSEUDO3D_ASM: &str = include_str!("../asm/pseudo3d.s");
+const STORY_RUNTIME_INC: &str = include_str!("../asm/story_runtime.inc");
+const STAGE_A_COMMON_INC: &str = include_str!("../asm/stage_a_common.inc");
+const MMC3_RUNTIME_INC: &str = include_str!("../asm/mmc3_runtime.inc");
 const NROM_CFG: &str = include_str!("../asm/nrom.cfg");
 
 pub struct BuildOutput {
@@ -78,7 +84,7 @@ pub fn choose_prg_banks(num_levels: usize) -> usize {
     32
 }
 
-/// Assign each level index to a switchable 16 KB PRG bank.
+/// Assign each level index to a switchable 16 KB PRG bank (UNROM 512).
 pub fn level_banks(num_levels: usize) -> Vec<u8> {
     (0..num_levels)
         .map(|i| {
@@ -89,6 +95,45 @@ pub fn level_banks(num_levels: usize) -> Vec<u8> {
             }
         })
         .collect()
+}
+
+/// Assign each level index to a switchable 8 KB PRG bank (MMC3 / Mapper 4, 7 levels per 8 KB bank).
+pub fn mmc3_level_banks(num_levels: usize) -> Vec<u8> {
+    (0..num_levels).map(|i| (i / 7) as u8).collect()
+}
+
+fn make_mmc3_cfg(prg_banks_16k: usize, chr_banks_8k: usize) -> String {
+    let switch_8k = prg_banks_16k * 2 - 2;
+    let chr_size = chr_banks_8k * 0x2000;
+    let mut s = String::new();
+    s.push_str("MEMORY {\n");
+    s.push_str("    ZP:   start = $0000, size = $0100, type = rw, file = \"\";\n");
+    s.push_str("    OAMM: start = $0200, size = $0100, type = rw, file = \"\";\n");
+    s.push_str("    RAM:  start = $0300, size = $0100, type = rw, file = \"\";\n");
+    s.push_str("    LVL:  start = $0400, size = $0400, type = rw, file = \"\";\n");
+    s.push_str("    SRAM: start = $6000, size = $2000, type = rw, file = \"\";\n");
+    s.push_str("    HDR:  start = $0000, size = $0010, type = ro, file = %O, fill = yes;\n");
+    for b in 0..switch_8k {
+        let _ = writeln!(s, "    PRG{b}: start = $8000, size = $2000, type = ro, file = %O, fill = yes, fillval = $FF;");
+    }
+    s.push_str("    FIX:  start = $C000, size = $4000, type = ro, file = %O, fill = yes, fillval = $FF;\n");
+    let _ = writeln!(s, "    CHR:  start = $0000, size = ${chr_size:04X}, type = ro, file = %O, fill = yes;");
+    s.push_str("}\nSEGMENTS {\n");
+    s.push_str("    ZEROPAGE: load = ZP,   type = zp;\n");
+    s.push_str("    OAM:      load = OAMM, type = bss, align = $100;\n");
+    s.push_str("    BSS:      load = RAM,  type = bss;\n");
+    s.push_str("    LEVEL:    load = LVL,  type = bss;\n");
+    s.push_str("    HEADER:   load = HDR,  type = ro;\n");
+    for b in 0..switch_8k {
+        let _ = writeln!(s, "    BANK{b}:    load = PRG{b}, type = ro, optional = yes;");
+    }
+    s.push_str("    CODE:     load = FIX,  type = ro;\n");
+    s.push_str("    RODATA:   load = FIX,  type = ro;\n");
+    s.push_str("    DMC:      load = FIX,  type = ro, start = $FC00, optional = yes;\n");
+    s.push_str("    VECTORS:  load = FIX,  type = ro, start = $FFFA;\n");
+    s.push_str("    CHARS:    load = CHR,  type = ro;\n");
+    s.push_str("}\n");
+    s
 }
 
 fn make_unrom512_cfg(prg_banks: usize) -> String {
@@ -141,6 +186,7 @@ fn emit_data_inc(
     end_bytes.push(0);
     format_bytes(&mut s, "END_STR", &end_bytes);
     s.push('\n');
+    s.push_str(&crate::story::emit_story_inc(spec)?);
 
     let music_spec = match spec.music {
         Some(ref m) => m.clone(),
@@ -292,15 +338,39 @@ pub fn build_rom_with_tools(
     let asm_src = match spec.genre.as_str() {
         "top-down" => TOPDOWN_ASM,
         "shmup" => SHMUP_ASM,
+        "racing" => RACING_ASM,
+        "fighting" => FIGHTING_ASM,
+        "pseudo3d" => PSEUDO3D_ASM,
         _ => PLATFORMER_ASM,
     };
     let is_m30 = spec.mapper == "unrom512";
-    let prg_banks = if is_m30 { choose_prg_banks(levels.len()) } else { 2 };
-    let bank_map = if is_m30 { Some(level_banks(levels.len())) } else { None };
+    let is_m4 = spec.mapper == "mmc3";
+    let prg_banks = if is_m30 {
+        choose_prg_banks(levels.len())
+    } else if is_m4 {
+        4
+    } else {
+        2
+    };
+    let chr_banks = if is_m4 { 2usize } else { 1usize };
+    let bank_map = if is_m30 {
+        Some(level_banks(levels.len()))
+    } else if is_m4 {
+        Some(mmc3_level_banks(levels.len()))
+    } else {
+        None
+    };
     let cfg_src = if is_m30 {
         make_unrom512_cfg(prg_banks)
+    } else if is_m4 {
+        make_mmc3_cfg(prg_banks, chr_banks)
     } else {
         NROM_CFG.to_string()
+    };
+    let chr_bytes: Vec<u8> = if is_m4 {
+        chr::build_mmc3_chr_rom(&chr)?
+    } else {
+        chr.chr.to_vec()
     };
 
     let res = (|| -> Result<BuildOutput, String> {
@@ -310,8 +380,11 @@ pub fn build_rom_with_tools(
             levels.len(),
             spec.room_cols.unwrap_or(0)
         );
-        if is_m30 {
+        if is_m30 || is_m4 {
             let _ = writeln!(config_inc, "PRG_BANKS = {prg_banks}");
+        }
+        if is_m4 {
+            let _ = writeln!(config_inc, "CHR_BANKS = {chr_banks}");
         }
         let data_inc = emit_data_inc(spec, &chr, &level_palettes, &levels, bank_map.as_deref())?;
 
@@ -319,13 +392,18 @@ pub fn build_rom_with_tools(
             fs::write(workdir.join(name), bytes).map_err(crate::io_err)
         };
         write("engine.s", asm_src.as_bytes())?;
+        write("story_runtime.inc", STORY_RUNTIME_INC.as_bytes())?;
+        write("stage_a_common.inc", STAGE_A_COMMON_INC.as_bytes())?;
+        write("mmc3_runtime.inc", MMC3_RUNTIME_INC.as_bytes())?;
         write("linker.cfg", cfg_src.as_bytes())?;
-        write("chr.bin", &chr.chr)?;
+        write("chr.bin", &chr_bytes)?;
         write("config.inc", config_inc.as_bytes())?;
         write("data.inc", data_inc.as_bytes())?;
 
         let ca65_args: Vec<&str> = if is_m30 {
             vec!["-g", "-D", "MAPPER_30=1", "-o", "engine.o", "engine.s"]
+        } else if is_m4 {
+            vec!["-g", "-D", "MAPPER_4=1", "-o", "engine.o", "engine.s"]
         } else {
             vec!["-g", "-o", "engine.o", "engine.s"]
         };

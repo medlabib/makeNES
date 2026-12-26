@@ -1,36 +1,45 @@
 # Engine Architecture
 
-All three game engines are 6502 assembly (`ca65`/`ld65`) embedded into the Rust binary via `include_str!`.
+All six game engines and shared runtime includes are 6502 assembly (`ca65`/`ld65`) embedded into the Rust binary via `include_str!`.
 
 ## Rust Pipeline Modules (`src/`)
 
 | Module | Responsibility |
 |---|---|
-| `spec.rs` | `GameSpec` schema, validation (`story_line`, `npc_text`, `ending_text`, `room_cols`, `music`), and starter `plan` |
-| `music.rs` | NTSC 2A03 note/drum compiler emitting 3-song 64-step `data.inc` tables and jingles |
-| `art.rs` | Built-in 5x7 font, 13-slot metatiles, actors, flyer, boss, VFX, icons, and 8 themes |
+| `spec.rs` | `GameSpec` schema, validation (`story_line`, `npc_text`, `ending_text`, `dialogues`, `cutscenes`, `endings`, `room_cols`, `music`, `mmc3`), and starter `plan` |
+| `story.rs` | Word-wrapped `26x3` multi-page dialog encoder (`$FE`/`$FD`/`$00`), narrative spec validation, and `story_flags`/`NPC_TEXT_LO/HI`/`CUTSCENE_*`/`ENDING_*` emitter |
+| `music.rs` | NTSC 2A03 note/drum compiler emitting 3-song 64-step `data.inc` tables and jingles for all 6 genres |
+| `art.rs` | Built-in 43-glyph 5x7 font (with `?` and `,`), 13-slot metatiles (incl. racing surfaces), actors (`car`, `fighter`, etc.), flyer, boss, VFX, icons, and 8 themes |
 | `palette.rs` | NTSC 2C02 master palette, OKLab conversion/distance, saliency-aware extraction |
 | `art_gen.rs` | Chroma stripping, shared-scale normalization, Bayer dither, sprite checks, checkerboard previews |
 | `png_import.rs` | Bounded PNG decoder (`MAX_PNG_DIM = 2048`) and sprite/boss/tilesheet slicer |
-| `chr.rs` | 2bpp CHR tile encoder, deduplication, BG/SPR packing (`$A0..=$B7` VFX/icons/boss), per-level palettes |
-| `level.rs` | ASCII/JSON parsers (`mt 0..=12`, `kind 0..=4`), procedural generator, `lint_platformer`, `lint_topdown_with_rooms` |
-| `build.rs` | Linker config generator, `data.inc`/`config.inc` emitter, `ca65`/`ld65` runner, SHA-256 hashing |
-| `validate.rs` | Static iNES/NES 2.0 checks, `.dbg` parser, headless Mesen 2 harness, `emu_audio`, `ReplaySpec`/`validate_replay` |
-| `preview.rs` | Mesen 2 PNG/GIF frame capture and GIF encoder |
-| `hardware.rs` | Flash-cart guides (`everdrive`, `inlretro`, `nesmaker`, `powerpak`) and CRT checks |
-| `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server (`music`, `replay`) |
+| `chr.rs` | 2bpp CHR tile encoder, deduplication, BG/SPR packing, per-level palettes, and 16 KB MMC3 CHR-ROM builder (`build_mmc3_chr_rom`) |
+| `level.rs` | ASCII/JSON parsers (`platformer`, `top-down`, `shmup`, `racing`, `fighting`), procedural generators, `lint_platformer`, `lint_topdown_with_rooms` |
+| `build.rs` | Linker config generator (`nrom`, `unrom512`, `mmc3`), `data.inc`/`config.inc` emitter, `ca65`/`ld65` runner, SHA-256 hashing |
+| `validate.rs` | Static iNES/NES 2.0/MMC3 checks, `.dbg` parser, headless Mesen 2 harness (Port 1 + Port 2, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_dmc_audio`), `ReplaySpec`/`validate_replay` |
+| `preview.rs` | Mesen 2 PNG/GIF frame capture and GIF encoder across all 6 genres |
+| `hardware.rs` | Flash-cart guides (`everdrive`, `inlretro`, `nesmaker`, `powerpak`) for Mappers 0, 4, and 30, plus CRT checks |
+| `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server (`music`, `replay`, all 6 genres) |
 | `cli.rs` | `clap` CLI subcommand parser and dispatcher (`--music`, `--replay`) |
 
 ## Mappers and Memory Layout
 
 - NROM-256 (Mapper 0, iNES 1.0): `32 KB` fixed PRG (`$8000-$FFFF`) + `8 KB` CHR-ROM (40,976 bytes total). Holds up to `4` levels.
 - UNROM 512 (Mapper 30, NES 2.0): `64 KB-512 KB` PRG (`4/8/16/32` switchable `16 KB` banks at `$8000-$BFFF` + fixed `$C000-$FFFF` bank) + `32 KB` CHR-RAM (bank 0 stores `8 KB` `CHR_DATA` uploaded on reset). Bus-conflict safe via identity `BANK_TABLE`.
-- RAM map: `$0000-$00FF` `ZEROPAGE`, `$0200-$02FF` `OAM`, `$0300-$03FF` `BSS`, `$0400-$07FF` `LEVEL` (`128 cols x 8 bytes`, 2 metatiles/byte).
+- MMC3 (Mapper 4 / TxROM, iNES 1.0): `64 KB` PRG (switchable `8 KB` banks at `$8000-$9FFF` + fixed `$C000-$FFFF` with `DMC` at `$FC00`) + `16 KB` CHR-ROM (`2 KB` BG / `1 KB` SPR live bank swaps) + `8 KB` battery-backed PRG-RAM (`$6000-$7FFF`) + scanline IRQ counter (`$C000-$E001`). 81,936 bytes total.
+- RAM map: `$0000-$00FF` `ZEROPAGE`, `$0200-$02FF` `OAM`, `$0300-$03FF` `BSS` (includes `story_flags[8]`), `$0400-$07FF` `LEVEL` (`128 cols x 8 bytes`, 2 metatiles/byte), `$6000-$7FFF` `SRAM` (MMC3).
 
-## 6502 Engines (`asm/`)
+## 6502 Engines and Shared Runtime (`asm/`)
 
-All three engines share a 3-song 64-step 4-channel NES 2A03 APU driver (`main`, `alt`, `boss`, `ENV_LEAD`/`ENV_HARM` volume decay, `JINGLE_1UP`, per-channel SFX ducking), non-blocking palette fade-in and shimmer, hitstop plus a 2-slot explosion VFX pool, 2P alternating mode (`JOY1,x` toggled via `SELECT`), HI-SCORE / 1-UP, Game Over Continue and Victory Ending screens (`ST_END`), Start-to-pause, and `$E0..=$EF` BG3 backdrops.
+Shared includes:
+- `story_runtime.inc`: 64-bit `story_flags[8]`, multi-page `26x3` wrapped text box (`draw_wrapped_page`), `ST_CUTSCENE` intermissions, and conditional `select_ending_ptr`.
+- `stage_a_common.inc`: simultaneous 2P controller polling (`JOY1`/`JOY2`), Sprite 0 hit split HUD, variable metasprite renderer (`draw_metasprite`) + OAM rotation, and 16-angle `COS_16`/`SIN_16` LUTs.
+- `mmc3_runtime.inc`: `$8000/$8001` PRG/CHR banking, `$C000-$E001` scanline IRQs, checksummed `$6000-$7FFF` battery PRG-RAM save/load, and APU DMC (`$4010-$4013`) 1-bit DPCM samples at `$FC00`.
 
-- `platformer.s`: momentum and B-sprint, Star Bolt, coyote time and jump buffer, variable jump height, 2 px ceiling corner nudge, `?` blocks, breakable bricks, checkpoints, moving platforms, walkers/flyers/jumpers/bosses with HP pips, per-level biome palettes, skyline backdrop.
-- `topdown.s`: 4/8-way movement with diagonal normalization, 2D multi-room grids (`ROOM_COLS`), directional sword slash, bordered NPC dialogue box (`ST_DIALOG`), treasure chests (`C`) and heart drops, keys and locked doors, patrollers/wisps/armored guards/bosses with aimed fireballs and HP pips, flagstone/torch backdrop.
-- `shmup.s`: 8-way flight with diagonal normalization, `A`/`B` fire, collidable and destructible asteroids, weapon upgrades (rapid/3-way spread) and shield orb, sine drones/dive-bombers/heavy cruisers/bosses with spread orbs and HP pips, per-level palettes, starfield/nebula/planet/girder backdrop.
+Six engines:
+- `platformer.s`: momentum and B-sprint, Star Bolt, coyote time and jump buffer, variable jump height, 2 px ceiling corner nudge, `?` blocks, breakable bricks, checkpoints, moving platforms, walkers/flyers/jumpers/bosses with HP pips, per-level biome palettes, cutscenes/multi-endings, skyline backdrop.
+- `topdown.s`: 4/8-way movement with diagonal normalization, 2D multi-room grids (`ROOM_COLS`), directional sword slash, multi-page `26x3` NPC dialogue (`NPC_TEXT_LO/HI` + `story_flags`), treasure chests (`C`) and heart drops, keys and locked doors, patrollers/wisps/armored guards/bosses, cutscenes/multi-endings.
+- `shmup.s`: 8-way flight with diagonal normalization, `A`/`B` fire, destructible asteroids, weapon upgrades (rapid/3-way spread) and shield orb, sine drones/dive-bombers/heavy cruisers/bosses with HP pips, cutscenes/multi-endings, starfield backdrop.
+- `racing.s`: top-down circuit racing with simultaneous 2P / CPU waypoint AI, Sprite 0 split HUD, variable metasprite cars + OAM rotation, 16-angle `COS_16`/`SIN_16` steering/drift, 6 surface classes (road, grass, wall, boost, oil, finish/curb), ordered waypoints, and 3-lap races.
+- `fighting.s`: 1v1 fighting with simultaneous 2P + CPU ladder AI, 16x32 variable metasprites, ROM frame-data tables, separate pushbox/hurtbox/hitbox AABBs, 8-frame input buffer (quarter-circle fireball), hitstop + sparks, BG nametable life bars + 99s BCD timer, best-of-3 round loop, and live 1 KB CHR pose swaps + DMC SFX on MMC3.
+- `pseudo3d.s`: MMC3 pseudo-3D highway racer using 12-band scanline IRQs (`$C000-$E001`) for per-band `PPUSCROLL` X curve bending, NMI grass/rumble palette cycling, 3 depth-scaled car tiers from CHR Bank 1 (8x8 far, 16x16 mid, 32x16 near), APU DMC horn/bump/finish SFX, and battery PRG-RAM save/load.

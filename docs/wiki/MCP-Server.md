@@ -24,4 +24,4 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 | `nes_forge_validate` | `rom` (plus `genre` when no `.dbg` allows inference) | Run static, CRT, visual, `emu_audio`, and headless Mesen 2 checks (optional `dbg`, `genre` enum, `replay`, `screenshot`) |
 | `nes_forge_preview` | `rom`, `output` (plus `genre` when no `.dbg` allows inference) | Capture PNG screenshot or animated GIF preview via Mesen 2 and return base64 image data |
 
-`nes_forge_validate` and `nes_forge_preview` do not default to `platformer`: when `genre` is omitted, they infer it from unique symbols in the sibling `.dbg` file (`coyote`, `interact_cnt`, `shots_fired`) or return an error.
+`nes_forge_validate` and `nes_forge_preview` do not default to `platformer`: when `genre` is omitted, they infer it from unique symbols in the sibling `.dbg` file (`coyote`, `interact_cnt`, `shots_fired`, `race_lap`, `fight_hp1`, `road_dist`) or return an error.

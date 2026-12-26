@@ -1,0 +1,69 @@
+; Turbo Drift: 4 handcrafted top-down racing circuits (16x15 metatiles each)
+; Legend: . road, W wall, # grass, C apex curb, > boost pad, O oil slick, F finish line, P P1 start, E P2/CPU rival
+; Circuit 1: Sunlit Grand Prix Oval
+WWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWW
+W......>.......W
+W..C########C..W
+W..##########..W
+W.O####..####O.W
+W..####..####..W
+W..##########..W
+W..C########C..W
+W......F.......W
+W...E..F..>....W
+W...P..F.......W
+W..............W
+WWWWWWWWWWWWWWWW
+---
+; Circuit 2: Alpine Ice Chicane
+WWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWW
+W....>....O....W
+W..C######C....W
+W..########C...W
+W.O##....###...W
+W..##....###O..W
+W..C######C....W
+W.....##.......W
+W......F....>..W
+W...E..F.......W
+W...P..F..C#C..W
+W..............W
+WWWWWWWWWWWWWWWW
+---
+; Circuit 3: Midnight Twin-Island Circuit
+WWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWW
+W...>......>...W
+W..C###..###C..W
+W..####..####..W
+W.O####..####O.W
+W..C###..###C..W
+W......O.......W
+W..C########C..W
+W......F.......W
+W...E..F..>....W
+W...P..F.......W
+W..............W
+WWWWWWWWWWWWWWWW
+---
+; Circuit 4: Citadel Grand Finale
+WWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWW
+WWWWWWWWWWWWWWWW
+W..O...>....O..W
+W..C########C..W
+W..##......##..W
+W..##.C##C.##..W
+W.O##.####.##O.W
+W..##.C##C.##..W
+W..C########C..W
+W......F....>..W
+W...E..F.......W
+W...P..F.......W
+W..............W
+WWWWWWWWWWWWWWWW

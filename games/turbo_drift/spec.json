@@ -1,0 +1,45 @@
+{
+  "title": "TURBO DRIFT",
+  "genre": "racing",
+  "theme": "night",
+  "level_themes": ["night", "castle", "cave", "citadel"],
+  "story_line": "WIN THE FOUR-CIRCUIT CUP",
+  "ending_text": "GRAND PRIX CHAMPION!",
+  "cutscenes": [
+    {
+      "after_level": 1,
+      "speaker": "CREW CHIEF",
+      "song": 1,
+      "text": "CLEAN RUN, DRIVER! NEXT UP IS THE ALPINE ICE CIRCUIT. WATCH THE OIL SLICKS ON TURN TWO!"
+    },
+    {
+      "after_level": 3,
+      "speaker": "CREW CHIEF",
+      "song": 2,
+      "text": "ONE FINAL RACE AT CITADEL RING! HIT THE BOOST PADS AND TAKE THE TROPHY HOME!"
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 1,
+      "text": "UNDEFEATED CUP LEGEND!"
+    },
+    {
+      "min_score_thousands": 0,
+      "text": "GRAND PRIX CHAMPION!"
+    }
+  ],
+  "player": {
+    "sprite": "car",
+    "abilities": ["steer16", "accelerate", "boost", "2p"]
+  },
+  "enemies": ["beetle"],
+  "collectibles": ["coin"],
+  "levels": 4,
+  "screens": 2,
+  "mapper": "unrom512",
+  "mirroring": "vertical",
+  "seed": 4010,
+  "tile_budget": 256,
+  "sprite_budget": 64
+}

@@ -1,0 +1,291 @@
+//! Stage A storytelling compiler: multi-page word-wrapped dialogue, NPC pointer tables,
+//! 64-bit story flags, between-stage cutscenes, and multi-ending variants.
+use crate::art;
+use crate::spec::GameSpec;
+use serde::{Deserialize, Serialize};
+use std::fmt::Write as _;
+
+pub const DIALOG_BOX_WIDTH: usize = 26;
+pub const DIALOG_BOX_LINES: usize = 3;
+pub const MAX_DIALOG_BYTES: usize = 240;
+pub const MAX_DIALOGUES: usize = 16;
+pub const MAX_CUTSCENES: usize = 16;
+pub const MAX_ENDINGS: usize = 8;
+
+/// Token bytes decoded by the 6502 multi-page dialogue & cutscene renderer.
+pub const TOK_END: u8 = 0x00;
+pub const TOK_NEWLINE: u8 = 0xFE;
+pub const TOK_PAGE: u8 = 0xFD;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct DialogueEntry {
+    /// Target room index (0..=7) or 255 (`$FF`) for any room.
+    #[serde(default = "default_any_room")]
+    pub room: u8,
+    /// Optional 64-bit `story_flags` bit (0..=63) required for this line to match.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag_req: Option<u8>,
+    /// Optional 64-bit `story_flags` bit (0..=63) to set when this dialogue is read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag_set: Option<u8>,
+    pub text: String,
+}
+
+fn default_any_room() -> u8 {
+    0xFF
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CutsceneBeat {
+    /// 1-indexed stage cleared before showing this cutscene (1..=16).
+    pub after_level: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaker: Option<String>,
+    /// Optional song index to trigger (0=main, 1=alt, 2=boss).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub song: Option<u8>,
+    pub text: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct EndingVariant {
+    /// Minimum score thousands digit (0..=9) required for this ending.
+    #[serde(default)]
+    pub min_score_thousands: u8,
+    /// Optional 64-bit `story_flags` bit (0..=63) required for this ending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag_req: Option<u8>,
+    pub text: String,
+}
+
+pub fn is_supported_glyph(c: char) -> bool {
+    c == ' ' || art::FONT.iter().any(|(f, _)| *f == c)
+}
+
+pub fn validate_text_chars(text: &str, field: &str) -> Result<(), String> {
+    if !text.chars().all(is_supported_glyph) {
+        return Err(format!("{field} contains unsupported characters"));
+    }
+    Ok(())
+}
+
+/// Word-wrap `text` into pages of `lines_per_page` lines x `width` columns and encode with
+/// `$FE` (newline), `$FD` (page break), and `$00` (end).
+pub fn encode_wrapped_dialog(text: &str, width: usize, lines_per_page: usize) -> Result<Vec<u8>, String> {
+    if width == 0 || lines_per_page == 0 {
+        return Err("dialog width and lines_per_page must be >= 1".into());
+    }
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Err("dialog text must not be empty".into());
+    }
+    validate_text_chars(trimmed, "dialog text")?;
+
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for word in trimmed.split_whitespace() {
+        if word.len() > width {
+            return Err(format!("word '{word}' exceeds dialog box width {width}"));
+        }
+        if cur.is_empty() {
+            cur.push_str(word);
+        } else if cur.len() + 1 + word.len() <= width {
+            cur.push(' ');
+            cur.push_str(word);
+        } else {
+            lines.push(cur);
+            cur = word.to_string();
+        }
+    }
+    lines.push(cur);
+
+    let mut bytes = Vec::new();
+    for (idx, line) in lines.iter().enumerate() {
+        if idx > 0 {
+            if idx % lines_per_page == 0 {
+                bytes.push(TOK_PAGE);
+            } else {
+                bytes.push(TOK_NEWLINE);
+            }
+        }
+        bytes.extend_from_slice(line.as_bytes());
+    }
+    bytes.push(TOK_END);
+    if bytes.len() > MAX_DIALOG_BYTES {
+        return Err(format!("encoded dialog is {} bytes, max {MAX_DIALOG_BYTES}", bytes.len()));
+    }
+    Ok(bytes)
+}
+
+fn validate_flag(flag: Option<u8>, label: &str) -> Result<u8, String> {
+    match flag {
+        None => Ok(0xFF),
+        Some(f) if f < 64 => Ok(f),
+        Some(f) => Err(format!("{label} flag index {f} out of range (0..=63)")),
+    }
+}
+
+/// Validate all expanded storytelling fields on a `GameSpec`.
+pub fn validate_story_spec(spec: &GameSpec) -> Result<(), String> {
+    if spec.dialogues.len() > MAX_DIALOGUES {
+        return Err(format!("at most {MAX_DIALOGUES} dialogues supported, got {}", spec.dialogues.len()));
+    }
+    for (i, d) in spec.dialogues.iter().enumerate() {
+        if d.room != 0xFF && d.room >= 8 {
+            return Err(format!("dialogue[{i}].room must be 0..=7 or 255, got {}", d.room));
+        }
+        validate_flag(d.flag_req, &format!("dialogue[{i}].flag_req"))?;
+        validate_flag(d.flag_set, &format!("dialogue[{i}].flag_set"))?;
+        encode_wrapped_dialog(&d.text, DIALOG_BOX_WIDTH, DIALOG_BOX_LINES)
+            .map_err(|e| format!("dialogue[{i}]: {e}"))?;
+    }
+
+    if spec.cutscenes.len() > MAX_CUTSCENES {
+        return Err(format!("at most {MAX_CUTSCENES} cutscenes supported, got {}", spec.cutscenes.len()));
+    }
+    for (i, c) in spec.cutscenes.iter().enumerate() {
+        if !(1..=16).contains(&c.after_level) {
+            return Err(format!("cutscene[{i}].after_level must be 1..=16, got {}", c.after_level));
+        }
+        if let Some(song) = c.song {
+            if song > 2 {
+                return Err(format!("cutscene[{i}].song must be 0..=2, got {song}"));
+            }
+        }
+        if let Some(ref spk) = c.speaker {
+            if spk.is_empty() || spk.len() > DIALOG_BOX_WIDTH {
+                return Err(format!("cutscene[{i}].speaker must be 1..={DIALOG_BOX_WIDTH} chars"));
+            }
+            validate_text_chars(spk, &format!("cutscene[{i}].speaker"))?;
+        }
+        encode_wrapped_dialog(&c.text, DIALOG_BOX_WIDTH, DIALOG_BOX_LINES)
+            .map_err(|e| format!("cutscene[{i}]: {e}"))?;
+    }
+
+    if spec.endings.len() > MAX_ENDINGS {
+        return Err(format!("at most {MAX_ENDINGS} endings supported, got {}", spec.endings.len()));
+    }
+    for (i, e) in spec.endings.iter().enumerate() {
+        if e.min_score_thousands > 9 {
+            return Err(format!("ending[{i}].min_score_thousands must be 0..=9, got {}", e.min_score_thousands));
+        }
+        validate_flag(e.flag_req, &format!("ending[{i}].flag_req"))?;
+        if e.text.is_empty() || e.text.len() > 28 {
+            return Err(format!("ending[{i}].text must be 1..=28 characters"));
+        }
+        validate_text_chars(&e.text, &format!("ending[{i}].text"))?;
+    }
+    Ok(())
+}
+
+fn fmt_bytes(out: &mut String, label: &str, data: &[u8]) {
+    let _ = writeln!(out, "{label}:");
+    for chunk in data.chunks(16) {
+        out.push_str("    .byte ");
+        for (i, b) in chunk.iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            let _ = write!(out, "${b:02X}");
+        }
+        out.push('\n');
+    }
+}
+
+fn fmt_sym_table(out: &mut String, label: &str, count: usize, prefix: &str, hi: bool) {
+    let _ = write!(out, "{label}: .byte ");
+    for i in 0..count {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        let op = if hi { '>' } else { '<' };
+        let _ = write!(out, "{op}{prefix}{i}");
+    }
+    out.push('\n');
+}
+
+/// Emit `NPC_TEXT_LO/HI`, `CUTSCENE_*`, and `ENDING_*` assembly tables for `data.inc`.
+pub fn emit_story_inc(spec: &GameSpec) -> Result<String, String> {
+    validate_story_spec(spec)?;
+    let mut s = String::with_capacity(2048);
+
+    // 1. Multi-page NPC dialogues (fallback to spec.npc_text when dialogues list is empty).
+    let dialogues: Vec<DialogueEntry> = if spec.dialogues.is_empty() {
+        vec![DialogueEntry {
+            room: 0xFF,
+            flag_req: None,
+            flag_set: None,
+            text: spec.npc_text.as_deref().unwrap_or("SEEK THE KEY AND THE EXIT!").to_string(),
+        }]
+    } else {
+        spec.dialogues.clone()
+    };
+
+    let _ = writeln!(s, "NPC_TEXT_COUNT = {}", dialogues.len());
+    let rooms: Vec<u8> = dialogues.iter().map(|d| d.room).collect();
+    let freqs: Vec<u8> = dialogues.iter().map(|d| d.flag_req.unwrap_or(0xFF)).collect();
+    let fsets: Vec<u8> = dialogues.iter().map(|d| d.flag_set.unwrap_or(0xFF)).collect();
+    fmt_bytes(&mut s, "NPC_TEXT_ROOM", &rooms);
+    fmt_bytes(&mut s, "NPC_TEXT_FREQ", &freqs);
+    fmt_bytes(&mut s, "NPC_TEXT_FSET", &fsets);
+    fmt_sym_table(&mut s, "NPC_TEXT_LO", dialogues.len(), "NPC_TXT_", false);
+    fmt_sym_table(&mut s, "NPC_TEXT_HI", dialogues.len(), "NPC_TXT_", true);
+    for (i, d) in dialogues.iter().enumerate() {
+        let encoded = encode_wrapped_dialog(&d.text, DIALOG_BOX_WIDTH, DIALOG_BOX_LINES)?;
+        fmt_bytes(&mut s, &format!("NPC_TXT_{i}"), &encoded);
+    }
+    s.push('\n');
+
+    // 2. Between-stage cutscenes (`ST_CUTSCENE`).
+    let _ = writeln!(s, "CUTSCENE_COUNT = {}", spec.cutscenes.len());
+    if spec.cutscenes.is_empty() {
+        s.push_str("CUTSCENE_LVL: .byte $FF\n");
+        s.push_str("CUTSCENE_SONG: .byte $FF\n");
+        s.push_str("CUTSCENE_SPK_LO: .byte <CUTSCENE_EMPTY\n");
+        s.push_str("CUTSCENE_SPK_HI: .byte >CUTSCENE_EMPTY\n");
+        s.push_str("CUTSCENE_TXT_LO: .byte <CUTSCENE_EMPTY\n");
+        s.push_str("CUTSCENE_TXT_HI: .byte >CUTSCENE_EMPTY\n");
+        s.push_str("CUTSCENE_EMPTY: .byte $00\n\n");
+    } else {
+        let lvls: Vec<u8> = spec.cutscenes.iter().map(|c| c.after_level).collect();
+        let songs: Vec<u8> = spec.cutscenes.iter().map(|c| c.song.unwrap_or(0xFF)).collect();
+        fmt_bytes(&mut s, "CUTSCENE_LVL", &lvls);
+        fmt_bytes(&mut s, "CUTSCENE_SONG", &songs);
+        fmt_sym_table(&mut s, "CUTSCENE_SPK_LO", spec.cutscenes.len(), "CUT_SPK_", false);
+        fmt_sym_table(&mut s, "CUTSCENE_SPK_HI", spec.cutscenes.len(), "CUT_SPK_", true);
+        fmt_sym_table(&mut s, "CUTSCENE_TXT_LO", spec.cutscenes.len(), "CUT_TXT_", false);
+        fmt_sym_table(&mut s, "CUTSCENE_TXT_HI", spec.cutscenes.len(), "CUT_TXT_", true);
+        for (i, c) in spec.cutscenes.iter().enumerate() {
+            let mut spk = c.speaker.as_deref().unwrap_or("").as_bytes().to_vec();
+            spk.push(0);
+            fmt_bytes(&mut s, &format!("CUT_SPK_{i}"), &spk);
+            let txt = encode_wrapped_dialog(&c.text, DIALOG_BOX_WIDTH, DIALOG_BOX_LINES)?;
+            fmt_bytes(&mut s, &format!("CUT_TXT_{i}"), &txt);
+        }
+        s.push('\n');
+    }
+
+    // 3. Conditional multi-endings (checked in order; falls back to END_STR).
+    let _ = writeln!(s, "ENDING_COUNT = {}", spec.endings.len());
+    if spec.endings.is_empty() {
+        s.push_str("ENDING_MIN_THOUS: .byte $00\n");
+        s.push_str("ENDING_FREQ: .byte $FF\n");
+        s.push_str("ENDING_LO: .byte <END_STR\n");
+        s.push_str("ENDING_HI: .byte >END_STR\n\n");
+    } else {
+        let mins: Vec<u8> = spec.endings.iter().map(|e| e.min_score_thousands).collect();
+        let freqs: Vec<u8> = spec.endings.iter().map(|e| e.flag_req.unwrap_or(0xFF)).collect();
+        fmt_bytes(&mut s, "ENDING_MIN_THOUS", &mins);
+        fmt_bytes(&mut s, "ENDING_FREQ", &freqs);
+        fmt_sym_table(&mut s, "ENDING_LO", spec.endings.len(), "ENDING_TXT_", false);
+        fmt_sym_table(&mut s, "ENDING_HI", spec.endings.len(), "ENDING_TXT_", true);
+        for (i, e) in spec.endings.iter().enumerate() {
+            let mut tb = e.text.as_bytes().to_vec();
+            tb.push(0);
+            fmt_bytes(&mut s, &format!("ENDING_TXT_{i}"), &tb);
+        }
+        s.push('\n');
+    }
+
+    Ok(s)
+}

@@ -5,12 +5,13 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | NES 2.0 UNROM 512, 64K PRG, CHR-RAM (9), mapper 30, mirroring=0 |
+| rom_sha256 | PASS | 03124fdd6875c6f8bf03eb42a34f9b822d6a0574164e71465cf75a19b2a694ac |
 | mirroring | PASS | ROM mirroring=0 matches spec (horizontal) |
-| vectors | PASS | NMI=$C136 RESET=$C000 IRQ=$C1A1 |
+| vectors | PASS | NMI=$C150 RESET=$C000 IRQ=$C1BB |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
 | crt_contrast | PASS | player and enemy palettes have strong outline contrast |
 | crt_overscan | PASS | HUD sprites within title-safe area (y=11, x=16..=218) |
-| tile_budget | PASS | 101/256 BG tiles used |
+| tile_budget | PASS | 103/256 BG tiles used |
 | emu_boot | PASS | frames=180 hit_main_loop=true frame_cnt=Some(165) |
 | emu_start | PASS | state after Start = Some(1) (expected 1 = ST_PLAY) |
 | emu_move_right | PASS | x: Some(48) -> Some(87), cam: Some(0) -> Some(0) |
@@ -27,4 +28,4 @@ Result: **PASS**
 | level_lint | PASS | all levels pass reachability and placement checks |
 | emu_replay | PASS | frames=240 score=Some(20) level=Some(0) state=Some(5) lag=Some(0) max_spr=6 apu=404 |
 
-Screenshot: `/home/antigravity/medlabib/makeNES/games/crypt_of_embers/screenshot.png`
+Screenshot: `games/crypt_of_embers/screenshot.png`

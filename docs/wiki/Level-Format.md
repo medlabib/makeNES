@@ -8,33 +8,37 @@ Supply levels as ASCII `.txt` files (separate multiple levels with a line contai
 
 ## ASCII Legends
 
-| Char | `platformer` | `top-down` | `shmup` |
-|---|---|---|---|
-| `.` / space | Empty | Floor | Deep space |
-| `P` | Player start (required) | Player start (required) | Player start (optional) |
-| `X` | Exit portal (required) | Exit stairs (required) | Optional |
-| `E` | Ground walker enemy | Enemy spawn | Enemy wave spawn |
-| `F` | Flying enemy (Moon Bat) | Chaser wisp | Dive-bomber enemy |
-| `J` | Jumper enemy (2 HP) | Armored guard (3 HP) | Heavy cruiser (3 HP, drop) |
-| `G` | Stage boss (6 HP) | Dungeon Guardian Boss (6 HP) | Void Dreadnought Boss (8 HP) |
-| `M` | Moving platform | — | — |
-| `?` / `U` | Question / used block | — | — |
-| `C` | Checkpoint flag | Treasure chest (solid) | — |
-| `#` | Ground (top row becomes grass/parapet) | Solid wall | — |
-| `B` | Brick block (breakable) | — | — |
-| `=` | One-way platform | — | — |
-| `^` | Spikes hazard | — | — |
-| `o` | Collectible item | Collectible item | — |
-| `c` | Sky/cloud/moon decor | — | — |
-| `b` | Ground decor/lantern | Floor decor | — |
-| `~` | — | Water barrier | — |
-| `D` | — | Locked door | — |
-| `T` | — | Tree/pillar obstacle | — |
-| `N` | — | NPC (opens `ST_DIALOG`) | — |
-| `K` | — | Key | — |
-| `*` / `+` | — | — | Star layer 1 / 2 |
-| `n` | — | — | Nebula metatile |
-| `A` | — | — | Asteroid (collidable and destructible) |
+| Char | `platformer` | `top-down` | `shmup` | `racing` | `fighting` |
+|---|---|---|---|---|---|
+| `.` / space | Empty | Floor | Deep space | Asphalt road | Open air |
+| `P` | Player start (required) | Player start (required) | Player start (optional) | P1 car start | P1 fighter start |
+| `X` | Exit portal (required) | Exit stairs (required) | Optional | — | — |
+| `E` | Ground walker enemy | Enemy spawn | Enemy wave spawn | P2 / CPU rival car | P2 / CPU opponent |
+| `F` | Flying enemy (Moon Bat) | Chaser wisp | Dive-bomber enemy | Finish / start line | — |
+| `J` | Jumper enemy (2 HP) | Armored guard (3 HP) | Heavy cruiser (3 HP, drop) | — | — |
+| `G` | Stage boss (6 HP) | Dungeon Guardian Boss (6 HP) | Void Dreadnought Boss (8 HP) | — | — |
+| `M` | Moving platform | — | — | — | — |
+| `?` / `U` | Question / used block | — | — | — | — |
+| `C` | Checkpoint flag | Treasure chest (solid) | — | Track curb | — |
+| `#` | Ground (top row becomes grass/parapet) | Solid wall | — | Grass (slow off-road) | Arena floor |
+| `W` | — | — | — | Solid track wall | — |
+| `>` | — | — | — | Speed boost pad | — |
+| `O` | — | — | — | Oil slick (spin/slow) | — |
+| `B` | Brick block (breakable) | — | — | — | Arena pillar / brick |
+| `=` | One-way platform | — | — | — | Arena trim / platform |
+| `^` | Spikes hazard | — | — | — | — |
+| `o` | Collectible item | Collectible item | — | — | — |
+| `c` | Sky/cloud/moon decor | — | — | — | — |
+| `b` | Ground decor/lantern | Floor decor | — | — | — |
+| `~` | — | Water barrier | — | — | — |
+| `D` | — | Locked door | — | — | — |
+| `T` | — | Tree/pillar obstacle | — | — | — |
+| `N` | — | NPC (opens `ST_DIALOG`) | — | — | — |
+| `K` | — | Key | — | — | — |
+| `*` / `+` | — | — | Star layer 1 / 2 | — | — |
+| `n` | — | — | Nebula metatile | — | — |
+| `A` | — | — | Asteroid (collidable and destructible) | — | — |
+
 
 ## JSON Format
 

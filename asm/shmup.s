@@ -8,6 +8,8 @@
 .segment "HEADER"
 .ifdef MAPPER_30
     .byte "NES", $1A, PRG_BANKS, 0, ($E0 | MIRRORING), $18, 0, 0, 0, $09, 0, 0, 0, 0
+.elseif .defined(MAPPER_4)
+    .byte "NES", $1A, PRG_BANKS, CHR_BANKS, ($42 | MIRRORING), 0, 0, 0, 0, 0, 0, 0, 0, 0
 .else
     .byte "NES", $1A, 2, 1, MIRRORING, 0, 0, 0, 0, 0, 0, 0, 0, 0
 .endif
@@ -35,8 +37,9 @@ ST_TITLE = 0
 ST_PLAY  = 1
 ST_DYING = 2
 ST_MSG   = 3
-ST_PAUSE = 4
-ST_END   = 5
+ST_PAUSE    = 4
+ST_END      = 5
+ST_CUTSCENE = 6
 
 MAX_ENT   = 4
 MAX_PB    = 4
@@ -137,6 +140,9 @@ vfx_x:       .res MAX_VFX
 vfx_y:       .res MAX_VFX
 score:       .res 4
 hiscore:     .res 4
+dlg_ptr:     .res 2
+dlg_more:    .res 1
+cut_idx:     .res 1
 
 .segment "OAM"
 oam: .res 256
@@ -172,6 +178,7 @@ eb_x:     .res MAX_EB
 eb_y:     .res MAX_EB
 eb_vy:    .res MAX_EB
 str_buf:  .res 16
+story_flags: .res 8
 
 .segment "LEVEL"
 level_ram: .res 1024
@@ -212,6 +219,9 @@ reset:
     sta $4015
 .ifdef MAPPER_30
     jsr upload_chr_ram
+.elseif .defined(MAPPER_4)
+    jsr mmc3_init
+    jsr sram_load
 .endif
     jsr silence_apu
     lda #0
@@ -271,6 +281,11 @@ main_loop:
     jsr draw_title_sprite
     jmp @wait_start
 @not_end:
+    cmp #ST_CUTSCENE
+    bne @not_cut
+    jsr cutscene_tick
+    jmp @done
+@not_cut:
     cmp #ST_TITLE
     bne @msg_chk
     lda pad_new
@@ -1352,10 +1367,7 @@ show_ending:
     sta ptr+1
     lda #7
     jsr print_center
-    lda #<END_STR
-    sta ptr
-    lda #>END_STR
-    sta ptr+1
+    jsr select_ending_ptr
     lda #10
     jsr print_center
     jsr print_score_line
@@ -1406,6 +1418,7 @@ start_pressed:
     sta cur_player
     sta weapon_lvl
     sta shield
+    jsr clear_story_flags
 @cont:
     lda #3
     sta lives
@@ -1428,6 +1441,10 @@ start_level:
     ldx level
     lda LVL_BANK,x
     jsr switch_bank
+.elseif .defined(MAPPER_4)
+    ldx level
+    lda LVL_BANK,x
+    jsr mmc3_switch_prg
 .endif
     ldx level
     lda LVL_DATA_LO,x
@@ -2664,6 +2681,10 @@ reach_exit:
     ldx #0
     jsr add_score
     inc level
+    jsr try_start_cutscene
+    bcc @no_cut
+    rts
+@no_cut:
     lda level
     cmp #NUM_LEVELS
     bcs @win
@@ -3090,6 +3111,9 @@ draw_sprites:
     jmp @el
 @edone:
     rts
+
+.include "story_runtime.inc"
+.include "mmc3_runtime.inc"
 
 .segment "RODATA"
 STR_PRESS:    .byte "PRESS START", 0

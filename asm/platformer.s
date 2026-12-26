@@ -9,6 +9,8 @@
 .segment "HEADER"
 .ifdef MAPPER_30
     .byte "NES", $1A, PRG_BANKS, 0, ($E0 | MIRRORING), $18, 0, 0, 0, $09, 0, 0, 0, 0
+.elseif .defined(MAPPER_4)
+    .byte "NES", $1A, PRG_BANKS, CHR_BANKS, ($42 | MIRRORING), 0, 0, 0, 0, 0, 0, 0, 0, 0
 .else
     .byte "NES", $1A, 2, 1, MIRRORING, 0, 0, 0, 0, 0, 0, 0, 0, 0
 .endif
@@ -34,8 +36,9 @@ ST_TITLE = 0
 ST_PLAY  = 1
 ST_DYING = 2
 ST_MSG   = 3
-ST_PAUSE = 4
-ST_END   = 5
+ST_PAUSE    = 4
+ST_END      = 5
+ST_CUTSCENE = 6
 
 MAX_ENT   = 6
 MAX_VFX   = 2
@@ -161,6 +164,9 @@ vfx_xhi:       .res MAX_VFX
 vfx_y:         .res MAX_VFX
 score:         .res 4           ; decimal digits, [0] = thousands
 hiscore:       .res 4
+dlg_ptr:       .res 2
+dlg_more:      .res 1
+cut_idx:       .res 1
 
 .segment "OAM"
 oam: .res 256
@@ -196,6 +202,7 @@ e_orb_xhi:   .res 1
 e_orb_y:     .res 1
 e_orb_dir:   .res 1
 str_buf:     .res 16
+story_flags: .res 8
 
 .segment "LEVEL"
 level_ram: .res 1024            ; 128 columns x 8 bytes, 2 metatiles per byte
@@ -237,6 +244,9 @@ reset:
     sta $4015
 .ifdef MAPPER_30
     jsr upload_chr_ram
+.elseif .defined(MAPPER_4)
+    jsr mmc3_init
+    jsr sram_load
 .endif
     jsr silence_apu
     lda #0
@@ -286,9 +296,14 @@ main_loop:
     jmp @done
 @not_play_end:
     cmp #ST_END
-    bne @not_die
+    bne @not_end_chk
     jsr draw_title_sprite
     jmp @wait_msg
+@not_end_chk:
+    cmp #ST_CUTSCENE
+    bne @not_die
+    jsr cutscene_tick
+    jmp @done
 @not_pause:
     cmp #ST_DYING
     bne @not_play_end
@@ -1578,10 +1593,7 @@ show_ending:
     sta ptr+1
     lda #7
     jsr print_center
-    lda #<END_STR
-    sta ptr
-    lda #>END_STR
-    sta ptr+1
+    jsr select_ending_ptr
     lda #10
     jsr print_center
     jsr print_score_line
@@ -1631,6 +1643,7 @@ start_pressed:
     sta level
     sta cur_player
     sta ckpt_active
+    jsr clear_story_flags
 @continue:
     lda #3
     sta lives
@@ -1652,6 +1665,10 @@ start_level:
     ldx level
     lda LVL_BANK,x
     jsr switch_bank
+.elseif .defined(MAPPER_4)
+    ldx level
+    lda LVL_BANK,x
+    jsr mmc3_switch_prg
 .endif
     ldx level
     lda LVL_DATA_LO,x
@@ -3106,6 +3123,10 @@ reach_exit:
     lda #0
     sta ckpt_active
     inc level
+    jsr try_start_cutscene
+    bcc @no_cut
+    rts
+@no_cut:
     lda level
     cmp #NUM_LEVELS
     bcs @win
@@ -4289,6 +4310,9 @@ draw_sprites:
     jmp @el
 @done_e:
     rts
+
+.include "story_runtime.inc"
+.include "mmc3_runtime.inc"
 
 ; ---------------------------------------------------------------- data
 .segment "RODATA"

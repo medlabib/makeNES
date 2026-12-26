@@ -31,22 +31,25 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 
 | Field | Type | Constraints / Values |
 |---|---|---|
-| `title` | `string` | 1..=28 chars using built-in font glyphs (`A-Z`, `0-9`, `!`, `-`, `.`, `:`, `'`, space) |
-| `genre` | `string` | `"platformer"`, `"top-down"`, `"shmup"` |
+| `title` | `string` | 1..=28 chars using built-in 43-glyph font (`A-Z`, `0-9`, `!`, `?`, `,`, `-`, `.`, `:`, `'`, space) |
+| `genre` | `string` | `"platformer"`, `"top-down"`, `"shmup"`, `"racing"`, `"fighting"`, `"pseudo3d"` |
 | `theme` | `string` | `"grass"`, `"cave"`, `"snow"`, `"night"`, `"space"`, `"castle"`, `"twilight"`, `"citadel"` |
-| `level_themes` | `string[]` | Optional per-level theme overrides (all 3 engines via `LVL_PAL_LO/HI`) |
+| `level_themes` | `string[]` | Optional per-level theme overrides across all engines via `LVL_PAL_LO/HI` |
 | `mt_palettes` | `u8[]` (10..=13) | Optional BG palette bank (`0..=3`) per metatile slot `0..=12` |
 | `story_line` | `string` | Optional 1..=28 char font-safe hook shown on title screen |
-| `npc_text` | `string` | Optional 1..=28 char font-safe line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
-| `ending_text` | `string` | Optional 1..=28 char font-safe epilogue shown on victory screen (`ST_END`) |
+| `npc_text` | `string` | Optional 1..=28 char fallback line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
+| `ending_text` | `string` | Optional 1..=28 char fallback epilogue shown on victory screen (`ST_END`) |
+| `dialogues` | `DialogueEntry[]` | Optional up to 16 multi-page wrapped (`26x3`) NPC scripts (`room`, `flag_req`, `flag_set`, `text`) |
+| `cutscenes` | `CutsceneBeat[]` | Optional up to 8 between-level `ST_CUTSCENE` beats (`after_level`, `speaker`, `song`, `text`) |
+| `endings` | `EndingVariant[]` | Optional up to 4 conditional endings (`min_score_thousands`, `flag_req`, `text`) |
 | `room_cols` | `u8` | Optional `1..=4` column count for 2D `top-down` room grids (`room_cols x N` rooms) |
 | `music` | `MusicSpec` | Optional 3-song (`main`, `alt`, `boss`) 64-step soundtrack + jingles |
-| `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"` (or override via `player.png`) |
+| `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"`, `"car"`, `"fighter"` (or override via `player.png`) |
 | `enemies` | `string[]` | Up to 3 entries from `"slime"`, `"beetle"`, `"ghost"`, `"ufo"` (override via `enemy.png`, `flyer.png`, `boss.png`) |
 | `collectibles` | `string[]` | 1 item: `"fish"`, `"coin"`, `"gem"`, `"key"` (also sets BG2 palette; override via `item.png`) |
-| `levels` | `u8` | `1..=16` (max `4` on `nrom`, up to `16` on `unrom512`) |
+| `levels` | `u8` | `1..=16` (max `4` on `nrom`, up to `16` on `unrom512` and `mmc3`) |
 | `screens` | `u8` | `2..=8` screens per generated level |
-| `mapper` | `string` | `"nrom"` (iNES 1.0, Mapper 0) or `"unrom512"` (NES 2.0, Mapper 30, CHR-RAM) |
+| `mapper` | `string` | `"nrom"` (iNES 1.0, Mapper 0), `"unrom512"` (NES 2.0, Mapper 30, CHR-RAM), or `"mmc3"` (Mapper 4 / TxROM; required by `pseudo3d`) |
 | `mirroring` | `string` | `"vertical"` (required for scrolling genres) or `"horizontal"` (`top-down` allowed) |
 | `seed` | `u64` | Deterministic PRNG seed |
 | `tile_budget` | `u16` | Max BG CHR tiles (`<= 256`) |

@@ -41,6 +41,9 @@ fn build_preview_lua(out_dir: &Path, genre: &str, count: usize) -> String {
     let move_input = match genre {
         "top-down" => "if f >= 32 and f <= 60 then inp.right = true end\n  if f >= 61 then inp.down = true end",
         "shmup" => "if f >= 32 then inp.right = true; inp.a = true end",
+        "racing" => "if f >= 30 then inp.a = true end\n  if f >= 60 and f <= 74 then inp.left = true end",
+        "pseudo3d" => "if f >= 30 then inp.a = true end\n  if f >= 45 and f <= 65 then inp.right = true end",
+        "fighting" => "if f >= 32 and f <= 52 then inp.right = true end\n  if f >= 54 and f <= 60 then inp.b = true end\n  if f >= 68 and f <= 74 then inp.a = true end",
         _ => "if f >= 32 then inp.right = true end\n  if f >= 46 and f <= 62 then inp.a = true end",
     };
     let mut lua = String::new();

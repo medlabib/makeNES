@@ -179,8 +179,8 @@ impl Level {
     /// - top-down: `#` wall, `~` water, `D` locked door, `T` tree, `N` NPC, `o` item, `K` key, `C` chest, `F` chaser wisp, `b` decor.
     /// - shmup: `*` star1, `+` star2, `n` nebula, `A` asteroid, `F` dive-bomber.
     pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
-        if !["platformer", "top-down", "shmup"].contains(&genre) {
-            return Err(format!("unknown genre '{genre}' (expected platformer, top-down, or shmup)"));
+        if !["platformer", "top-down", "shmup", "racing", "fighting"].contains(&genre) {
+            return Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, or fighting)"));
         }
         let lines: Vec<&str> = text
             .lines()
@@ -212,6 +212,18 @@ impl Level {
                         lv.ents.push((c as u8, row as u8));
                         MT_EMPTY
                     }
+                    ("racing", '#') => RC_GRASS,
+                    ("racing", 'W') => RC_WALL,
+                    ("racing", '>') => RC_BOOST,
+                    ("racing", 'O') => RC_OIL,
+                    ("racing", 'F' | 'X') => {
+                        exit = true;
+                        RC_FINISH
+                    }
+                    ("racing", 'C') => RC_CURB,
+                    ("fighting", '#') => MT_GRASS,
+                    ("fighting", 'B') => MT_BRICK,
+                    ("fighting", '=') => MT_PLATFORM,
                     (_, 'F') => {
                         lv.ents.push((c as u8, (row as u8) | 0x80));
                         MT_EMPTY
@@ -272,9 +284,9 @@ impl Level {
                 }
             }
         }
-        if genre == "shmup" {
+        if genre == "shmup" || genre == "fighting" {
             if lv.start.0 == 255 {
-                lv.start = (2, 7);
+                lv.start = if genre == "fighting" { (4, 11) } else { (2, 7) };
             }
         } else {
             if lv.start.0 == 255 {
@@ -295,8 +307,66 @@ impl Level {
         match genre {
             "top-down" => Self::generate_topdown(seed, idx, screens, enemies),
             "shmup" => Self::generate_shmup(seed, idx, screens, enemies),
+            "racing" | "pseudo3d" => Self::generate_racing(seed, idx),
+            "fighting" => Self::generate_fighting(seed, idx),
             _ => Self::generate(seed, idx, screens, enemies),
         }
+    }
+
+    /// Generate a 16x15 single-screen 1v1 fighting arena with decorative pillars and solid floor.
+    pub fn generate_fighting(seed: u64, idx: usize) -> Level {
+        let mut g = vec![[MT_EMPTY; ROWS]; 16];
+        let mut rng = Rng::new(seed ^ ((idx as u64 + 1) << 20));
+        // Solid stone/ground floor on rows 13..14
+        for col in &mut g {
+            col[13] = MT_GRASS;
+            col[14] = MT_DIRT;
+        }
+        // Decorative arena side pillars (cols 1 and 14, rows 5..12)
+        let pillar_mt = if rng.below(2) == 0 { MT_BRICK } else { MT_PLATFORM };
+        for r in 6..13 {
+            g[1][r] = pillar_mt;
+            g[14][r] = pillar_mt;
+        }
+        // P1 starts at col 4, P2/CPU starts at col 11 on floor row 11 (16x32 fighter feet at row 13)
+        Level { grid: g, ents: vec![(11, 11)], start: (4, 11) }
+    }
+
+    /// Generate a 16x15 top-down circuit track (HUD rows 0..1, border barriers, asphalt oval,
+    /// grass infield, boost pads, oil slicks, finish line, and P1/P2 grid).
+    pub fn generate_racing(seed: u64, idx: usize) -> Level {
+        let mut g = vec![[RC_ROAD; ROWS]; 16];
+        // Outer walls around the playfield (rows 0..1 reserved for Sprite 0 HUD, row 2 top barrier).
+        for col in &mut g {
+            col[0] = RC_WALL;
+            col[1] = RC_WALL;
+            col[2] = RC_WALL;
+            col[ROWS - 1] = RC_WALL;
+        }
+        for r in 2..ROWS {
+            g[0][r] = RC_WALL;
+            g[15][r] = RC_WALL;
+        }
+        // Grass infield island in the center of the circuit (cols 4..=11, rows 6..=10).
+        for col in g.iter_mut().take(12).skip(4) {
+            for cell in col.iter_mut().take(11).skip(6) {
+                *cell = RC_GRASS;
+            }
+        }
+        // Curbs at infield corners.
+        for &(c, r) in &[(4, 6), (11, 6), (4, 10), (11, 10)] {
+            g[c][r] = RC_CURB;
+        }
+        // Finish line across bottom straight (col 7, rows 11..=13).
+        g[7][11..=13].fill(RC_FINISH);
+        // Boost pads & oil slicks varied deterministically by seed + stage index.
+        let mut rng = Rng::new(seed ^ ((idx as u64 + 1) << 16));
+        g[9 + (rng.below(2) as usize)][12] = RC_BOOST;
+        g[6 + (rng.below(3) as usize)][4] = RC_BOOST;
+        g[2][7 + (rng.below(2) as usize)] = RC_OIL;
+        g[13][7 + (rng.below(2) as usize)] = RC_OIL;
+        // Start P1 at (4, 12) facing East toward boost & finish; P2/CPU rival at (4, 11).
+        Level { grid: g, ents: vec![(4, 11)], start: (4, 12) }
     }
 
     pub fn generate_topdown(seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {

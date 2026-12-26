@@ -18,7 +18,7 @@ cargo run -- plan --idea "top-down dungeon adventure with a knight" --seed 42 -o
 
 ## `build`
 
-Build a deterministic iNES 1.0 (NROM-256) or NES 2.0 (UNROM 512) `.nes` ROM and sibling `.dbg` symbol file.
+Build a deterministic iNES 1.0 (NROM-256), NES 2.0 (UNROM 512), or iNES MMC3 (Mapper 4) `.nes` ROM and sibling `.dbg` symbol file.
 
 ```bash
 cargo run -- build --spec games/starlight_paws/spec.json \
@@ -39,8 +39,8 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 | `--replay <PATH>` | Optional deterministic Mesen 2 input replay JSON (`emu_replay`) |
 | `-o, --output <PATH>` | Output ROM path (default: `out.nes`) |
 | `--dbg <PATH>` | Custom `.dbg` output path |
-| `--genre <NAME>` | Override genre (`platformer`, `top-down`, `shmup`) |
-| `--mapper <NAME>` | Override mapper (`nrom`, `unrom512`) |
+| `--genre <NAME>` | Override genre (`platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`) |
+| `--mapper <NAME>` | Override mapper (`nrom`, `unrom512`, `mmc3`) |
 | `--seed <U64>` | Override deterministic seed |
 | `--source <DIR>` | Keep generated `engine.s`, `data.inc`, `chr.bin`, and linker config |
 | `--validate` | Run static, CRT, `level_lint`, `emu_audio`, and headless Mesen 2 checks |

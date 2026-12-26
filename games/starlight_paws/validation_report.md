@@ -5,12 +5,13 @@ Result: **PASS**
 | Check | Status | Detail |
 |-------|--------|--------|
 | ines_header | PASS | NES 2.0 UNROM 512, 64K PRG, CHR-RAM (9), mapper 30, mirroring=1 |
+| rom_sha256 | PASS | ab711e467390fc6a3951595cfca2458ebd5359820741320b47ff614154834689 |
 | mirroring | PASS | ROM mirroring=1 matches spec (vertical) |
-| vectors | PASS | NMI=$C11E RESET=$C000 IRQ=$C195 |
+| vectors | PASS | NMI=$C128 RESET=$C000 IRQ=$C19F |
 | crt_palette | PASS | all 32 palette bytes are CRT-safe (no $0D, <= $3F) |
 | crt_contrast | PASS | player and enemy palettes have strong outline contrast |
 | crt_overscan | PASS | HUD sprites within title-safe area (y=11, x=16..=218) |
-| tile_budget | PASS | 101/256 BG tiles used |
+| tile_budget | PASS | 103/256 BG tiles used |
 | emu_boot | PASS | frames=180 hit_main_loop=true frame_cnt=Some(166) |
 | emu_start | PASS | state after Start = Some(1) (expected 1 = ST_PLAY) |
 | emu_move_right | PASS | x: Some(32) -> Some(117), cam: Some(0) -> Some(5) |
@@ -25,4 +26,4 @@ Result: **PASS**
 | level_lint | PASS | all levels pass reachability and placement checks |
 | emu_replay | PASS | frames=240 score=Some(0) level=Some(0) state=Some(1) lag=Some(0) max_spr=6 apu=450 |
 
-Screenshot: `/home/antigravity/medlabib/makeNES/games/starlight_paws/screenshot.png`
+Screenshot: `games/starlight_paws/screenshot.png`

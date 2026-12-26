@@ -7,17 +7,17 @@
 [![CI](https://github.com/medlabib/makeNES/actions/workflows/ci.yml/badge.svg)](https://github.com/medlabib/makeNES/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-crimson.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](Cargo.toml)
-[![Coverage](https://img.shields.io/badge/Coverage-100%25%20lines%20%26%20fns-brightgreen.svg)](.github/workflows/ci.yml)
-[![Mappers](https://img.shields.io/badge/Mappers-NROM%200%20%7C%20UNROM%20512-blue.svg)](docs/HARDWARE.md)
+[![Coverage](https://img.shields.io/badge/Rust%20Coverage-100%25%20lines%20%26%20fns-brightgreen.svg)](.github/workflows/ci.yml)
+[![Mappers](https://img.shields.io/badge/Mappers-NROM%200%20%7C%20MMC3%204%20%7C%20UNROM%20512-blue.svg)](docs/HARDWARE.md)
 
 <p>
-  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20and%20pseudo3d%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Try it on Claude" />
   </a>
-  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
-    <img src="https://img.shields.io/badge/Try%20it%20on-Codex-10A37F?style=for-the-badge&logo=openai&logoColor=white" alt="Try it on Codex" />
+  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20and%20pseudo3d%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+    <img src="docs/assets/badge-codex.svg" alt="Try it on Codex" />
   </a>
-  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20and%20pseudo3d%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Grok-000000?style=for-the-badge&logo=x&logoColor=white" alt="Try it on Grok" />
   </a>
   <a href="https://gemini.google.com/app">
@@ -31,9 +31,9 @@
 
 ---
 
-makeNES (Rust crate and CLI: `nes-forge`) compiles game specs, ASCII or JSON levels, pixel art, and chiptune music into deterministic NES ROMs (`.nes`). It ships three 6502 engines, an OKLab pixel-art normalizer, static and headless Mesen 2 checks, and a sandboxed MCP server.
+makeNES (Rust crate and CLI: `nes-forge`) is a deterministic NES development and verification environment for AI game-creation agents. It compiles `GameSpec` JSON, ASCII or JSON levels, pixel art, and chiptune music into byte-identical `.nes` ROMs, then verifies them through static checks, level linters, headless Mesen 2 runs, and deterministic controller replays.
 
-Supported genres are `platformer`, `top-down`, and `shmup`, built for either NROM-256 (Mapper 0, iNES 1.0) or UNROM 512 (Mapper 30, NES 2.0, CHR-RAM). ROMs boot in emulators and on EverDrive, PowerPak, INLRetro, and NESMaker flash cartridges.
+Supported genres are `platformer`, `top-down`, `shmup`, `racing`, `fighting`, and `pseudo3d`, targeting NROM-256 (Mapper 0, iNES 1.0), UNROM 512 (Mapper 30, NES 2.0, CHR-RAM), and MMC3 (Mapper 4 / TxROM, scanline IRQs, 1 KB/2 KB CHR swaps, battery PRG-RAM, and APU DMC audio). Generated ROMs are verified in headless Mesen 2 and include flash-cart packaging profiles for EverDrive, PowerPak, INLRetro, and NESMaker (see [Hardware Guide](docs/HARDWARE.md) for emulator vs. physical hardware testing boundaries).
 
 ## Use with Your AI Agent
 
@@ -41,58 +41,90 @@ makeNES includes project context and MCP configuration for Claude Code, OpenAI C
 
 | Agent | Launch in Browser | Context File | MCP / Plugin Config | Quick CLI Setup |
 |---|---|---|---|---|
-| Claude | [Try it on Claude](https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`CLAUDE.md`](CLAUDE.md) | [`.mcp.json`](.mcp.json), [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) | `claude` (reads `.mcp.json`; plugin manifest bundles `skills/`) |
-| Codex | [Try it on Codex](https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`AGENTS.md`](AGENTS.md) | [`.codex/config.toml`](.codex/config.toml) | `codex` (reads `AGENTS.md` and `.codex/config.toml`) |
-| Grok | [Try it on Grok](https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20and%20shmup%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`AGENTS.md`](AGENTS.md) | [`.grok/config.toml`](.grok/config.toml), [`.mcp.json`](.mcp.json) | `grok` (reads `AGENTS.md` and MCP config) |
+| Claude | [Try it on Claude](https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20and%20pseudo3d%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`CLAUDE.md`](CLAUDE.md) | [`.mcp.json`](.mcp.json), [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) | `claude` (reads `.mcp.json`; plugin manifest bundles `skills/`) |
+| Codex | [Try it on Codex](https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20and%20pseudo3d%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`AGENTS.md`](AGENTS.md) | [`.codex/config.toml`](.codex/config.toml) | `codex` (reads `AGENTS.md` and `.codex/config.toml`) |
+| Grok | [Try it on Grok](https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20and%20pseudo3d%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`AGENTS.md`](AGENTS.md) | [`.grok/config.toml`](.grok/config.toml), [`.mcp.json`](.mcp.json) | `grok` (reads `AGENTS.md` and MCP config) |
 | Gemini | [Try it on Gemini](https://gemini.google.com/app) | [`GEMINI.md`](GEMINI.md) | [`.gemini/settings.json`](.gemini/settings.json), [`gemini-extension.json`](gemini-extension.json) | `gemini extensions install https://github.com/medlabib/makeNES` |
 
 <sub>Gemini's web app does not support URL prompt pre-fill, so copy the starter prompt below when opening Gemini in the browser. See [AI Agents](docs/wiki/AI-Agents.md) for manual MCP commands and skill setup.</sub>
 
 ```text
-Help me design and build a playable NES game using https://github.com/medlabib/makeNES (Rust CLI: nes-forge, MCP server + 6502 engines for platformer, top-down, and shmup). Ask me for a genre, theme, and hero idea, then generate the GameSpec JSON, ASCII levels, and custom NES pixel art.
+Help me design and build a playable NES game using https://github.com/medlabib/makeNES (Rust CLI: nes-forge, MCP server + 6502 engines for platformer, top-down, shmup, racing, fighting, and pseudo3d). Ask me for a genre, theme, and hero idea, then generate the GameSpec JSON, ASCII levels, and custom NES pixel art.
 ```
 
 ## Example Games
+
+All six showcase titles below are regression-tested in CI (`showcase_games_regression`) with custom assets, custom music, deterministic controller replays, and portable SHA-256 validation reports.
 
 <table>
   <tr>
     <td align="center" width="33%">
       <img src="games/starlight_paws/preview.gif" alt="Starlight Paws animated preview" width="216" />
       <br />
-      <strong>Starlight Paws</strong> (<code>games/starlight_paws/</code>)
+      <strong>Starlight Paws</strong> (<a href="games/starlight_paws/validation_report.md">report</a>)
       <br />
-      <sub>5-level, 5-biome UNROM 512 platformer · Wizard Cat, <code>?</code> blocks, checkpoints, moving platforms, Star Tyrant boss, custom music · 20/20 PASS, 0 lag</sub>
+      <sub><code>platformer</code> · UNROM 512 · 5 biomes, Wizard Cat, <code>?</code> blocks, checkpoints, moving platforms, boss · 21/21 PASS, 0 lag</sub>
     </td>
     <td align="center" width="33%">
       <img src="games/crypt_of_embers/preview.gif" alt="Crypt of Embers animated preview" width="216" />
       <br />
-      <strong>Crypt of Embers</strong> (<code>games/crypt_of_embers/</code>)
+      <strong>Crypt of Embers</strong> (<a href="games/crypt_of_embers/validation_report.md">report</a>)
       <br />
-      <sub>3-dungeon 2x2 UNROM 512 top-down adventure · Knight, sword slash, NPC dialog, chests, wisps, Ember Lord boss, custom music · 22/22 PASS, 0 lag</sub>
+      <sub><code>top-down</code> · UNROM 512 · 3 dungeons (2x2), Knight, sword slash, NPC dialog, chests, keys, boss · 23/23 PASS, 0 lag</sub>
     </td>
     <td align="center" width="33%">
       <img src="games/solar_drift/preview.gif" alt="Solar Drift animated preview" width="216" />
       <br />
-      <strong>Solar Drift</strong> (<code>games/solar_drift/</code>)
+      <strong>Solar Drift</strong> (<a href="games/solar_drift/validation_report.md">report</a>)
       <br />
-      <sub>3-stage NROM-256 horizontal shmup · Weapon upgrades, shields, destructible asteroids, dive-bombers, Dreadnought boss, custom music · 19/19 PASS, 0 lag</sub>
+      <sub><code>shmup</code> · NROM-256 · 3 stages, weapon upgrades, shields, destructible asteroids, Dreadnought boss · 20/20 PASS, 0 lag</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="games/turbo_drift/preview.gif" alt="Turbo Drift animated preview" width="216" />
+      <br />
+      <strong>Turbo Drift</strong> (<a href="games/turbo_drift/validation_report.md">report</a>)
+      <br />
+      <sub><code>racing</code> · UNROM 512 · 4 circuits, 2P / CPU AI, Sprite 0 HUD, 16-angle drift, boosts &amp; oil, cutscenes · 20/20 PASS, 0 lag</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="games/iron_fist_dojo/preview.gif" alt="Iron Fist Dojo animated preview" width="216" />
+      <br />
+      <strong>Iron Fist Dojo</strong> (<a href="games/iron_fist_dojo/validation_report.md">report</a>)
+      <br />
+      <sub><code>fighting</code> · MMC3 · 3 arenas, 2P / CPU AI, frame data, fireballs, 1 KB CHR swaps, DMC SFX, SRAM · 21/21 PASS, 0 lag</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="games/neon_horizon/preview.gif" alt="Neon Horizon animated preview" width="216" />
+      <br />
+      <strong>Neon Horizon</strong> (<a href="games/neon_horizon/validation_report.md">report</a>)
+      <br />
+      <sub><code>pseudo3d</code> · MMC3 · 3 highways, 12-band scanline IRQ curves, 3 scaled car tiers, DMC SFX, SRAM · 21/21 PASS, 0 lag</sub>
     </td>
   </tr>
 </table>
 
 ## What's Included
 
-- Three 6502 engines (`asm/`):
-  - `platformer`: momentum and B-sprint, Star Bolt shot, coyote time, jump buffer, variable jump height, 2 px ceiling corner nudge, `?` blocks, checkpoints, breakable bricks, moving platforms (`M`), jumper (`J`) and boss (`G`) enemies with hitstop/VFX/HP pips, alternating 2P, HI-SCORE and 1-UP, continue and ending screens, moonlit skyline backdrop, per-level biome palettes, and 3-song 64-step 4-channel APU music.
-  - `top-down`: 4/8-way movement with diagonal normalization, 2D multi-room dungeon grids (`room_cols`), directional sword slash, bordered NPC dialog box (`ST_DIALOG`), treasure chests (`C`) and heart drops, keys and locked doors, chaser wisps (`F`), armored guards (`J`), Dungeon Guardian boss (`G`) with aimed fireballs and HP pips, alternating 2P, HI-SCORE and 1-UP, continue and ending screens, and 3-song 64-step music.
-  - `shmup`: 8-way flight with diagonal normalization, `A`/`B` fire, destructible asteroids, rapid and 3-way spread weapon upgrades, shields, dive-bombers (`F`), heavy cruisers (`J`), stage boss (`G`), hitstop/VFX, alternating 2P, HI-SCORE and 1-UP, continue and ending screens, parallax starfield backdrop, and 3-song 64-step music.
+- Six 6502 engines (`asm/`):
+  - `platformer`: momentum and B-sprint, Star Bolt shot, coyote time, jump buffer, variable jump height, 2 px ceiling corner nudge, `?` blocks, checkpoints, breakable bricks, moving platforms (`M`), jumper (`J`) and boss (`G`) enemies with hitstop/VFX/HP pips, alternating 2P, HI-SCORE and 1-UP, cutscenes and multi-endings, moonlit skyline backdrop, per-level biome palettes, and 3-song 64-step 4-channel APU music.
+  - `top-down`: 4/8-way movement with diagonal normalization, 2D multi-room dungeon grids (`room_cols`), directional sword slash, multi-page `26x3` NPC dialogue (`NPC_TEXT_LO/HI` + 64-bit `story_flags`), treasure chests (`C`) and heart drops, keys and locked doors, chaser wisps (`F`), armored guards (`J`), Dungeon Guardian boss (`G`), cutscenes and multi-endings, and 3-song 64-step music.
+  - `shmup`: 8-way flight with diagonal normalization, `A`/`B` fire, destructible asteroids, rapid and 3-way spread weapon upgrades, shields, dive-bombers (`F`), heavy cruisers (`J`), stage boss (`G`), hitstop/VFX, cutscenes and multi-endings, parallax starfield backdrop, and 3-song 64-step music.
+  - `racing`: top-down circuit racing with simultaneous 2P (`JOY1`/`JOY2`) or CPU waypoint AI, Sprite 0 split HUD, variable metasprite cars + OAM rotation, 16-angle `COS_16`/`SIN_16` steering/drift, 6 surface types (road, grass, wall, boost, oil, finish/curb), ordered waypoints, and 3-lap races.
+  - `fighting`: 1v1 fighting with simultaneous 2P + CPU ladder AI, variable metasprites, ROM frame-data tables, separate pushbox/hurtbox/hitbox AABBs, 8-frame input buffer (quarter-circle fireball), hitstop + sparks, BG nametable life bars + 99s BCD timer, best-of-3 round loop, and live 1 KB CHR pose swaps + APU DMC SFX on MMC3.
+  - `pseudo3d`: MMC3 pseudo-3D highway racer with 12-band scanline IRQ (`$C000-$E001`) curve bending, NMI grass/rumble palette cycling, 3 depth-scaled car sprite tiers from CHR Bank 1 (8x8 far, 16x16 mid, 32x16 near), APU DMC SFX, and battery PRG-RAM high-score persistence.
+- Expanded storytelling (`src/story.rs`, `asm/story_runtime.inc`): 43-glyph font (with `?` and `,`), word-wrapped `26x3` multi-page dialog, `NPC_TEXT_LO/HI` pointer table, 64-bit `story_flags`, `ST_CUTSCENE` intermissions, and conditional `endings[]`.
 - Pixel-art pipeline (`src/palette.rs`, `src/art_gen.rs`): OKLab palette matching, saliency-aware 3-color extraction, chroma flood-fill background stripping, shared-scale animation normalization, optional 2x2 Bayer dithering, sprite checks, and 6x checkerboard previews.
-- Static and runtime checks (`src/level.rs`, `src/validate.rs`): jump-envelope BFS `level_lint` (`platformer`), 2D room-aware key/door softlock checks (`top-down`), CRT checks (no `$0D`, outline contrast, overscan title-safe HUD), headless Mesen 2 execution, `emu_audio` APU write verification, deterministic `emu_replay` input timelines (`--replay`), lag-frame checks, and scanline sprite limits (`<= 8`).
-- Hardware guides (`src/hardware.rs`): flash-cart instructions for EverDrive N8 / Pro, INLRetro, NESMaker, and PowerPak, with bus-conflict-safe Mapper 30 bank switching.
-- Agent tooling (`src/mcp.rs`, `skills/`, `.claude-plugin/plugin.json`): sandboxed MCP server (protocol `2026-07-28` plus legacy clients) and 7 skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-qa`, `nes-storytelling` (with `story_check.py`), and `nes-arcade-genres` (football, basketball, racing, and 1v1 fighting blueprints).
-- CI checks: `cargo clippy --all-targets -- -D warnings`, headless Mesen 2 integration tests across all 6 genre x mapper combinations, and 100.00% Rust line and function coverage via `llvm-cov`.
+- Static and runtime checks (`src/level.rs`, `src/validate.rs`): jump-envelope BFS `level_lint` (`platformer`), 2D room-aware key/door softlock checks (`top-down`), CRT checks (no `$0D`, outline contrast, overscan title-safe HUD), headless Mesen 2 execution (Port 1 + Port 2, `emu_audio`, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_dmc_audio`), deterministic `emu_replay` input timelines (`--replay`), lag-frame checks, scanline sprite limits (`<= 8`), and portable Markdown reports recording `rom_sha256`.
+- Hardware guides (`src/hardware.rs`): flash-cart instructions for EverDrive N8 / Pro, INLRetro, NESMaker, and PowerPak across Mappers 0, 4 (MMC3), and 30 (UNROM 512).
+- Agent tooling (`src/mcp.rs`, `skills/`, `.claude-plugin/plugin.json`): sandboxed MCP server (protocol `2026-07-28` plus legacy clients) and 7 skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-qa`, `nes-storytelling` (with `story_check.py`), and `nes-arcade-genres`.
+- Verification scope:
+  - **Rust compiler & validator (`src/`)**: 100.00% line and function coverage enforced in CI via `llvm-cov`, plus `cargo clippy --all-targets -- -D warnings`.
+  - **6502 engines & showcase games (`asm/`, `games/`)**: verified via static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage percentages apply to Rust code in `src/`, not 6502 instruction coverage.
+  - **Physical NES hardware**: emulator validation confirms ROM format, timing budgets, and mapper behavior in Mesen 2, which is distinct from physical console testing; see [docs/HARDWARE.md](docs/HARDWARE.md) for the hardware verification checklist.
 
-For gaps against classic NES football, basketball, racing, 1v1 fighting, and multi-beat storytelling, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md).
+For the full roadmap and architectural breakdown, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md) and [docs/wiki/Genre-and-Story-Roadmap.md](docs/wiki/Genre-and-Story-Roadmap.md).
 
 ## Quick Start
 

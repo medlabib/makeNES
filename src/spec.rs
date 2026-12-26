@@ -48,6 +48,12 @@ pub struct GameSpec {
     pub ending_text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room_cols: Option<u8>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dialogues: Vec<crate::story::DialogueEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cutscenes: Vec<crate::story::CutsceneBeat>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub endings: Vec<crate::story::EndingVariant>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
 }
@@ -75,6 +81,9 @@ impl Default for GameSpec {
             story_line: None,
             ending_text: None,
             room_cols: None,
+            dialogues: vec![],
+            cutscenes: vec![],
+            endings: vec![],
             notes: vec![],
         }
     }
@@ -93,13 +102,16 @@ fn validate_font_text(text: &str, field: &str) -> Result<(), String> {
 impl GameSpec {
     pub fn validate(&self) -> Result<(), String> {
         validate_font_text(&self.title, "title")?;
-        if !["platformer", "top-down", "shmup"].contains(&self.genre.as_str()) {
-            return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup)", self.genre));
+        if !["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d"].contains(&self.genre.as_str()) {
+            return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup, racing, fighting, pseudo3d)", self.genre));
         }
-        if !["nrom", "unrom512"].contains(&self.mapper.as_str()) {
-            return Err(format!("unknown mapper '{}' (supported: nrom, unrom512)", self.mapper));
+        if !["nrom", "unrom512", "mmc3"].contains(&self.mapper.as_str()) {
+            return Err(format!("unknown mapper '{}' (supported: nrom, unrom512, mmc3)", self.mapper));
         }
-        if self.genre == "top-down" {
+        if self.genre == "pseudo3d" && self.mapper != "mmc3" {
+            return Err("pseudo3d racing requires mapper 'mmc3' for scanline IRQs".into());
+        }
+        if ["top-down", "racing", "fighting"].contains(&self.genre.as_str()) {
             if !["horizontal", "vertical"].contains(&self.mirroring.as_str()) {
                 return Err("mirroring must be 'horizontal' or 'vertical'".into());
             }
@@ -159,6 +171,7 @@ impl GameSpec {
                 return Err("room_cols must be 1..=4".into());
             }
         }
+        crate::story::validate_story_spec(self)?;
         Ok(())
     }
 
@@ -214,7 +227,37 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         ..Default::default()
     };
 
-    if words.iter().any(|w| ["shmup", "shooter", "shoot", "bullet", "starfighter", "galaga", "spaceship"].contains(&w.as_str())) {
+    if words.iter().any(|w| ["pseudo3d", "outrun", "highway", "horizon", "radracer"].contains(&w.as_str()))
+        || lower.contains("pseudo-3d")
+        || lower.contains("rad racer")
+        || lower.contains("3d racing")
+    {
+        s.genre = "pseudo3d".into();
+        s.mapper = "mmc3".into();
+        s.theme = "grass".into();
+        s.player.sprite = "car".into();
+        s.player.abilities = vec!["steer".into(), "accelerate".into(), "irq_road".into(), "dmc".into()];
+        s.enemies = vec!["beetle".into()];
+        s.collectibles = vec!["coin".into()];
+        s.screens = 2;
+        s.notes.push("selected MMC3 (mapper 4) for pseudo-3D scanline IRQs and 3 scaled car tiers".into());
+    } else if words.iter().any(|w| ["fighting", "versus", "kombat", "karate", "brawler", "duel", "tournament", "1v1"].contains(&w.as_str())) {
+        s.genre = "fighting".into();
+        s.theme = "castle".into();
+        s.player.sprite = "fighter".into();
+        s.player.abilities = vec!["punch".into(), "kick".into(), "block".into(), "special".into(), "2p".into()];
+        s.enemies = vec!["ghost".into()];
+        s.collectibles = vec!["gem".into()];
+        s.screens = 2;
+    } else if words.iter().any(|w| ["racing", "race", "racer", "kart", "rally", "circuit", "drift", "grandprix"].contains(&w.as_str())) {
+        s.genre = "racing".into();
+        s.theme = "grass".into();
+        s.player.sprite = "car".into();
+        s.player.abilities = vec!["steer16".into(), "accelerate".into(), "boost".into(), "2p".into()];
+        s.enemies = vec!["beetle".into()];
+        s.collectibles = vec!["coin".into()];
+        s.screens = 2;
+    } else if words.iter().any(|w| ["shmup", "shooter", "shoot", "bullet", "starfighter", "galaga", "spaceship"].contains(&w.as_str())) {
         s.genre = "shmup".into();
         s.theme = "space".into();
         s.player.sprite = "ship".into();
@@ -262,7 +305,10 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
             }
         }
     }
-    if s.levels > 4 || words.iter().any(|w| ["unrom", "unrom512", "mapper30"].contains(&w.as_str())) || lower.contains("mapper 30") {
+    if words.iter().any(|w| ["mmc3", "mapper4", "txrom"].contains(&w.as_str())) || lower.contains("mapper 4") {
+        s.mapper = "mmc3".into();
+        s.notes.push("selected MMC3 (mapper 4) with scanline IRQs, CHR banking, and battery PRG-RAM".into());
+    } else if s.levels > 4 || words.iter().any(|w| ["unrom", "unrom512", "mapper30"].contains(&w.as_str())) || lower.contains("mapper 30") {
         s.mapper = "unrom512".into();
         s.notes.push("selected UNROM 512 (mapper 30) with CHR-RAM".into());
     }

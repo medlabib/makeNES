@@ -11,6 +11,7 @@ pub mod palette;
 pub mod png_import;
 pub mod preview;
 pub mod spec;
+pub mod story;
 pub mod validate;
 
 pub const MAX_TEXT_FILE_BYTES: u64 = 4 * 1024 * 1024;

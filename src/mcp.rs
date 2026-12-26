@@ -119,7 +119,7 @@ fn tool_definitions() -> Value {
                         "dbg": { "type": "string" },
                         "genre": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup"]
+                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d"]
                         },
                         "replay": { "type": "string" },
                         "screenshot": { "type": "string" }
@@ -138,7 +138,7 @@ fn tool_definitions() -> Value {
                         "format": { "type": "string", "enum": ["png", "gif"] },
                         "genre": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup"]
+                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d"]
                         },
                         "frames": { "type": "integer" }
                     },
@@ -153,16 +153,16 @@ fn resolve_tool_genre(raw: Option<&Value>, dbg_text: Option<&str>) -> Result<Str
     if let Some(v) = raw {
         let g = v
             .as_str()
-            .ok_or_else(|| "field 'genre' must be a string ('platformer', 'top-down', or 'shmup')".to_string())?;
-        if !["platformer", "top-down", "shmup"].contains(&g) {
-            return Err(format!("invalid genre '{g}' (expected platformer, top-down, or shmup)"));
+            .ok_or_else(|| "field 'genre' must be a string ('platformer', 'top-down', 'shmup', 'racing', 'fighting', or 'pseudo3d')".to_string())?;
+        if !["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d"].contains(&g) {
+            return Err(format!("invalid genre '{g}' (expected platformer, top-down, shmup, racing, fighting, or pseudo3d)"));
         }
         return Ok(g.to_string());
     }
     dbg_text
         .and_then(validate::infer_genre_from_dbg)
         .map(String::from)
-        .ok_or_else(|| "missing required 'genre' (platformer, top-down, or shmup); could not infer genre from .dbg metadata".into())
+        .ok_or_else(|| "missing required 'genre' (platformer, top-down, shmup, racing, fighting, or pseudo3d); could not infer genre from .dbg metadata".into())
 }
 
 fn ok_text(val: Value) -> Value {

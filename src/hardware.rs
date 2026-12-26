@@ -106,9 +106,9 @@ pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u
     let mut warnings = Vec::new();
     let mut compatible = true;
 
-    if mapper != 0 && mapper != 30 {
+    if mapper != 0 && mapper != 4 && mapper != 30 {
         compatible = false;
-        warnings.push(format!("mapper {mapper} is outside NES Forge supported targets (0 or 30)"));
+        warnings.push(format!("mapper {mapper} is outside NES Forge supported targets (0, 4, or 30)"));
     }
 
     let steps = match target {
@@ -123,8 +123,13 @@ pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u
                     format!("inlretro -s scripts/inlretro2.lua -c NES -m unrom512 -x {prg_kb} -w {}", rom_path.display()),
                     "Verify flash erase/write completes cleanly, then test on console.".into(),
                 ]
+            } else if mapper == 4 {
+                vec![
+                    format!("inlretro -s scripts/inlretro2.lua -c NES -m mmc3 -x {prg_kb} -y {chr_kb} -w {}", rom_path.display()),
+                    "Verify MMC3 PRG/CHR flash and battery PRG-RAM save slot on console.".into(),
+                ]
             } else {
-                warnings.push("INLretro flashable boards primarily target Mapper 30; use NROM-256 repro board or convert to UNROM 512".into());
+                warnings.push("INLretro flashable boards primarily target Mapper 30 or MMC3; use NROM-256 repro board or convert to UNROM 512".into());
                 vec![
                     format!("Program PRG ({prg_kb} KB) and CHR ({chr_kb} KB) onto an NROM-256 board, or rebuild with --mapper unrom512."),
                 ]

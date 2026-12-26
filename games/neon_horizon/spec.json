@@ -1,0 +1,45 @@
+{
+  "title": "NEON HORIZON",
+  "genre": "pseudo3d",
+  "theme": "night",
+  "level_themes": ["night", "twilight", "space"],
+  "story_line": "RACE ACROSS THE SKYLINE",
+  "ending_text": "COASTLINE CHAMPION!",
+  "cutscenes": [
+    {
+      "after_level": 1,
+      "speaker": "DISPATCH",
+      "song": 1,
+      "text": "CHECKPOINT ONE CLEARED! ENTERING TWILIGHT CANYON. LEAN INTO THE SWEEPING CURVES!"
+    },
+    {
+      "after_level": 2,
+      "speaker": "DISPATCH",
+      "song": 2,
+      "text": "FINAL LEG ON STARLIGHT HIGHWAY! DODGE TRAFFIC AND CROSS THE HORIZON BEFORE DAWN!"
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 1,
+      "text": "NEON HIGHWAY LEGEND!"
+    },
+    {
+      "min_score_thousands": 0,
+      "text": "COASTLINE CHAMPION!"
+    }
+  ],
+  "player": {
+    "sprite": "car",
+    "abilities": ["steer", "accelerate", "irq_road", "dmc"]
+  },
+  "enemies": ["beetle"],
+  "collectibles": ["coin"],
+  "levels": 3,
+  "screens": 2,
+  "mapper": "mmc3",
+  "mirroring": "vertical",
+  "seed": 6030,
+  "tile_budget": 256,
+  "sprite_budget": 64
+}

@@ -1,21 +1,25 @@
 # Genre and Story Roadmap
 
-makeNES currently compiles `platformer`, `top-down`, and `shmup` games on NROM-256 (Mapper 0) and UNROM 512 (Mapper 30). For the full technical breakdown of classic NES football, basketball, racing, 1v1 fighting, and storytelling, read [GENRE_AND_STORY_ANALYSIS.md](../GENRE_AND_STORY_ANALYSIS.md).
+makeNES compiles `platformer`, `top-down`, `shmup`, `racing`, `fighting`, and `pseudo3d` games across NROM-256 (Mapper 0), UNROM 512 (Mapper 30), and MMC3 (Mapper 4 / TxROM). For the full technical breakdown of classic NES football, basketball, racing, 1v1 fighting, and storytelling, read [GENRE_AND_STORY_ANALYSIS.md](../GENRE_AND_STORY_ANALYSIS.md).
 
-## Summary of Gaps
+## Completed Stages
 
-| Area | Classics Analyzed | Main Missing Pieces in makeNES |
+### Stage A (NROM-256 / UNROM 512 / MMC3)
+- **Expanded storytelling** (`src/story.rs`, `asm/story_runtime.inc`): `?` and `,` font glyphs (43 glyphs total), word-wrapped multi-page `26x3` dialog box (`$FE` newline, `$FD` page break), `NPC_TEXT_LO/HI` pointer table, 64-bit `story_flags[8]`, `ST_CUTSCENE` between-level intermissions, and conditional multi-endings (`endings[]`).
+- **Shared 6502 primitives** (`asm/stage_a_common.inc`): simultaneous 2P controller polling (`JOY1`/`JOY2`), Sprite 0 hit split HUD, variable metasprite renderer (`draw_metasprite`) + OAM rotation, and 16-angle `COS_16`/`SIN_16` signed LUTs.
+- **Top-down racing** (`genre = "racing"`, `asm/racing.s`): simultaneous 2P / CPU waypoint AI, Sprite 0 split HUD, 16-angle steering/drift, 6 surface types (road, grass, wall, boost, oil, finish/curb), ordered waypoints, and 3-lap races.
+- **Compact 1v1 fighting** (`genre = "fighting"`, `asm/fighting.s`): simultaneous 2P + CPU ladder AI, 16x32 variable metasprites, ROM frame-data tables, separate pushbox/hurtbox/hitbox AABBs, 8-frame input buffer (quarter-circle fireball), hitstop + sparks, nametable life bars + 99s BCD timer, and best-of-3 round loop.
+
+### Stage B (MMC3 / Mapper 4)
+- **MMC3 hardware runtime** (`asm/mmc3_runtime.inc`, `src/chr.rs::build_mmc3_chr_rom`, `src/build.rs`): 64 KB PRG + 16 KB CHR-ROM, `$8000/$8001` 8 KB PRG and 1 KB/2 KB CHR bank switching, `$C000-$E001` scanline IRQs, checksummed battery-backed PRG-RAM (`$6000-$7FFF`), and APU DMC (`$4010-$4013`) 1-bit DPCM samples at `$FC00`.
+- **Pseudo-3D highway racing** (`genre = "pseudo3d"`, `asm/pseudo3d.s`): 12-band MMC3 scanline IRQ road bending, NMI grass/rumble palette cycling, 3 depth-scaled car sprite tiers from CHR Bank 1 (8x8 far, 16x16 mid, 32x16 near), DMC audio SFX, and battery PRG-RAM high-score persistence.
+
+## Future Work (Stage C)
+
+| Area | Classics Analyzed | Remaining Pieces |
 |---|---|---|
-| Football | *Tecmo Bowl*, *Tecmo Super Bowl*, *10-Yard Fight* | Simultaneous 2P (`JOY1`/`JOY2`), 10-14 actors with OAM rotation, 2.5D ball Z-arc + shadow, Sprite 0 HUD, play-calling loop, battery PRG-RAM |
-| Basketball | *Double Dribble*, *Arch Rivals*, *Tecmo NBA* | Oblique 2.5D projection, ball ownership/passing, shot meter and rim bounce, teammate switching, CHR dunk cutscenes, APU DMC SFX |
-| Racing | *Rad Racer*, *R.C. Pro-Am*, *Micro Machines* | MMC3 scanline IRQs for pseudo-3D roads, NMI palette cycling, scaled car sprite tiers, 4-way scrolling, `COS_16`/`SIN_16` LUTs, surface friction, waypoints |
-| 1v1 Fighting | *Joy Mech Fight*, *TMNT: Tournament Fighters*, *Yie Ar Kung-Fu* | MMC3 CHR bank swaps, variable metasprite renderer, frame-data tables, pushbox/hurtbox/hitbox AABBs, 8-16 frame input buffer, best-of-3 round loop |
-| Storytelling | *Ninja Gaiden*, *Dragon Quest*, *Final Fantasy*, *Zelda*, *Metroid*, *Castlevania*, *Mega Man* | Multi-page wrapped dialog box (26x3), `NPC_TEXT_LO/HI` pointer table, 64-bit `story_flags`, `ST_CUTSCENE` intermissions, `?` and `,` font glyphs, multi-endings |
-
-## Planned Stages
-
-- Stage A (UNROM 512): simultaneous 2P input, Sprite 0 split HUD, variable metasprite table renderer + OAM rotation, multi-page dialogue + event flags + `ST_CUTSCENE`, top-down racing, and compact 16x32 1v1 fighting prototype.
-- Stage B (MMC3 / Mapper 4): scanline IRQs (`$C000-$E001`), pseudo-3D road raster bending, 1 KB/2 KB CHR-ROM bank swaps, battery PRG-RAM (`$6000-$7FFF`), and APU DMC audio channel (`$4010-$4013`).
+| Football | *Tecmo Bowl*, *Tecmo Super Bowl*, *10-Yard Fight* | 10-14 actors with OAM rotation, 2.5D ball Z-arc + shadow, play-calling loop |
+| Basketball | *Double Dribble*, *Arch Rivals*, *Tecmo NBA* | Oblique 2.5D court projection, ball ownership/passing, shot meter and rim bounce, teammate switching |
 
 ## Related Skills
 

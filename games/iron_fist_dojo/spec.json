@@ -1,0 +1,45 @@
+{
+  "title": "IRON FIST DOJO",
+  "genre": "fighting",
+  "theme": "castle",
+  "level_themes": ["castle", "twilight", "citadel"],
+  "story_line": "DEFEAT THE DOJO MASTERS",
+  "ending_text": "TOURNAMENT CHAMPION!",
+  "cutscenes": [
+    {
+      "after_level": 1,
+      "speaker": "SENSEI",
+      "song": 1,
+      "text": "YOUR STANCE IS SHARP, STUDENT! CLIMB TO THE TWILIGHT ROOFTOP FOR ROUND TWO!"
+    },
+    {
+      "after_level": 2,
+      "speaker": "SENSEI",
+      "song": 2,
+      "text": "ONLY THE CITADEL MASTER REMAINS! USE YOUR QUARTER-CIRCLE FIREBALL TO BREAK HIS GUARD!"
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 1,
+      "text": "TRUE GRANDMASTER OF IRON!"
+    },
+    {
+      "min_score_thousands": 0,
+      "text": "TOURNAMENT CHAMPION!"
+    }
+  ],
+  "player": {
+    "sprite": "fighter",
+    "abilities": ["punch", "kick", "block", "special", "2p"]
+  },
+  "enemies": ["ghost"],
+  "collectibles": ["gem"],
+  "levels": 3,
+  "screens": 2,
+  "mapper": "mmc3",
+  "mirroring": "vertical",
+  "seed": 5020,
+  "tile_budget": 256,
+  "sprite_budget": 64
+}

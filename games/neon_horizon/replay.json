@@ -1,0 +1,16 @@
+{
+  "frames": 240,
+  "inputs": [
+    { "from": 15, "to": 20, "buttons": ["start"] },
+    { "from": 35, "to": 100, "buttons": ["a", "right"] },
+    { "from": 101, "to": 170, "buttons": ["a", "left"] },
+    { "from": 171, "to": 230, "buttons": ["a", "right"] }
+  ],
+  "expect": {
+    "max_lag": 0,
+    "max_sprites": 8,
+    "min_apu_writes": 10,
+    "visual_change": true,
+    "state_in": [1]
+  }
+}

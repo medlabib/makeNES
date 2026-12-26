@@ -6,11 +6,9 @@ import json
 import sys
 from pathlib import Path
 
-# Matches src/art.rs FONT plus space (42 valid input characters total).
-ALLOWED = set(" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!-.:'")
+# Matches src/art.rs FONT plus space (44 valid input characters total).
+ALLOWED = set(" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!-.:'?,")
 REPLACEMENTS = {
-    ",": ".",
-    "?": "!",
     ";": ".",
     '"': "'",
     "\u2018": "'",

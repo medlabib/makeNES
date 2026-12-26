@@ -8,6 +8,8 @@
 .segment "HEADER"
 .ifdef MAPPER_30
     .byte "NES", $1A, PRG_BANKS, 0, ($E0 | MIRRORING), $18, 0, 0, 0, $09, 0, 0, 0, 0
+.elseif .defined(MAPPER_4)
+    .byte "NES", $1A, PRG_BANKS, CHR_BANKS, ($42 | MIRRORING), 0, 0, 0, 0, 0, 0, 0, 0, 0
 .else
     .byte "NES", $1A, 2, 1, MIRRORING, 0, 0, 0, 0, 0, 0, 0, 0, 0
 .endif
@@ -36,8 +38,9 @@ ST_PLAY   = 1
 ST_DYING  = 2
 ST_MSG    = 3
 ST_PAUSE  = 4
-ST_DIALOG = 5
-ST_END    = 6
+ST_DIALOG   = 5
+ST_END      = 6
+ST_CUTSCENE = 7
 
 MAX_ENT   = 6
 MAX_EB    = 2
@@ -141,6 +144,9 @@ drop_y:       .res 1
 drop_room:    .res 1
 boss_idx:     .res 1
 dlg_opened:   .res 1
+dlg_ptr:      .res 2
+dlg_more:     .res 1
+cut_idx:      .res 1
 score:        .res 4
 
 .segment "OAM"
@@ -180,6 +186,7 @@ vfx_x:    .res MAX_VFX
 vfx_y:    .res MAX_VFX
 hiscore:  .res 4
 str_buf:  .res 12
+story_flags: .res 8
 
 .segment "LEVEL"
 level_ram: .res 1024
@@ -220,6 +227,9 @@ reset:
     sta $4015
 .ifdef MAPPER_30
     jsr upload_chr_ram
+.elseif .defined(MAPPER_4)
+    jsr mmc3_init
+    jsr sram_load
 .endif
     jsr silence_apu
     lda #0
@@ -259,7 +269,9 @@ main_loop:
     bne @not_pause
     lda pad_new
     and #PAD_START
-    beq @done
+    bne @unpause
+    jmp @done
+@unpause:
     lda #ST_PLAY
     sta state
     jmp @done
@@ -268,7 +280,14 @@ main_loop:
     bne @not_dlg
     lda pad_new
     and #(PAD_A | PAD_B | PAD_START)
-    beq @done
+    bne @dlg_act
+    jmp @done
+@dlg_act:
+    lda dlg_more
+    beq @close_dlg
+    jsr render_dialog_page
+    jmp @done
+@close_dlg:
     jsr ppu_off
     jsr draw_room
     lda #ST_PLAY
@@ -277,6 +296,11 @@ main_loop:
     jsr ppu_on
     jmp @done
 @not_dlg:
+    cmp #ST_CUTSCENE
+    bne @not_cut
+    jsr cutscene_tick
+    jmp @done
+@not_cut:
     cmp #ST_DYING
     bne @not_die
     jsr dying_frame
@@ -1257,10 +1281,7 @@ show_ending:
     sta ptr+1
     lda #7
     jsr print_center
-    lda #<END_STR
-    sta ptr
-    lda #>END_STR
-    sta ptr+1
+    jsr select_ending_ptr
     lda #10
     jsr print_center
     jsr print_score_line
@@ -1312,6 +1333,7 @@ start_pressed:
     sta keys
     sta interact_cnt
     sta kill_cnt
+    jsr clear_story_flags
 @continue:
     lda #3
     sta lives
@@ -1331,6 +1353,10 @@ start_level:
     ldx level
     lda LVL_BANK,x
     jsr switch_bank
+.elseif .defined(MAPPER_4)
+    ldx level
+    lda LVL_BANK,x
+    jsr mmc3_switch_prg
 .endif
     ldx level
     lda LVL_DATA_LO,x
@@ -2512,34 +2538,61 @@ try_interact:
     rts
 
 open_dialog:
+    ; Pick last matching dialogue in NPC_TEXT_LO/HI for current room and story_flags
+    lda #0
+    sta tmp+2
+    ldx #0
+@dlook:
+    lda NPC_TEXT_ROOM,x
+    cmp #$FF
+    beq @rm_ok
+    cmp room
+    bne @dnext
+@rm_ok:
+    lda NPC_TEXT_FREQ,x
+    jsr check_story_flag
+    beq @dnext
+    stx tmp+2
+@dnext:
+    inx
+    cpx #NPC_TEXT_COUNT
+    bne @dlook
+    ldx tmp+2
+    lda NPC_TEXT_FSET,x
+    jsr set_story_flag
+    lda NPC_TEXT_LO,x
+    sta dlg_ptr
+    lda NPC_TEXT_HI,x
+    sta dlg_ptr+1
+render_dialog_page:
     jsr ppu_off
-    ; Attribute row 6 ($23F0..$23F7) -> palette 3 (white text on dark)
+    ; Attribute rows 5..6 ($23E8..$23F7) -> palette 3 (white text on dark)
     lda PPUSTATUS
     lda #$23
     sta PPUADDR
-    lda #$F0
+    lda #$E8
     sta PPUADDR
-    ldx #8
+    ldx #16
     lda #$FF
 @da:
     sta PPUDATA
     dex
     bne @da
-    ; Clear rows 24..27 ($2300..$237F)
-    lda #$23
+    ; Clear rows 22..27 ($22C0..$237F, 192 bytes)
+    lda #$22
     sta PPUADDR
-    lda #$00
+    lda #$C0
     sta PPUADDR
-    ldx #128
+    ldx #192
     lda #0
 @dc:
     sta PPUDATA
     dex
     bne @dc
-    ; Top border row 24 ($2301..$231E)
-    lda #$23
+    ; Top border row 22 ($22C1..$22DE)
+    lda #$22
     sta PPUADDR
-    lda #$01
+    lda #$C1
     sta PPUADDR
     ldx #30
     lda #$2D
@@ -2558,17 +2611,23 @@ open_dialog:
     sta PPUDATA
     dex
     bne @db
-    ; Print NPC_STR on row 25 and PRESS START on row 26
-    lda #<NPC_STR
+    ; Wrapped 26x3 text on rows 23..25
+    lda #23
+    sta tmp+2
+    jsr draw_wrapped_page
+    lda dlg_more
+    beq @d_end
+    lda #<STR_STORY_MORE
     sta ptr
-    lda #>NPC_STR
+    lda #>STR_STORY_MORE
     sta ptr+1
-    lda #25
-    jsr print_center
+    jmp @d_pr
+@d_end:
     lda #<STR_PRESS
     sta ptr
     lda #>STR_PRESS
     sta ptr+1
+@d_pr:
     lda #26
     jsr print_center
     lda #ST_DIALOG
@@ -2932,6 +2991,10 @@ reach_exit:
     ldx #0
     jsr add_score
     inc level
+    jsr try_start_cutscene
+    bcc @no_cut
+    rts
+@no_cut:
     lda level
     cmp #NUM_LEVELS
     bcs @win
@@ -3381,6 +3444,9 @@ draw_sprites:
     jmp @el
 @done:
     rts
+
+.include "story_runtime.inc"
+.include "mmc3_runtime.inc"
 
 .segment "RODATA"
 STR_PRESS:    .byte "PRESS START", 0
