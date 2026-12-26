@@ -58,6 +58,9 @@ pub struct GameRules {
     /// Football touchdown points (3..=9, default 7).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub td_points: Option<u8>,
+    /// First team to reach this score wins a sports match.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub match_points: Option<u8>,
 }
 
 fn check_range(val: Option<u8>, lo: u8, hi: u8, name: &str) -> Result<(), String> {
@@ -100,6 +103,15 @@ pub fn validate_rules(spec: &GameSpec) -> Result<(), String> {
     check_enum(r.ai_skill.as_deref(), &["calm", "normal", "fierce"], "ai_skill")?;
     check_range(r.shot_clock, 12, 35, "shot_clock")?;
     check_range(r.td_points, 3, 9, "td_points")?;
+    if r.match_points.is_some() {
+        // Even the largest final play must fit the two-digit scoreboard.
+        let play = match spec.genre.as_str() {
+            "basketball" => 3,
+            "football" => r.td_points.unwrap_or(7),
+            _ => return Err("rules.match_points requires basketball or football".into()),
+        };
+        check_range(r.match_points, 1, 100 - play, "match_points")?;
+    }
     if r.jump_power.as_deref() == Some("low") && r.gravity.unwrap_or(0x50) > 0x68 {
         return Err("rules combination jump_power='low' with gravity > 104 cannot clear standard 3-tile jumps".into());
     }
@@ -190,5 +202,9 @@ pub fn emit_rules_config(spec: &GameSpec) -> String {
     let _ = writeln!(out, "AI_KICK_CD = {ai_kick_cd}");
     let _ = writeln!(out, "SHOT_CLOCK_INIT = {shot_clock}");
     let _ = writeln!(out, "TD_POINTS = {td_pts}");
+    if matches!(spec.genre.as_str(), "football" | "basketball") {
+        let goal = r.match_points.unwrap_or(if spec.genre == "football" { 14 } else { 10 });
+        let _ = writeln!(out, "MATCH_POINTS = {goal}");
+    }
     out
 }

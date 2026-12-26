@@ -1591,12 +1591,12 @@ step_td:
     lda sports_side
     beq @check_p1
     lda fb_cpu_pts
-    cmp #14
+    cmp #MATCH_POINTS
     bcc change_drive
     jmp sports_loss
 @check_p1:
     lda p1_pts
-    cmp #14
+    cmp #MATCH_POINTS
     bcc change_drive
     inc level
     lda level
@@ -1725,13 +1725,13 @@ build_hud_buf:
     sta hud_buf+20
     ldx fb_play
     lda PLAY_CH1,x
-    sta hud_buf+23
+    sta hud_buf+22
     lda PLAY_CH2,x
-    sta hud_buf+24
+    sta hud_buf+23
     lda PLAY_CH3,x
-    sta hud_buf+25
+    sta hud_buf+24
     lda PLAY_CH4,x
-    sta hud_buf+26
+    sta hud_buf+25
     rts
 
 dec2_to_tmp:

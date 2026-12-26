@@ -61,10 +61,10 @@ Play directly in your browser at [medlabib.github.io/makeNES](https://medlabib.g
 
 MMC3 ROMs use a checksummed battery-backed stage checkpoint. On the title screen, press **START** for a new campaign or **B** to continue a valid unfinished campaign (the prompt appears only when a checkpoint is available). The current stage, high score and story flags persist; the resumed stage starts a fresh attempt with default lives, score and match state. NROM and UNROM 512 do not use this battery-save path.
 
-In basketball and football, press **Select** on the title screen to choose 1P or 2P. The HUD marks the attacking team with an asterisk. Both teams attack to the right and retain their team colors when they switch roles. In 1P, you control the defense during the CPU's possession. In 2P, each controller stays with its team.
+In basketball and football, press **Select** on the title screen to choose 1P or 2P. The HUD marks the attacking team with `!` and shows the target as `TO` followed by two digits. Set `rules.match_points` to change the default score needed to win. Both teams attack to the right and retain their team colors when they switch roles. In 1P, you control the defense during the CPU's possession. In 2P, each controller stays with its team.
 
-- **Basketball** — Move with the D-pad, pass with B, and hold then release A to shoot. On defense, switch guards with B and stay within 16 pixels of the shooter on both axes to contest a jump shot. Dunks bypass the contest. Possession changes after a shot or shot-clock violation. First to 10 wins.
-- **Football** — Snap with A or B, run with the D-pad, hold A to sprint, and tap B as quarterback to pass. On defense, steer the lead defender into the carrier. Touchdowns and turnovers on downs switch possession. First to 14 wins.
+- **Basketball** — Move with the D-pad, pass with B, and hold then release A to shoot. On defense, switch guards with B and stay within 16 pixels of the shooter on both axes to contest a jump shot. Dunks bypass the contest. Possession changes after a shot or shot-clock violation. First to 10 wins by default.
+- **Football** — Snap with A or B, run with the D-pad, hold A to sprint, and tap B as quarterback to pass. On defense, steer the lead defender into the carrier. Touchdowns and turnovers on downs switch possession. First to 14 wins by default.
 
 Each sports showcase includes a short `replay.json` for previews and a `campaign.json` for verifying all three stages, cutscenes and the ending in Mesen.
 

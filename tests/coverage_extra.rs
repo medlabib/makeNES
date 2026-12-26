@@ -1485,6 +1485,7 @@ fn engines_story_level_art_and_rules_coverage() {
         ai_skill: Some("calm".into()),
         shot_clock: Some(18),
         td_points: Some(6),
+        match_points: None,
     });
     assert!(sp.validate().is_ok());
     let cfg_easy = rules::emit_rules_config(&sp);
@@ -2371,6 +2372,65 @@ fn sports_opponents_and_possession() {
                     {"frame":105,"symbol":"ball_x_hi","equals":1}
                 ]
             }));
+        }
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sports_match_targets_fit_the_hud_and_control_victory() {
+    use makenes::rules::GameRules;
+    let dir = tmp_dir("sports_goals");
+    let mut other = spec::plan("cat platformer", None);
+    other.rules = Some(GameRules { match_points: Some(8), ..Default::default() });
+    assert!(other.validate().unwrap_err().contains("match_points"));
+
+    for (genre, target, max_target) in [("basketball", 3, 97), ("football", 6, 94)] {
+        let mut sp = spec::plan(genre, Some(7));
+        sp.levels = 1;
+        sp.cutscenes.clear();
+        for goal in [0, max_target, max_target + 1, target] {
+            sp.rules = Some(GameRules {
+                match_points: Some(goal),
+                td_points: (genre == "football").then_some(6),
+                ..Default::default()
+            });
+            assert_eq!(sp.validate().is_ok(), goal > 0 && goal <= max_target);
+        }
+        let built = build::build_rom(&sp, None, None).unwrap();
+        let rom = dir.join(format!("{genre}.nes"));
+        fs::write(&rom, &built.rom).unwrap();
+        let play = if genre == "basketball" {
+            json!({"from":40,"to":57,"buttons":["a"]})
+        } else {
+            json!({"from":35,"to":225,"buttons":["a","right","up"]})
+        };
+        let replay = validate::parse_replay(&json!({
+            "frames":320,"inputs":[{"from":15,"to":20,"buttons":["start"]},play],
+            "expect":{"state_in":[5],"level_at_least":1,"min_score":target,"max_lag":0,"max_sprites":8}
+        }).to_string()).unwrap();
+        let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+        assert_eq!(result.status, "pass", "{genre}: {result:?}");
+
+        if genre == "basketball" {
+            // With the same target a single P2 three-pointer must end P1's run.
+            let away = validate::parse_replay(r#"{
+                "frames":290,
+                "inputs":[
+                    {"from":12,"to":14,"buttons":["select"]},
+                    {"from":20,"to":25,"buttons":["start"]},
+                    {"from":35,"to":37,"buttons":["a"]}
+                ],
+                "inputs_p2":[{"from":160,"to":177,"buttons":["a"]}],
+                "assertions":[
+                    {"frame":260,"symbol":"bb_cpu_pts","equals":3},
+                    {"frame":260,"symbol":"level","equals":0},
+                    {"frame":260,"symbol":"next_state","equals":0}
+                ],
+                "expect":{"state_in":[3],"max_lag":0,"max_sprites":8}
+            }"#).unwrap();
+            let result = validate::validate_replay(&rom, Some(&built.dbg), &away).unwrap();
+            assert_eq!(result.status, "pass", "{result:?}");
         }
     }
     let _ = fs::remove_dir_all(&dir);

@@ -1493,7 +1493,7 @@ step_ball_arc:
     lda #1
     sta hud_dirty
     lda bb_cpu_pts
-    cmp #10
+    cmp #MATCH_POINTS
     bcs @lost
     jmp @rst
 @lost:
@@ -1514,7 +1514,7 @@ step_ball_arc:
     lda #1
     sta hud_dirty
     lda bb_p1_pts
-    cmp #10
+    cmp #MATCH_POINTS
     bcc @rst
     inc level
     lda level

@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Allow either team to win at a configured `rules.match_points` target and show the target and attacking side in the sports HUD.
 - Accept inline replays for MCP validation and preview. Expose read-only frame samples in the CLI, Markdown reports and MCP validation results.
 - Report measured active-play and NMI CPU cycle peaks across all eight engines during Mesen validation, with strict checks against NTSC timing limits.
 - Derive platformer jump reach from the compiler's jump velocity and gravity settings. Support a GameSpec in CLI and MCP level linting.

@@ -42,7 +42,7 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `dialogues` | `DialogueEntry[]` | Optional up to 16 multi-page wrapped (`26x3`) NPC scripts (`room`, `flag_req`, `flag_set`, `text`) |
 | `cutscenes` | `CutsceneBeat[]` | Optional, up to 16 opening intro (`after_level: 0`) & between-level `ST_CUTSCENE` beats (`after_level` `0..=16`, `speaker`, `song`, `flag_set`, `text`) |
 | `endings` | `EndingVariant[]` | Optional, up to 8 conditional endings (`min_score_thousands`, `flag_req`, `text`) |
-| `rules` | `GameRules` | Optional physics, difficulty, pacing, and scoring knobs compiled into `config.inc` (`difficulty`, `lives`, `player_hp`, `win_score_thousands`, `gravity`, `jump_power`, `coyote_frames`, `jump_buffer_frames`, `speed_preset`, `fire_cooldown`, `total_laps`, `top_speed`, `fighter_hp`, `round_seconds`, `ai_skill`, `shot_clock`, `td_points`) |
+| `rules` | `GameRules` | Optional physics, difficulty, pacing, and scoring knobs compiled into `config.inc` (`difficulty`, `lives`, `player_hp`, `win_score_thousands`, `gravity`, `jump_power`, `coyote_frames`, `jump_buffer_frames`, `speed_preset`, `fire_cooldown`, `total_laps`, `top_speed`, `fighter_hp`, `round_seconds`, `ai_skill`, `shot_clock`, `td_points`, `match_points`) |
 | `room_cols` | `u8` | Optional `1..=4` column count for 2D `top-down` room grids (`room_cols x N` rooms) |
 | `music` | `MusicSpec` | Optional 3-song (`main`, `alt`, `boss`) 64-step soundtrack + jingles |
 | `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"`, `"car"`, `"fighter"`, `"footballer"`, `"hooper"` (or override via `player.png`) |
@@ -57,3 +57,9 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `sprite_budget` | `u8` | Peak visible OAM entries measured during emulator validation (`1..=64`, default `64`) |
 
 `player.abilities` is descriptive metadata for the agent. Actual moves are determined by the selected genre engine and `rules`. The first `enemies` entry selects basic enemy artwork and the first `collectibles` entry selects item artwork. Level symbols and the genre engine determine enemy behavior and placement.
+
+## Sports match objectives
+
+Set `rules.match_points` to the target for either team. A team wins when its score reaches or exceeds the target. Basketball defaults to 10 and accepts 1 through 97. Football defaults to 14 and accepts 1 through `100 - td_points` (93 with seven-point touchdowns). These bounds keep the last scoring play within two HUD digits. Other genres reject this field.
+
+For a short football game decided by two six-point touchdowns, use `"rules": {"td_points": 6, "match_points": 12}`. The target is a compile-time constant. Existing JSON specs can omit it.

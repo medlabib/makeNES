@@ -207,6 +207,15 @@ sports_controls:
 
 ; HUD columns 3 and 9 mark the team attacking. The score order never changes.
 sports_hud:
+    ; Show the objective at the right edge without runtime division.
+    lda #'T'
+    sta hud_buf+27
+    lda #'O'
+    sta hud_buf+28
+    lda #('0' + MATCH_POINTS / 10)
+    sta hud_buf+29
+    lda #('0' + MATCH_POINTS .mod 10)
+    sta hud_buf+30
     lda two_player
     beq @cpu
     lda #'P'
@@ -222,7 +231,7 @@ sports_hud:
     lda #'U'
     sta hud_buf+12
 @mark:
-    lda #'*'
+    lda #'!'
     ldx sports_side
     bne @right
     sta hud_buf+3
