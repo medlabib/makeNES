@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="makeNES">
+  <rect width="32" height="32" rx="6" fill="#0a0a10"/>
+  <rect x="3" y="8" width="26" height="16" rx="4" fill="#c8c8d2"/>
+  <rect x="5" y="10" width="22" height="12" rx="2" fill="#1a1a22"/>
+  <path d="M9 12h3v3h3v3h-3v3H9v-3H6v-3h3z" fill="#e0e0e8"/>
+  <circle cx="21" cy="18" r="2.6" fill="#9c46c9"/>
+  <circle cx="25" cy="14" r="2.6" fill="#e83040"/>
+</svg>

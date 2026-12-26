@@ -60,6 +60,7 @@ Inspect `strip.png` (and `screenshot.png` / `preview.gif`) for:
   cargo run -q -- flash games/<name>/<name>.nes --target everdrive
   ```
 - Reference toolchain: `rustc 1.100.0` (stable), `cc65 V2.18 (Ubuntu 2.19-1)`, and Mesen 2.1.1.
+- Optional interactive playtest: for iNES 1.0 builds (`nrom` or `mmc3`), open `https://medlabib.github.io/makeNES/?rom=<url>` or run `python3 -m http.server 8000 --directory web` (`WASD`/Arrows, `J`/`Z`, `K`/`X`, `Space`=Select, `Enter`=Start, `P`=Pause).
 
 ## 4. Repository Quality Gates (when editing `src/` or `asm/`)
 

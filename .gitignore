@@ -1,4 +1,5 @@
 /target
+/_site
 *.nes
 *.dbg
 *.profraw

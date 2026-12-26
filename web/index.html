@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>makeNES — Browser Player</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0a10'/%3E%3Crect x='3' y='8' width='26' height='16' rx='4' fill='%23c8c8d2'/%3E%3Crect x='5' y='10' width='22' height='12' rx='2' fill='%231a1a22'/%3E%3Cpath d='M9 12h3v3h3v3h-3v3H9v-3H6v-3h3z' fill='%23e0e0e8'/%3E%3Ccircle cx='21' cy='18' r='2.6' fill='%239c46c9'/%3E%3Ccircle cx='25' cy='14' r='2.6' fill='%23e83040'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0b0c12;
+      --surface: #141620;
+      --surface-2: #1c1f2e;
+      --border: #2c3146;
+      --text: #e8eaf2;
+      --muted: #98a0b8;
+      --accent: #e83546;
+      --accent-dark: #941826;
+      --ok: #3dff9a;
+      --warn: #ffd166;
+      --err: #ff6b7a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { min-height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; }
+    body { display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 10px; }
+
+    .app { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+    h1 { font-size: clamp(1.25rem, 4vw, 1.6rem); font-weight: 800; letter-spacing: 2.5px; color: #ff4858; text-shadow: 0 2px 0 #700814; }
+    .sub { font-size: 0.72rem; color: var(--muted); }
+    .sub a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
+    .sub a:hover { border-color: var(--text); }
+
+    main { display: flex; flex-direction: column; gap: 10px; }
+
+    /* Lock viewport to native NES 256:240 aspect ratio so egui fills cleanly with no side bar */
+    .screen-wrap {
+      position: relative;
+      width: min(100%, 512px, calc(55vh * 256 / 240));
+      margin: 0 auto;
+      aspect-ratio: 256 / 240;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 8px solid #1d1f2b;
+      box-shadow: inset 0 0 24px #000, 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--border);
+    }
+    #nes_canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      outline: none;
+    }
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(to bottom, transparent 0 1px, rgba(0, 0, 0, 0.2) 1px 2px);
+      pointer-events: none;
+    }
+    .scanlines[hidden] { display: none; }
+
+    /* User-gesture gate required by WebAudio / eframe so ?rom= games start at 60 fps */
+    .play-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #0b0c12;
+      padding: 16px;
+      text-align: center;
+      z-index: 5;
+    }
+    .play-overlay[hidden] { display: none; }
+    .play-overlay p { font-size: 0.82rem; color: var(--muted); max-width: 34ch; line-height: 1.4; }
+    .play-title { font-size: 1.05rem; font-weight: 700; color: var(--text); word-break: break-word; }
+
+    .status {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--ok);
+      min-height: 1.2em;
+      padding: 0 4px;
+      word-break: break-word;
+    }
+    .status.warn { color: var(--warn); }
+    .status.error { color: var(--err); }
+
+    .btn {
+      background: linear-gradient(180deg, #32374a, #212534);
+      color: var(--text);
+      border: 1px solid #3c4258;
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 0 #11131b;
+    }
+    .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #11131b; }
+    .btn.primary {
+      background: linear-gradient(180deg, #f04050, var(--accent-dark));
+      border-color: #ff6b7a;
+      color: #fff;
+      font-size: 0.92rem;
+      padding: 10px 20px;
+      box-shadow: 0 4px 0 #550b14;
+    }
+    .btn.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #550b14; }
+    .btn[aria-pressed="true"] { border-color: var(--ok); color: var(--ok); }
+    .btn:focus-visible, .pad-btn:focus-visible, .action-btn:focus-visible, #nes_canvas:focus-visible {
+      outline: 2px solid var(--ok);
+      outline-offset: 2px;
+    }
+
+    .sys-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sys-row .btn { flex: 1 1 auto; min-width: 68px; text-align: center; }
+
+    /* Retro controller */
+    .controller {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(180deg, #dcdce6 0%, #b4b4c0 45%, #8c8c98 100%);
+      border-radius: 18px;
+      padding: 14px 18px;
+      box-shadow: 0 8px 0 #5a5a66, 0 12px 24px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.6);
+      border: 1px solid #7e7e8a;
+      user-select: none;
+    }
+    .dpad { position: relative; width: 114px; height: 114px; }
+    .dpad-cross {
+      position: absolute;
+      background: linear-gradient(180deg, #2d2d36, #191920);
+      border-radius: 6px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), 0 2px 0 #000;
+    }
+    .dpad-h { width: 114px; height: 38px; top: 38px; left: 0; }
+    .dpad-v { width: 38px; height: 114px; left: 38px; top: 0; }
+    .pad-btn {
+      position: absolute;
+      width: 38px;
+      height: 38px;
+      background: transparent;
+      border: none;
+      color: #ddd;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: none;
+      text-shadow: 0 1px 0 #000;
+    }
+    .pad-btn.active { color: var(--ok); }
+    .up { top: 0; left: 38px; }
+    .down { bottom: 0; left: 38px; }
+    .left { top: 38px; left: 0; }
+    .right { top: 38px; right: 0; }
+
+    .center-btns { display: flex; flex-direction: column; gap: 8px; }
+    .pill-btn {
+      background: linear-gradient(180deg, #3c3c46, #23232a);
+      color: #f0f0f5;
+      border: 2px solid #16161c;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      touch-action: none;
+      box-shadow: 0 3px 0 #101014;
+    }
+    .pill-btn.active { transform: translateY(2px); box-shadow: 0 1px 0 #101014; background: #4a4a58; }
+
+    .ab-group { display: flex; gap: 14px; align-items: center; }
+    .action-btn {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 4px solid #1a1a22;
+      font-weight: 900;
+      font-size: 1.3rem;
+      color: #fff;
+      cursor: pointer;
+      touch-action: none;
+      box-shadow: 0 6px 0 #0a0a10, 0 8px 14px rgba(0, 0, 0, 0.45), inset 0 3px 5px rgba(255, 255, 255, 0.35);
+      text-shadow: 0 2px 2px rgba(0, 0, 0, 0.5);
+    }
+    .action-btn.active { transform: translateY(4px); box-shadow: 0 2px 0 #0a0a10; }
+    .b-btn { background: radial-gradient(circle at 32% 28%, #c080e0, #8030b0 48%, #401060); }
+    .a-btn { background: radial-gradient(circle at 32% 28%, #ff7080, #e02030 48%, #900010); }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .panel h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+    .games-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .game-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .game-btn:hover { border-color: var(--ok); }
+    .game-btn small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+
+    .compat-note { font-size: 0.72rem; color: var(--muted); line-height: 1.45; }
+    .compat-note a { color: var(--text); }
+    footer { font-size: 0.7rem; color: var(--muted); text-align: center; line-height: 1.5; max-width: 560px; }
+
+    .drag-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(61, 255, 154, 0.12);
+      border: 4px dashed var(--ok);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--ok);
+      z-index: 100;
+      pointer-events: none;
+    }
+    .drag-overlay[hidden] { display: none; }
+
+    @media (max-width: 440px) {
+      .dpad { width: 96px; height: 96px; }
+      .dpad-h { width: 96px; height: 32px; top: 32px; }
+      .dpad-v { width: 32px; height: 96px; left: 32px; }
+      .pad-btn { width: 32px; height: 32px; font-size: 0.9rem; }
+      .up, .down { left: 32px; }
+      .left, .right { top: 32px; }
+      .action-btn { width: 52px; height: 52px; font-size: 1.1rem; }
+      .controller { padding: 12px 10px; gap: 6px; }
+      .pill-btn { padding: 5px 9px; font-size: 0.62rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="drag-overlay" id="overlay" hidden>Drop .nes ROM to Play</div>
+  <div class="app">
+    <header>
+      <h1>makeNES</h1>
+      <span class="sub">Rust/WASM Player · <a href="https://github.com/medlabib/makeNES">GitHub</a></span>
+    </header>
+
+    <main>
+      <div class="screen-wrap" id="screen-wrap">
+        <canvas id="nes_canvas" width="512" height="480" tabindex="0" aria-label="NES game screen"></canvas>
+        <div class="scanlines" id="scanlines"></div>
+        <div class="play-overlay" id="play-overlay">
+          <div class="play-title" id="play-title">Insert a .nes Cartridge</div>
+          <p id="play-desc">Choose a showcase game below, drop a <code>.nes</code> file here, or pass <code>?rom=&lt;url&gt;</code>.</p>
+          <button type="button" class="btn primary" id="play-btn" hidden>▶ Click to Play</button>
+          <button type="button" class="btn" id="overlay-pick-btn">Choose .nes File</button>
+        </div>
+      </div>
+
+      <div class="status" id="status" role="status" aria-live="polite">Loading WASM core…</div>
+
+      <div class="sys-row">
+        <button type="button" class="btn" id="pick">Load ROM</button>
+        <button type="button" class="btn" id="pause">Pause</button>
+        <button type="button" class="btn" id="reset">Reset</button>
+        <button type="button" class="btn" id="scan-toggle" aria-pressed="true">Scanlines</button>
+        <button type="button" class="btn" id="full">Fullscreen</button>
+        <input type="file" id="file" accept=".nes" hidden>
+      </div>
+
+      <div class="controller" aria-label="On-screen NES controller">
+        <div class="dpad">
+          <div class="dpad-cross dpad-h" aria-hidden="true"></div>
+          <div class="dpad-cross dpad-v" aria-hidden="true"></div>
+          <button type="button" class="pad-btn up" data-btn="up" aria-label="Up">▲</button>
+          <button type="button" class="pad-btn left" data-btn="left" aria-label="Left">◀</button>
+          <button type="button" class="pad-btn down" data-btn="down" aria-label="Down">▼</button>
+          <button type="button" class="pad-btn right" data-btn="right" aria-label="Right">▶</button>
+        </div>
+        <div class="center-btns">
+          <button type="button" class="pill-btn" data-btn="select">SELECT</button>
+          <button type="button" class="pill-btn" data-btn="start">START</button>
+        </div>
+        <div class="ab-group">
+          <button type="button" class="action-btn b-btn" data-btn="b" aria-label="B button">B</button>
+          <button type="button" class="action-btn a-btn" data-btn="a" aria-label="A button">A</button>
+        </div>
+      </div>
+
+      <section class="panel" id="showcase-panel" hidden>
+        <h2>Playable Showcase Cartridges</h2>
+        <div class="games-grid" id="games-grid"></div>
+        <p class="compat-note" id="compat-note"></p>
+      </section>
+    </main>
+
+    <footer>
+      Keyboard: <code>WASD</code> or Arrows (D-Pad) · <code>J</code>/<code>Z</code> (B) · <code>K</code>/<code>X</code> (A) · <code>Space</code> (Select) · <code>Enter</code> (Start) · <code>P</code> (Pause).<br>
+      Browser core supports iNES 1.0 mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), and 4 (MMC3).
+    </footer>
+  </div>
+
+  <script type="module">
+    import init, { start_emulator } from './nes-emulator.js';
+
+    const MAX_ROM_BYTES = 4 * 1024 * 1024;
+    const SUPPORTED_MAPPERS = new Map([
+      [0, 'NROM'],
+      [1, 'MMC1'],
+      [2, 'UxROM'],
+      [3, 'CNROM'],
+      [4, 'MMC3'],
+    ]);
+
+    // Empirical key map expected by nes-emulator_bg.wasm (eframe reads event.key).
+    const CORE_KEYS = {
+      up: { key: 'w', code: 'KeyW', keyCode: 87 },
+      down: { key: 's', code: 'KeyS', keyCode: 83 },
+      left: { key: 'a', code: 'KeyA', keyCode: 65 },
+      right: { key: 'd', code: 'KeyD', keyCode: 68 },
+      b: { key: 'j', code: 'KeyJ', keyCode: 74 },
+      a: { key: 'k', code: 'KeyK', keyCode: 75 },
+      select: { key: ' ', code: 'Space', keyCode: 32 },
+      start: { key: 'Enter', code: 'Enter', keyCode: 13 },
+      pause: { key: 'p', code: 'KeyP', keyCode: 80 },
+    };
+
+    // Allow classic Arrows + Z/X keyboard controls by forwarding to the core's WASD + J/K map.
+    const KEY_ALIAS = {
+      ArrowUp: 'up',
+      ArrowDown: 'down',
+      ArrowLeft: 'left',
+      ArrowRight: 'right',
+      z: 'b',
+      Z: 'b',
+      x: 'a',
+      X: 'a',
+    };
+
+    const statusEl = document.getElementById('status');
+    const canvas = document.getElementById('nes_canvas');
+    const screenWrap = document.getElementById('screen-wrap');
+    const scanlines = document.getElementById('scanlines');
+    const playOverlay = document.getElementById('play-overlay');
+    const playTitle = document.getElementById('play-title');
+    const playDesc = document.getElementById('play-desc');
+    const playBtn = document.getElementById('play-btn');
+    const overlayPickBtn = document.getElementById('overlay-pick-btn');
+    const fileInput = document.getElementById('file');
+    const pickBtn = document.getElementById('pick');
+    const pauseBtn = document.getElementById('pause');
+    const resetBtn = document.getElementById('reset');
+    const scanToggle = document.getElementById('scan-toggle');
+    const fullBtn = document.getElementById('full');
+    const dragOverlay = document.getElementById('overlay');
+    const showcasePanel = document.getElementById('showcase-panel');
+    const gamesGrid = document.getElementById('games-grid');
+    const compatNote = document.getElementById('compat-note');
+
+    let wasmReady = false;
+    let started = false;
+    let pendingRom = null;
+    let activeRomName = '';
+    let activeRomBytes = null;
+    const targetOrigin = location.origin === 'null' ? '*' : location.origin;
+
+    function setStatus(text, kind = 'ok') {
+      statusEl.textContent = text;
+      statusEl.className = 'status' + (kind === 'ok' ? '' : ' ' + kind);
+    }
+
+    function parseInesHeader(bytes) {
+      if (bytes.length < 16) {
+        return { ok: false, error: 'File is too small to be a valid .nes ROM.' };
+      }
+      if (bytes.length > MAX_ROM_BYTES) {
+        return { ok: false, error: 'ROM exceeds the 4 MiB browser limit.' };
+      }
+      if (bytes[0] !== 0x4E || bytes[1] !== 0x45 || bytes[2] !== 0x53 || bytes[3] !== 0x1A) {
+        return { ok: false, error: 'Invalid iNES header (missing NES\\x1A magic).' };
+      }
+      const isNes2 = (bytes[7] & 0x0C) === 0x08;
+      const mapper = (bytes[6] >> 4) | (bytes[7] & 0xF0);
+      if (isNes2) {
+        const extra = mapper === 30 ? ' (UNROM 512)' : '';
+        return {
+          ok: false,
+          error: `NES 2.0 ROM detected (mapper ${mapper}${extra}). This browser core only supports iNES 1.0 (mappers 0-4). Play UNROM 512 / NES 2.0 builds in Mesen 2 or on an EverDrive.`,
+        };
+      }
+      const mapperName = SUPPORTED_MAPPERS.get(mapper);
+      if (!mapperName) {
+        return {
+          ok: false,
+          error: `Unsupported mapper ${mapper}. Browser core supports NROM (0), MMC1 (1), UxROM (2), CNROM (3), and MMC3 (4).`,
+        };
+      }
+      return { ok: true, mapper, mapperName };
+    }
+
+    function ensureStarted() {
+      if (!wasmReady) return false;
+      if (!started) {
+        start_emulator();
+        started = true;
+      }
+      return true;
+    }
+
+    function showPendingOverlay(name, mapperName) {
+      playTitle.textContent = name;
+      playDesc.textContent = `Ready (${mapperName}). Click Play to unlock audio and start at 60 fps.`;
+      playBtn.hidden = false;
+      playOverlay.hidden = false;
+      setStatus(`Ready: ${name} (${mapperName}) — click Play`, 'warn');
+    }
+
+    function mountRom(bytes, name, fromUserGesture) {
+      const info = parseInesHeader(bytes);
+      if (!info.ok) {
+        setStatus(info.error, 'error');
+        playTitle.textContent = 'Cannot Play in Browser';
+        playDesc.textContent = info.error;
+        playBtn.hidden = true;
+        playOverlay.hidden = false;
+        pendingRom = null;
+        activeRomBytes = null;
+        return false;
+      }
+      if (!wasmReady) {
+        pendingRom = { bytes, name, mapperName: info.mapperName };
+        showPendingOverlay(name, info.mapperName);
+        return false;
+      }
+      // start_emulator() must run inside a real user gesture so audio and frame pacing unlock.
+      if (!started && !fromUserGesture) {
+        pendingRom = { bytes, name, mapperName: info.mapperName };
+        showPendingOverlay(name, info.mapperName);
+        return false;
+      }
+      ensureStarted();
+      pendingRom = null;
+      activeRomName = name;
+      activeRomBytes = bytes;
+      window.postMessage({ type: 'LoadRom', rom: Array.from(bytes) }, targetOrigin);
+      playOverlay.hidden = true;
+      setStatus(`Playing: ${name} (${info.mapperName})`);
+      canvas.focus();
+      return true;
+    }
+
+    async function handleFile(file, fromUserGesture = false) {
+      if (!file.name.toLowerCase().endsWith('.nes')) {
+        setStatus('Please select a .nes ROM file.', 'error');
+        return;
+      }
+      if (file.size > MAX_ROM_BYTES) {
+        setStatus('ROM exceeds the 4 MiB browser limit.', 'error');
+        return;
+      }
+      const buf = await file.arrayBuffer();
+      mountRom(new Uint8Array(buf), file.name, fromUserGesture);
+    }
+
+    function isSafeRomUrl(raw) {
+      try {
+        const u = new URL(raw, location.href);
+        return u.protocol === 'http:' || u.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    }
+
+    async function fetchAndLoadRom(rawUrl, displayName, fromUserGesture) {
+      if (!isSafeRomUrl(rawUrl)) {
+        setStatus('Invalid ROM URL (only relative, http, or https URLs are allowed).', 'error');
+        return;
+      }
+      setStatus(`Loading ${displayName}…`, 'warn');
+      try {
+        const resp = await fetch(rawUrl);
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        const buf = await resp.arrayBuffer();
+        mountRom(new Uint8Array(buf), displayName, fromUserGesture);
+      } catch (err) {
+        setStatus(`Failed to load ${displayName}: ${err.message}`, 'error');
+      }
+    }
+
+    // LoadRom buttons & Play gate
+    playBtn.addEventListener('click', () => {
+      if (pendingRom) {
+        const { bytes, name } = pendingRom;
+        mountRom(bytes, name, true);
+      } else if (ensureStarted()) {
+        playOverlay.hidden = true;
+        canvas.focus();
+      }
+    });
+    const openPicker = () => fileInput.click();
+    pickBtn.addEventListener('click', openPicker);
+    overlayPickBtn.addEventListener('click', openPicker);
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleFile(file, false);
+      fileInput.value = '';
+    });
+
+    // Pause, Reset, Scanlines, Fullscreen
+    pauseBtn.addEventListener('click', () => {
+      if (!started) return;
+      window.postMessage({ type: 'Pause' }, targetOrigin);
+      canvas.focus();
+    });
+    resetBtn.addEventListener('click', () => {
+      if (!started) return;
+      if (activeRomBytes) {
+        window.postMessage({ type: 'LoadRom', rom: Array.from(activeRomBytes) }, targetOrigin);
+      } else {
+        window.postMessage({ type: 'Reset' }, targetOrigin);
+      }
+      setStatus(activeRomName ? `Reset: ${activeRomName}` : 'Reset');
+      canvas.focus();
+    });
+    scanToggle.addEventListener('click', () => {
+      const on = scanlines.hidden;
+      scanlines.hidden = !on;
+      scanToggle.setAttribute('aria-pressed', String(on));
+    });
+    fullBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        (screenWrap.requestFullscreen || screenWrap.webkitRequestFullscreen)?.call(screenWrap);
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      fullBtn.textContent = document.fullscreenElement ? 'Exit Full' : 'Fullscreen';
+      if (document.fullscreenElement) canvas.focus();
+    });
+
+    // Drag & drop with depth tracking so child transitions don't flicker overlay
+    let dragDepth = 0;
+    document.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragDepth++;
+      dragOverlay.hidden = false;
+    });
+    document.addEventListener('dragover', (e) => {
+      e.preventDefault();
+    });
+    document.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dragOverlay.hidden = true;
+    });
+    document.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      dragOverlay.hidden = true;
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleFile(file, false);
+    });
+
+    // Single-target synthetic keyboard event dispatch (matches eframe/nes-emulator_bg.wasm)
+    function dispatchCoreKey(type, btnName) {
+      const spec = CORE_KEYS[btnName];
+      if (!spec) return;
+      const ev = new KeyboardEvent(type, {
+        key: spec.key,
+        code: spec.code,
+        keyCode: spec.keyCode,
+        which: spec.keyCode,
+        bubbles: true,
+        cancelable: true,
+      });
+      canvas.dispatchEvent(ev);
+    }
+
+    // Forward Arrow keys and Z/X to the core's WASD + J/K bindings
+    const activeAliases = new Set();
+    window.addEventListener('keydown', (e) => {
+      if (!e.isTrusted || !started) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const mapped = KEY_ALIAS[e.key];
+      if (!mapped) return;
+      e.preventDefault();
+      if (!activeAliases.has(mapped)) {
+        activeAliases.add(mapped);
+        dispatchCoreKey('keydown', mapped);
+      }
+    }, { capture: true });
+
+    window.addEventListener('keyup', (e) => {
+      if (!e.isTrusted) return;
+      const mapped = KEY_ALIAS[e.key];
+      if (!mapped) return;
+      e.preventDefault();
+      if (activeAliases.has(mapped)) {
+        activeAliases.delete(mapped);
+        dispatchCoreKey('keyup', mapped);
+      }
+    }, { capture: true });
+
+    window.addEventListener('blur', () => {
+      for (const mapped of activeAliases) {
+        dispatchCoreKey('keyup', mapped);
+      }
+      activeAliases.clear();
+    });
+
+    // On-screen controller buttons with multi-touch pointer capture
+    document.querySelectorAll('[data-btn]').forEach((btn) => {
+      const name = btn.dataset.btn;
+      let pointerId = null;
+      const press = (e) => {
+        if (!started) return;
+        e.preventDefault();
+        if (pointerId !== null) return;
+        pointerId = e.pointerId;
+        btn.setPointerCapture?.(e.pointerId);
+        btn.classList.add('active');
+        dispatchCoreKey('keydown', name);
+      };
+      const release = (e) => {
+        if (pointerId === null || (e.pointerId !== undefined && e.pointerId !== pointerId)) return;
+        pointerId = null;
+        btn.classList.remove('active');
+        dispatchCoreKey('keyup', name);
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+    });
+
+    // Load showcase manifest when hosted via GitHub Pages
+    async function loadManifest() {
+      try {
+        const resp = await fetch('./roms/manifest.json');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (!Array.isArray(data.games) || data.games.length === 0) return;
+        gamesGrid.innerHTML = '';
+        for (const g of data.games) {
+          if (typeof g.file !== 'string' || !/^[\w.-]+\.nes$/i.test(g.file)) continue;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'game-btn';
+          const title = document.createTextNode(String(g.title || g.file));
+          const meta = document.createElement('small');
+          meta.textContent = `${g.genre || 'nes'} · ${g.mapper || 'iNES'}`;
+          b.append(title, meta);
+          b.addEventListener('click', () => {
+            ensureStarted();
+            fetchAndLoadRom(`./roms/${encodeURIComponent(g.file)}`, String(g.title || g.file), true);
+          });
+          gamesGrid.appendChild(b);
+        }
+        if (gamesGrid.children.length === 0) return;
+        compatNote.innerHTML = 'UNROM 512 (Mapper 30 / NES 2.0) games such as <em>Starlight Paws</em>, <em>Crypt of Embers</em>, and <em>Turbo Drift</em> are available on <a href="https://github.com/medlabib/makeNES/releases/latest">GitHub Releases</a> for Mesen 2 and EverDrive.';
+        showcasePanel.hidden = false;
+      } catch {
+        // Optional manifest absent in standalone mode.
+      }
+    }
+
+    // Boot WASM core and handle ?rom=<url>
+    try {
+      await init();
+      wasmReady = true;
+      setStatus('WASM ready — select a game or load a .nes file');
+      if (pendingRom) {
+        showPendingOverlay(pendingRom.name, pendingRom.mapperName);
+      }
+    } catch (err) {
+      setStatus('WASM failed to load: ' + err.message, 'error');
+      console.error(err);
+    }
+
+    loadManifest();
+
+    const romUrl = new URLSearchParams(location.search).get('rom');
+    if (romUrl) {
+      const name = decodeURIComponent(romUrl.split('?')[0].split('/').pop() || 'game.nes');
+      fetchAndLoadRom(romUrl, name, false);
+    }
+  </script>
+</body>
+</html>

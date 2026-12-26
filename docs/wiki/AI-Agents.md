@@ -5,19 +5,27 @@ makeNES includes instruction files, project-scoped MCP server configs, a Claude 
 ## Try it in Your Browser
 
 <p>
-  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Try it on Claude" />
   </a>
-  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.">
     <img src="../assets/badge-codex.svg" alt="Try it on Codex" />
   </a>
-  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Grok-000000?style=for-the-badge&logo=x&logoColor=white" alt="Try it on Grok" />
   </a>
   <a href="https://gemini.google.com/app">
     <img src="https://img.shields.io/badge/Try%20it%20on-Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Try it on Gemini" />
   </a>
 </p>
+
+## Play Directly in the Browser
+
+The Rust/WASM player in `web/` is deployed to [medlabib.github.io/makeNES](https://medlabib.github.io/makeNES/) via `.github/workflows/pages.yml`.
+
+- Direct ROM launch: `https://medlabib.github.io/makeNES/?rom=<url>` (or serve locally with `python3 -m http.server 8000 --directory web` and open `?rom=roms/game.nes`).
+- Browser core mapper support: **iNES 1.0** mappers 0 (`nrom`), 1 (`mmc1`), 2 (`uxrom`), 3 (`cnrom`), and 4 (`mmc3`). Use `mapper: "nrom"` or `"mmc3"` when the user wants instant browser play; `unrom512` (Mapper 30 / NES 2.0) builds should be played in Mesen 2 or on a flash cart.
+- Controls: `WASD` or Arrow keys (D-Pad), `J`/`Z` (B), `K`/`X` (A), `Space` (Select), `Enter` (Start), `P` (Pause).
 
 ## Claude Code
 

@@ -9,15 +9,16 @@
 [![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](Cargo.toml)
 [![Coverage](https://img.shields.io/badge/Rust%20Coverage-100%25%20lines%20%26%20fns-brightgreen.svg)](.github/workflows/ci.yml)
 [![Mappers](https://img.shields.io/badge/Mappers-NROM%200%20%7C%20MMC3%204%20%7C%20UNROM%20512-blue.svg)](docs/HARDWARE.md)
+[![Play in Browser](https://img.shields.io/badge/Play%20in%20Browser-WASM-3dff9a?labelColor=0b0c12)](https://medlabib.github.io/makeNES/)
 
 <p>
-  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Try it on Claude" />
   </a>
-  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.">
     <img src="docs/assets/badge-codex.svg" alt="Try it on Codex" />
   </a>
-  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.">
+  <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Grok-000000?style=for-the-badge&logo=x&logoColor=white" alt="Try it on Grok" />
   </a>
   <a href="https://gemini.google.com/app">
@@ -25,7 +26,7 @@
   </a>
 </p>
 
-[Wiki](docs/wiki/Home.md) · [Getting Started](docs/wiki/Getting-Started.md) · [AI Agents](docs/wiki/AI-Agents.md) · [CLI Reference](docs/wiki/CLI-Reference.md) · [Pixel-Art Pipeline](docs/wiki/Pixel-Art-Pipeline.md) · [Genre & Story Analysis](docs/GENRE_AND_STORY_ANALYSIS.md) · [Hardware Guide](docs/HARDWARE.md) · [Contributing](CONTRIBUTING.md)
+[Play Online](https://medlabib.github.io/makeNES/) · [Wiki](docs/wiki/Home.md) · [Getting Started](docs/wiki/Getting-Started.md) · [AI Agents](docs/wiki/AI-Agents.md) · [CLI Reference](docs/wiki/CLI-Reference.md) · [Pixel-Art Pipeline](docs/wiki/Pixel-Art-Pipeline.md) · [Genre & Story Analysis](docs/GENRE_AND_STORY_ANALYSIS.md) · [Hardware Guide](docs/HARDWARE.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -41,22 +42,22 @@ makeNES includes project context and MCP configuration for Claude Code, OpenAI C
 
 | Agent | Launch in Browser | Context File | MCP / Plugin Config | Quick CLI Setup |
 |---|---|---|---|---|
-| Claude | [Try it on Claude](https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`CLAUDE.md`](CLAUDE.md) | [`.mcp.json`](.mcp.json), [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) | `claude` (reads `.mcp.json`; plugin manifest bundles `skills/`) |
-| Codex | [Try it on Codex](https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`AGENTS.md`](AGENTS.md) | [`.codex/config.toml`](.codex/config.toml) | `codex` (reads `AGENTS.md` and `.codex/config.toml`) |
-| Grok | [Try it on Grok](https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.) | [`AGENTS.md`](AGENTS.md) | [`.grok/config.toml`](.grok/config.toml), [`.mcp.json`](.mcp.json) | `grok` (reads `AGENTS.md` and MCP config) |
+| Claude | [Try it on Claude](https://claude.ai/new?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.) | [`CLAUDE.md`](CLAUDE.md) | [`.mcp.json`](.mcp.json), [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) | `claude` (reads `.mcp.json`; plugin manifest bundles `skills/`) |
+| Codex | [Try it on Codex](https://chatgpt.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.) | [`AGENTS.md`](AGENTS.md) | [`.codex/config.toml`](.codex/config.toml) | `codex` (reads `AGENTS.md` and `.codex/config.toml`) |
+| Grok | [Try it on Grok](https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20nes-forge%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20target%20mapper%20nrom%20or%20mmc3%20and%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29.) | [`AGENTS.md`](AGENTS.md) | [`.grok/config.toml`](.grok/config.toml), [`.mcp.json`](.mcp.json) | `grok` (reads `AGENTS.md` and MCP config) |
 | Gemini | [Try it on Gemini](https://gemini.google.com/app) | [`GEMINI.md`](GEMINI.md) | [`.gemini/settings.json`](.gemini/settings.json), [`gemini-extension.json`](gemini-extension.json) | `gemini extensions install https://github.com/medlabib/makeNES` |
 
 <sub>Gemini's web app does not support URL prompt pre-fill, so copy the starter prompt below when opening Gemini in the browser. See [AI Agents](docs/wiki/AI-Agents.md) for manual MCP commands and skill setup.</sub>
 
 ```text
-Help me design and build a playable NES game using https://github.com/medlabib/makeNES (Rust CLI: nes-forge, MCP server + 6502 engines for platformer, top-down, shmup, racing, fighting, pseudo3d, football, and basketball). Ask me for a genre, theme, and hero idea, then generate the GameSpec JSON, ASCII levels, and custom NES pixel art.
+Help me design and build a playable NES game using https://github.com/medlabib/makeNES (Rust CLI: nes-forge, MCP server + 6502 engines for platformer, top-down, shmup, racing, fighting, pseudo3d, football, and basketball). Ask me for a genre, theme, and hero idea, then generate the GameSpec JSON, ASCII levels, and custom NES pixel art. If I want to play directly in the browser, target mapper nrom or mmc3 and load the ROM in web/ (or https://medlabib.github.io/makeNES/?rom=<url>).
 ```
 
 ## Example Games
 
 All eight example games below are regression-tested in CI (`showcase_games_regression`) with custom assets, custom music, deterministic controller replays, and portable SHA-256 validation reports.
 
-Prebuilt ROMs: download individual `.nes` files or `makeNES_showcase_roms.zip` (with `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest). ROM binaries are attached to releases rather than committed to git.
+Play directly in your browser at [medlabib.github.io/makeNES](https://medlabib.github.io/makeNES/) (NROM and MMC3 games), or download all eight `.nes` ROMs / `makeNES_showcase_roms.zip` (with `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest). ROM binaries are attached to releases and deployed via GitHub Pages rather than committed to git.
 
 <table>
   <tr>
@@ -77,7 +78,7 @@ Prebuilt ROMs: download individual `.nes` files or `makeNES_showcase_roms.zip` (
     <td align="center" width="25%">
       <img src="games/solar_drift/preview.gif" alt="Solar Drift animated preview" width="192" />
       <br />
-      <strong>Solar Drift</strong> (<a href="games/solar_drift/validation_report.md">report</a>)
+      <strong>Solar Drift</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/solar_drift.nes">play</a> · <a href="games/solar_drift/validation_report.md">report</a>)
       <br />
       <sub><code>shmup</code> · NROM-256 · 3 stages, weapon upgrades, shields, destructible asteroids, Dreadnought boss · 22/22 PASS, 0 lag</sub>
     </td>
@@ -93,28 +94,28 @@ Prebuilt ROMs: download individual `.nes` files or `makeNES_showcase_roms.zip` (
     <td align="center" width="25%">
       <img src="games/iron_fist_dojo/preview.gif" alt="Iron Fist Dojo animated preview" width="192" />
       <br />
-      <strong>Iron Fist Dojo</strong> (<a href="games/iron_fist_dojo/validation_report.md">report</a>)
+      <strong>Iron Fist Dojo</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/iron_fist_dojo.nes">play</a> · <a href="games/iron_fist_dojo/validation_report.md">report</a>)
       <br />
       <sub><code>fighting</code> · MMC3 · 3 arenas, 2P / CPU AI, frame data, fireballs, 1 KB CHR swaps, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/neon_horizon/preview.gif" alt="Neon Horizon animated preview" width="192" />
       <br />
-      <strong>Neon Horizon</strong> (<a href="games/neon_horizon/validation_report.md">report</a>)
+      <strong>Neon Horizon</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/neon_horizon.nes">play</a> · <a href="games/neon_horizon/validation_report.md">report</a>)
       <br />
       <sub><code>pseudo3d</code> · MMC3 · 3 highways, 12-band scanline IRQ curves, 3 scaled car tiers, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/gridiron_blitz/preview.gif" alt="Gridiron Blitz animated preview" width="192" />
       <br />
-      <strong>Gridiron Blitz</strong> (<a href="games/gridiron_blitz/validation_report.md">report</a>)
+      <strong>Gridiron Blitz</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/gridiron_blitz.nes">play</a> · <a href="games/gridiron_blitz/validation_report.md">report</a>)
       <br />
       <sub><code>football</code> · MMC3 · 3 fields, 5v5, Sprite 0 HUD, play-calling, 2.5D ball arc, 2P / CPU AI, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/hoop_dynasty/preview.gif" alt="Hoop Dynasty animated preview" width="192" />
       <br />
-      <strong>Hoop Dynasty</strong> (<a href="games/hoop_dynasty/validation_report.md">report</a>)
+      <strong>Hoop Dynasty</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/hoop_dynasty.nes">play</a> · <a href="games/hoop_dynasty/validation_report.md">report</a>)
       <br />
       <sub><code>basketball</code> · MMC3 · 3 courts, 3v3, Sprite 0 HUD, shot meter, 2pt/3pt/dunks, 2P / CPU AI, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
     </td>
