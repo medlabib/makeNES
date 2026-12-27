@@ -249,3 +249,182 @@ fn one_round_match_ends_after_the_first_knockout() {
         "expect":{"state_in":[0],"max_lag":0,"max_sprites":8}
     }));
 }
+
+#[test]
+fn boost_pads_and_traffic_change_speed_in_play() {
+    let racer = game("racing", json!({"interaction":{"boost_frames":80}}));
+    let mut track = level::Level {
+        grid: vec![[makenes::art::RC_BOOST; level::ROWS]; 16],
+        start: (4, 8),
+        ents: vec![],
+    };
+    track.grid[0][0] = makenes::art::RC_FINISH;
+    let built = build::build_rom(&racer, Some(vec![track]), None).unwrap();
+    play(&built, json!({
+        "frames":60,"inputs":[{"from":15,"to":20,"buttons":["start"]}],
+        "assertions":[{"frame":40,"symbol":"car_boost","equals":80}],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+
+    // Keep accelerating through the first rival. A collision must take the
+    // player all the way back to zero before the throttle recovers.
+    let highway = game("pseudo3d", json!({"interaction":"traffic_stop"}));
+    let built = build::build_rom(&highway, None, None).unwrap();
+    let watch: Vec<_> = (40..85).map(|frame| json!({"frame":frame,"symbol":"road_spd"})).collect();
+    let result = play(&built, json!({
+        "frames":90,"watch":watch,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":35,"to":88,"buttons":["a"]}],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+    assert!(result.samples.windows(3).any(|w| {
+        w[0].value >= 16 && w[1].value == 0 && w[2].value == 2
+    }), "{result:?}");
+}
+
+#[test]
+fn stationary_second_controller_is_inside_only_the_wider_radii() {
+    // The quarterback runs down y=112. The nearest defenders are 16 and
+    // 20 pixels off that lane. Keep player two stationary in both trials.
+    for (radius, phase) in [(4, 1), (20, 2)] {
+        let sp = game("football", json!({"interaction":{"tackle_radius":radius}}));
+        let built = build::build_rom(&sp, None, None).unwrap();
+        play(&built, json!({
+            "frames":100,
+            "inputs":[
+                {"from":12,"to":14,"buttons":["select"]},
+                {"from":20,"to":25,"buttons":["start"]},
+                {"from":35,"to":96,"buttons":["a","right"]}
+            ],
+            "assertions":[
+                {"frame":45,"symbol":"two_player","equals":1},
+                {"frame":90,"symbol":"fb_phase","equals":phase}
+            ],
+            "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+        }));
+    }
+    // Move 56 pixels from x=120 toward the defender at x=200. Release in
+    // the timing window while still 24 pixels away.
+    for (radius, sweet) in [(4, 1), (32, 0)] {
+        let sp = game("basketball", json!({"interaction":{"contest_radius":radius}}));
+        let built = build::build_rom(&sp, None, None).unwrap();
+        play(&built, json!({
+            "frames":85,
+            "inputs":[
+                {"from":12,"to":14,"buttons":["select"]},
+                {"from":20,"to":25,"buttons":["start"]},
+                {"from":35,"to":44,"buttons":["right"]},
+                {"from":45,"to":62,"buttons":["right","a"]}
+            ],
+            "assertions":[
+                {"frame":45,"symbol":"two_player","equals":1},
+                {"frame":75,"symbol":"shot_active","equals":1},
+                {"frame":75,"symbol":"shot_sweet","equals":sweet}
+            ],
+            "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+        }));
+    }
+}
+
+#[test]
+fn dungeon_pickups_restore_lives_until_the_cap_and_unlock_the_exit() {
+    let sp = game("topdown", json!({"objective":{"collect":3},"interaction":"heal_on_pickup"}));
+    let mut lv = level::Level { grid: vec![[0; level::ROWS]; 16], start: (2, 7), ents: vec![] };
+    for c in [4, 6, 8] {
+        lv.grid[c][7] = makenes::art::TD_ITEM;
+    }
+    lv.grid[3][7] = makenes::art::TD_EXIT;
+    lv.grid[11][7] = makenes::art::TD_EXIT;
+    let built = build::build_rom(&sp, Some(vec![lv]), None).unwrap();
+    play(&built, json!({
+        "frames":155,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":35,"to":140,"buttons":["right"]}],
+        "assertions":[
+            {"frame":60,"symbol":"items_left","equals":2},
+            {"frame":60,"symbol":"lives","equals":4},
+            {"frame":110,"symbol":"items_left","equals":0},
+            {"frame":110,"symbol":"lives","equals":5}
+        ],
+        "expect":{"state_in":[6],"level_at_least":1,"max_lag":0,"max_sprites":8}
+    }));
+}
+
+#[test]
+fn required_platformer_boss_takes_priority_over_a_full_pool() {
+    let sp = game("platformer", json!({"objective":"defeat_boss","boss_phases":[{"hp":3,"attack_ticks":60}]}));
+    let mut lv = level::Level::parse(MAP).unwrap();
+    lv.ents = vec![(7, 0x83), (8, 0x85), (9, 0x87), (10, 0x89), (11, 0x8b), (12, 0x8c), (14, 0x26)];
+    let built = build::build_rom(&sp, Some(vec![lv]), None).unwrap();
+    play(&built, json!({
+        "frames":55,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]}],
+        "assertions":[
+            {"frame":40,"symbol":"boss_idx","equals":5},
+            {"frame":40,"symbol":"spawn_idx","equals":7}
+        ],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+}
+
+#[test]
+fn diver_drops_a_power_up_on_the_first_kill() {
+    let sp = game("shmup", json!({"enemy_behavior":"diver","interaction":"drop_on_kill"}));
+    let lv = level::Level { grid: vec![[0; level::ROWS]; 32], start: (2, 7), ents: vec![(14, 7)] };
+    let built = build::build_rom(&sp, Some(vec![lv]), None).unwrap();
+    play(&built, json!({
+        "frames":100,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":35,"to":58,"buttons":["a"]}],
+        "assertions":[
+            {"frame":45,"symbol":"e_type","equals":128},
+            {"frame":90,"symbol":"kill_cnt","equals":1},
+            {"frame":90,"symbol":"pwr_alive","equals":1}
+        ],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+}
+
+#[test]
+fn wide_slash_reaches_a_guard_outside_the_normal_hit_area() {
+    for (fields, hp) in [
+        (json!({"enemy_behavior":"guard"}), 3),
+        (json!({"enemy_behavior":"guard","ability":"wide_slash"}), 2),
+    ] {
+        let sp = game("topdown", fields);
+        let stage = level::Level {
+            grid: vec![[0; level::ROWS]; 16], start: (3, 7), ents: vec![(5, 9)],
+        };
+        let built = build::build_rom(&sp, Some(vec![stage]), None).unwrap();
+        // Four ticks down at normal speed put the slash 22 px above the guard.
+        play(&built, json!({
+            "frames":70,
+            "inputs":[
+                {"from":15,"to":20,"buttons":["start"]},
+                {"from":35,"to":38,"buttons":["down"]},
+                {"from":40,"to":41,"buttons":["right"]},
+                {"from":45,"to":47,"buttons":["a"]}
+            ],
+            "assertions":[
+                {"frame":60,"symbol":"e_type","equals":64},
+                {"frame":60,"symbol":"e_hp","equals":hp}
+            ],
+            "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+        }));
+    }
+}
+
+#[test]
+fn animation_changes_only_render_masks_on_each_mapper() {
+    for mapper in ["nrom", "unrom512", "mmc3"] {
+        let mut sp = game("platformer", json!({
+            "ability":"air_jump","animation":{"player_ticks":2,"enemy_ticks":32},
+            "boss_phases":[{"hp":6,"attack_ticks":90},{"hp":3,"attack_ticks":30}]
+        }));
+        sp.mapper = mapper.into();
+        sp.levels = 1;
+        let first = build::build_rom(&sp, None, None).unwrap();
+        sp.mechanics.as_mut().unwrap().animation = None;
+        let second = build::build_rom(&sp, None, None).unwrap();
+        let diffs: Vec<_> = first.rom.iter().zip(&second.rom)
+            .filter(|(a, b)| a != b).map(|(&a, &b)| (a, b)).collect();
+        assert_eq!(diffs, [(2, 8), (32, 16), (32, 8), (32, 8), (32, 8)], "{mapper}");
+    }
+}
