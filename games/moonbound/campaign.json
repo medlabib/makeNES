@@ -1,0 +1,585 @@
+{
+  "frames": 1720,
+  "inputs": [
+    {
+      "from": 15,
+      "to": 15,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 22,
+      "to": 22,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 28,
+      "to": 475,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 28,
+      "to": 475,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 96,
+      "to": 105,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 120,
+      "to": 129,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 189,
+      "to": 204,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 263,
+      "to": 272,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 377,
+      "to": 386,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 481,
+      "to": 481,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 487,
+      "to": 651,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 487,
+      "to": 651,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 532,
+      "to": 541,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 575,
+      "to": 584,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 660,
+      "to": 660,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 670,
+      "to": 670,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 680,
+      "to": 680,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 690,
+      "to": 690,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 700,
+      "to": 700,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 710,
+      "to": 710,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 720,
+      "to": 720,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 730,
+      "to": 730,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 732,
+      "to": 1152,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 732,
+      "to": 1152,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 777,
+      "to": 786,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 820,
+      "to": 829,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 891,
+      "to": 894,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 938,
+      "to": 943,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1023,
+      "to": 1032,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1090,
+      "to": 1099,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1158,
+      "to": 1158,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1164,
+      "to": 1469,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1164,
+      "to": 1504,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1217,
+      "to": 1228,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1244,
+      "to": 1249,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1296,
+      "to": 1299,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1341,
+      "to": 1346,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1395,
+      "to": 1398,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1477,
+      "to": 1477,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1485,
+      "to": 1485,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1493,
+      "to": 1493,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1501,
+      "to": 1501,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1509,
+      "to": 1509,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1510,
+      "to": 1510,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1517,
+      "to": 1517,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1525,
+      "to": 1525,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1530,
+      "to": 1530,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1533,
+      "to": 1533,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1541,
+      "to": 1541,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1549,
+      "to": 1549,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1550,
+      "to": 1550,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1557,
+      "to": 1557,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1562,
+      "to": 1566,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1570,
+      "to": 1570,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1573,
+      "to": 1573,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1576,
+      "to": 1580,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1581,
+      "to": 1581,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1589,
+      "to": 1589,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1590,
+      "to": 1590,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1597,
+      "to": 1597,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1605,
+      "to": 1605,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1610,
+      "to": 1610,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1613,
+      "to": 1613,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1621,
+      "to": 1621,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1630,
+      "to": 1630,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1645,
+      "to": 1645,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1650,
+      "to": 1650,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1653,
+      "to": 1653,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1661,
+      "to": 1661,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1669,
+      "to": 1669,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1670,
+      "to": 1670,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1677,
+      "to": 1677,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1685,
+      "to": 1686,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 1686,
+      "to": 1689,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1686,
+      "to": 1686,
+      "buttons": [
+        "right"
+      ]
+    }
+  ],
+  "expect": {
+    "state_in": [
+      5
+    ],
+    "level_at_least": 3,
+    "min_score": 3000,
+    "max_lag": 0,
+    "max_sprites": 8,
+    "min_apu_writes": 100,
+    "visual_change": true,
+    "min_unique_frames": 10,
+    "min_distinct_colors": 8
+  },
+  "assertions": [
+    {
+      "frame": 20,
+      "symbol": "state",
+      "equals": 6
+    },
+    {
+      "frame": 34,
+      "symbol": "state",
+      "equals": 1
+    },
+    {
+      "frame": 122,
+      "symbol": "air_jump_used",
+      "equals": 1
+    },
+    {
+      "frame": 490,
+      "symbol": "level",
+      "equals": 1
+    },
+    {
+      "frame": 1170,
+      "symbol": "level",
+      "equals": 2
+    },
+    {
+      "frame": 1170,
+      "symbol": "story_flags",
+      "equals": 3
+    },
+    {
+      "frame": 1480,
+      "symbol": "boss_idx",
+      "equals": 1
+    },
+    {
+      "frame": 1687,
+      "symbol": "state",
+      "equals": 6
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "title": "MOONBOUND",
+  "genre": "platformer",
+  "theme": "space",
+  "level_themes": ["space", "twilight", "citadel"],
+  "story_line": "IGNITE THE DARK MOON RELAY",
+  "ending_text": "THE MOON RELAY SHINES AGAIN",
+  "mt_palettes": [3, 0, 0, 1, 1, 1, 2, 2, 3, 2],
+  "player": {
+    "sprite": "robot",
+    "abilities": ["run", "jump", "air_jump", "stomp", "bolt", "collect"]
+  },
+  "enemies": ["beetle"],
+  "collectibles": ["gem"],
+  "levels": 3,
+  "screens": 4,
+  "mapper": "mmc3",
+  "mirroring": "vertical",
+  "seed": 2027,
+  "tile_budget": 256,
+  "sprite_budget": 64,
+  "rules": {
+    "difficulty": "normal",
+    "lives": 5,
+    "player_hp": 4,
+    "gravity": 56,
+    "jump_power": "moon",
+    "coyote_frames": 8,
+    "jump_buffer_frames": 8
+  },
+  "mechanics": {
+    "ability": "air_jump",
+    "enemy_behavior": "flyer",
+    "interaction": "heal_on_pickup",
+    "objective": "defeat_boss",
+    "animation": {
+      "player_ticks": 4,
+      "enemy_ticks": 8
+    },
+    "boss_phases": [
+      { "hp": 6, "attack_ticks": 56 },
+      { "hp": 4, "attack_ticks": 28 },
+      { "hp": 2, "attack_ticks": 14 }
+    ]
+  },
+  "cutscenes": [
+    {
+      "after_level": 0,
+      "speaker": "NOVA",
+      "song": 0,
+      "flag_set": 0,
+      "text": "THE MOON RELAY WENT DARK. LAUNCH JETPACK! RESTORE LIGHT."
+    },
+    {
+      "after_level": 1,
+      "speaker": "COMMS",
+      "song": 1,
+      "text": "CRATER CLEAR! ASCEND THE ORBITAL SPIRE. USE AIR-JUMP!"
+    },
+    {
+      "after_level": 2,
+      "speaker": "ALERT",
+      "song": 2,
+      "flag_set": 1,
+      "text": "ECLIPSE CITADEL AHEAD. PORTAL SEALED BY THE WARDEN!"
+    },
+    {
+      "after_level": 3,
+      "speaker": "RELAY",
+      "song": 0,
+      "text": "THE WARDEN FALLS! THE LUNAR BEACON BURNS BRIGHT AGAIN."
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 3,
+      "flag_req": 1,
+      "text": "ACE PILOT! EVERY RELAY LIT"
+    },
+    {
+      "min_score_thousands": 0,
+      "flag_req": 0,
+      "text": "THE MOON RELAY SHINES AGAIN"
+    }
+  ]
+}
