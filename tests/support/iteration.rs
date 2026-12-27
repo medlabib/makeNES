@@ -173,6 +173,34 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
     }
+    // An emulator which exits before recording metrics must not return stale images.
+    let stopped = dir.join("stopped.sh");
+    fs::write(&stopped, "#!/bin/sh\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&stopped, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let request = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+        "name":"makenes_playtest","arguments":{
+            "rom":"sky.nes","replay":{"frames":1},
+            "snapshots":[{"frame":1,"output":"shots/locked.png"}]
+        }
+    }});
+    let mut child = Command::new(env!("CARGO_BIN_EXE_makenes"))
+        .args(["mcp","--root",dir.to_str().unwrap()])
+        .env("MESEN_BIN", &stopped)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    writeln!(child.stdin.take().unwrap(), "{request}").unwrap();
+    let response = child.wait_with_output().unwrap();
+    assert!(response.status.success());
+    let rpc: Value = serde_json::from_slice(&response.stdout).unwrap();
+    let payload: Value = serde_json::from_str(rpc["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(payload["passed"], false);
+    assert_eq!(payload["snapshots"], json!([]));
+    assert!(payload["check"]["replay_metrics"].is_null());
+    assert_eq!(fs::read(dir.join("shots/locked.png")).unwrap(), png);
+
     let raw = validate::parse_replay(r#"{"frames":1}"#).unwrap();
     let err = validate::run_replay_with_snapshots(&rom_path, Some(&debug), &raw, Some(&fake), &[(1, dir.join("shots/locked.png"))]).unwrap_err();
     assert!(err.contains("snapshot frame 1"), "{err}");
