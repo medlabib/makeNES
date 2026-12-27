@@ -1143,7 +1143,7 @@ fn showcase_games_regression() {
 
         // Run the longer campaign on the actual showcase ROM, including its assets,
         // level data and dialogue. Keep the existing short replay for previews.
-        if matches!(name, "crypt_of_embers" | "iron_fist_dojo" | "gridiron_blitz" | "hoop_dynasty" | "neon_horizon") {
+        if matches!(name, "crypt_of_embers" | "iron_fist_dojo" | "gridiron_blitz" | "hoop_dynasty" | "turbo_drift" | "neon_horizon") {
             let raw = fs::read_to_string(base.join("campaign.json")).unwrap();
             let campaign = validate::parse_campaign_replay(&raw).unwrap();
             let dbg = fs::read_to_string(rom_out.with_extension("dbg")).unwrap();
