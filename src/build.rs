@@ -369,10 +369,12 @@ pub fn build_rom_with_tools(
             .collect(),
     };
 
-    let level_issues: Vec<String> = crate::level::lint_levels_with_rules(&levels, &spec.genre, spec.room_cols, spec.rules.as_ref())
-        .into_iter()
-        .map(|issue| issue.format_issue())
-        .collect();
+    let issues = crate::level::lint_levels_with_rules(&levels, &spec.genre, spec.room_cols, spec.rules.as_ref());
+    // A stage that exceeds the runtime table would silently lose its last spawns.
+    if let Some(issue) = issues.iter().find(|issue| issue.kind == "entity_limit") {
+        return Err(issue.format_issue());
+    }
+    let level_issues = issues.into_iter().map(|issue| issue.format_issue()).collect();
     let max_rooms = levels.iter().map(|l| (l.cols() / 16) as u8).max().unwrap_or(spec.screens);
     let story_issues: Vec<String> = crate::story::analyze_story_graph_for_levels(spec, levels.len(), max_rooms)
         .into_iter()
@@ -441,6 +443,9 @@ pub fn build_rom_with_tools(
         }
         if is_m4 {
             let _ = writeln!(config_inc, "CHR_BANKS = {chr_banks}");
+        }
+        if spec.genre == "top-down" {
+            let _ = writeln!(config_inc, "MAX_ENT = {}", crate::level::TD_MAX_ENTITIES);
         }
         config_inc.push_str(&crate::rules::emit_rules_config(spec));
         let data_inc = emit_data_inc(spec, &chr, &level_palettes, &levels, bank_map.as_deref())?;

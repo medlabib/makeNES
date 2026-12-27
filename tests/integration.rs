@@ -467,6 +467,17 @@ fn level_parsers_and_generators_coverage() {
     let td_issues = level::lint_topdown(&td_softlock, 0);
     assert!(td_issues.iter().any(|i| i.kind == "unreachable_exit"), "{td_issues:?}");
     let td_sp = spec::plan("top-down dungeon adventure with a knight", Some(1));
+    let mut crowded = level::Level::generate_campaign_level("top-down", 1, 0, 1, 8, true);
+    assert_eq!(crowded.ents.len(), 8);
+    build::build_rom(&td_sp, Some(vec![crowded.clone()]), None).unwrap();
+    crowded.ents.push((126, 0x80 | 7));
+    let issues = level::lint_topdown(&crowded, 0);
+    let excess = issues.iter().find(|issue| issue.kind == "entity_limit").unwrap();
+    assert_eq!((excess.col, excess.row), (126, 7));
+    let Err(err) = build::build_rom(&td_sp, Some(vec![crowded]), None) else {
+        panic!("a ninth top-down spawn would be lost");
+    };
+    assert_eq!(err, excess.format_issue());
     let td_out = build::build_rom(&td_sp, Some(vec![td_softlock.clone()]), None).unwrap();
     assert!(!td_out.level_issues.is_empty());
     let td_open = level::Level::parse_for_genre("..P..X..\n", "top-down").unwrap();

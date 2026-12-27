@@ -89,6 +89,7 @@ When building a `platformer` with `--validate`, makeNES runs jump-envelope BFS p
 
 When building a `top-down` level with `--validate`, makeNES checks key/door reachability and softlocks across linear or 2D `room_cols` grids (blocking horizontal wraps across grid rows and linking open north/south doorway columns):
 
+- `entity_limit` flags the ninth enemy in a stage. All rooms share eight persistent enemy slots, including bosses. Builds reject excess enemies even without `--validate`.
 - `spawn_blocked`: player starts on a solid wall, water, tree, NPC, chest, or locked door
 - `unreachable_exit`: no walkable path from `P` to `X` (doors unlock only if a `K` key is reachable first)
 

@@ -42,7 +42,7 @@ ST_DIALOG   = 5
 ST_END      = 6
 ST_CUTSCENE = 7
 
-MAX_ENT   = 6
+; MAX_ENT is emitted in config.inc from the compiler's stage limit.
 MAX_EB    = 2
 MAX_VFX   = 2
 

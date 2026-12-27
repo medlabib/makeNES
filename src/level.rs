@@ -7,6 +7,8 @@ use std::collections::VecDeque;
 
 pub const ROWS: usize = 15;
 pub const MAX_COLS: usize = 128;
+// The top-down engine keeps nine bytes of state per enemy across room changes.
+pub(crate) const TD_MAX_ENTITIES: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LevelIssue {
@@ -523,7 +525,7 @@ impl Level {
         if enemies {
             ents.push((12, 10));
             for r in 1..rooms {
-                if ents.len() < 6 {
+                if ents.len() < TD_MAX_ENTITIES - 2 {
                     ents.push(((r * 16 + 7) as u8, 7));
                 }
             }
@@ -919,6 +921,15 @@ pub fn lint_topdown(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
 pub fn lint_topdown_with_rooms(lv: &Level, level_index: usize, room_cols: Option<u8>) -> Vec<LevelIssue> {
     let mut issues = Vec::new();
     let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
+    if let Some(&(col, row)) = lv.ents.get(TD_MAX_ENTITIES) {
+        issues.push(LevelIssue {
+            level: level_index,
+            kind: "entity_limit",
+            col: col as usize,
+            row: (row & 0x0f) as usize,
+            message: format!("top-down stage has {} entities, max {TD_MAX_ENTITIES} across all rooms", lv.ents.len()),
+        });
+    }
     let (vis_locked, saw_key) = topdown_bfs(lv, false, room_cols);
     if !vis_locked[sc][sr] {
         issues.push(LevelIssue {
