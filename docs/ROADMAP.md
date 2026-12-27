@@ -1,6 +1,8 @@
 # makeNES roadmap
 
-makeNES is an agent-oriented compiler for authentic NES games. The agent authors the idea, GameSpec, assets, levels, and soundtrack. The compiler enforces bounded hardware resources and deterministically emits a native ROM. The emulator verifies observable behavior.
+makeNES is a compiler for agents making authentic NES games. The agent authors the GameSpec, art, levels and music. The compiler emits a deterministic native ROM within NES hardware limits. The emulator tests the result.
+
+P0–P7 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
 
 ## P0 — Correctness
 
@@ -39,7 +41,7 @@ See the [agent iteration workflow](wiki/MCP-Server.md#iterate-on-an-authored-gam
 - Broaden reproducible toolchain and physical hardware verification, and improve downloadable builds and the browser player.
 - Keep the CLI and MCP first-class. A full graphical editor is optional and outside the core compiler roadmap.
 
-P4 adds [UxROM](wiki/Engine-Architecture.md#mappers-and-memory-layout) as an explicit target for classic 128 KiB UNROM-style boards. It shares the stable CHR-RAM banking path and allows authored multi-stage campaigns on a simpler cartridge. Existing defaults and MMC3 features are preserved. The eight genre set remains unchanged until a distinct genre has a specific creative benefit and a representative full campaign. [Reproducible collections](wiki/Getting-Started.md#reproducible-showcase-collections) include the UxROM Starlight Paws variant and toolchain metadata. [Physical hardware evidence](HARDWARE.md#recording-a-physical-run) remains an independent manual gate.
+P4 added [UxROM](wiki/Engine-Architecture.md#mappers-and-memory-layout) as an explicit target for classic 128 KiB UNROM-style boards. It shares the stable CHR-RAM banking path and allows authored multi-stage campaigns on a simpler cartridge. Existing defaults and MMC3 features are preserved. The eight genre set remains unchanged until a distinct genre has a specific creative benefit and a representative full campaign. [Reproducible collections](wiki/Getting-Started.md#reproducible-showcase-collections) include the UxROM Starlight Paws variant and toolchain metadata. [Physical hardware evidence](HARDWARE.md#recording-a-physical-run) remains an independent manual gate.
 
 ## P5 — Compiler contracts and diagnostics
 

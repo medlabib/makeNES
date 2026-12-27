@@ -69,11 +69,11 @@ For example, `rules.jump_power` on a racing spec is now an error, not a no-op. I
 | `rules` | `GameRules` | Optional physics, difficulty, pacing, and scoring knobs compiled into `config.inc` (`difficulty`, `lives`, `player_hp`, `win_score_thousands`, `gravity`, `jump_power`, `coyote_frames`, `jump_buffer_frames`, `speed_preset`, `fire_cooldown`, `total_laps`, `top_speed`, `fighter_hp`, `round_seconds`, `ai_skill`, `shot_clock`, `td_points`, `match_points`) |
 | `mechanics` | `Mechanics` | Optional [native mechanics](#native-mechanics) selected per genre. See the [JSON Schema](../mechanics.schema.json). |
 | `room_cols` | `u8` | Optional `1..=4` column count for 2D `top-down` room grids (`room_cols x N` rooms) |
-| `music` | `MusicSpec` | Optional 3-song (`main`, `alt`, `boss`) 64-step soundtrack + jingles |
+| `music` | `MusicSpec` | Optional three-song (`main`, `alt`, `boss`) soundtrack with 8-, 16-, 32- or 64-step channel patterns + jingles |
 | `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"`, `"car"`, `"fighter"`, `"footballer"`, `"hooper"` (or override via `player.png`) |
 | `enemies` | `string[]` | Up to 3 entries from `"slime"`, `"beetle"`, `"ghost"`, `"ufo"` (override via `enemy.png`, `flyer.png`, `boss.png`) |
-| `collectibles` | `string[]` | 1 item: `"fish"`, `"coin"`, `"gem"`, `"key"` (also sets BG2 palette; override via `item.png`) |
-| `levels` | `u8` | `1..=16` (max `4` on `nrom`, up to `16` on `unrom512` and `mmc3`) |
+| `collectibles` | `string[]` | At least one entry; the first selects art: `"fish"`, `"coin"`, `"gem"`, `"key"` (also sets BG2 palette; override via `item.png`) |
+| `levels` | `u8` | `1..=16` (max `4` on `nrom`, up to `16` on `uxrom`, `unrom512` and `mmc3`) |
 | `screens` | `u8` | `2..=8` screens per generated level |
 | `mapper` | `string` | `"nrom"` (iNES 1.0, Mapper 0), `"uxrom"` (iNES 1.0, Mapper 2, 128 KiB PRG, 8 KiB CHR-RAM), `"unrom512"` (NES 2.0, Mapper 30, CHR-RAM), or `"mmc3"` (Mapper 4 / TxROM; required by `pseudo3d`) |
 | `mirroring` | `string` | `"vertical"` (required for scrolling genres) or `"horizontal"` (allowed for `top-down`, `racing`, and `fighting`) |

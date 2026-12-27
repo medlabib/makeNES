@@ -1,6 +1,8 @@
 # makeNES: PRD Review and Phase 1 Implementation Plan
 
 Reviewed: `PRD.md` v0.1 · Target repo: `medlabib/makeNES` (initially empty)
+
+> Historical review of the initial compiler plan. The original findings and decisions are retained below. See the [current roadmap](ROADMAP.md) and [engine architecture](wiki/Engine-Architecture.md) for the implemented system.
 Toolchain check on VM at review time: `cc65 2.19` and `fceux 2.6.5` available via apt; Python 3.12 and Rust 1.100 installed.
 
 ---
@@ -109,3 +111,4 @@ Phase 1 acceptance covers PRD success criteria 1 to 4. Criterion 5 (MCP) moves t
 > 2. Validator emulator: Mesen 2 testrunner or FCEUX under `xvfb-run`? (Decided: Mesen 2 primary.)
 > 3. Phase 1 scope additions: horizontal scrolling, basic SFX, and sprite HUD. (Included.)
 > 4. PRD edits: update `docs/PRD.md` with A1 fixes or keep as written? (Updated.)
+

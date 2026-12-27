@@ -1,6 +1,6 @@
 # AI Agents Setup (Claude, Codex, Grok, Gemini)
 
-makeNES includes instruction files, project-scoped MCP server configs, a Claude Code plugin manifest, and a Gemini CLI extension manifest for Claude, Codex, Grok, and Gemini.
+Open the repository in your coding agent to use its instructions and MCP configuration. Some clients require you to trust the project or approve the server first. The browser links below open a design conversation; they do not install the compiler or run Mesen.
 
 ## Try it in Your Browser
 
@@ -73,14 +73,15 @@ The WebAssembly NES player in `web/` (powered by `tetanes-core`) is deployed to 
 Copy or symlink `skills/*` into your agent's skills directory (for example `~/.claude/skills/` or `~/.codex/skills/`) or load the repository via `.claude-plugin/plugin.json`:
 
 - `nes-pixel-art`: OKLab normalization, 3-color NES palette rules, `title.png`/`ending.png` 48-tile screen art, reserved `$E0..=$EF` backdrop slots, grounding, and 6x visual checks.
-- `nes-music`: 4-channel NES 2A03 APU composition, 3-song 64-step `MusicSpec` JSON, SFX ducking, and `scripts/compose_nes.py --json`.
+- `nes-music`: 4-channel NES 2A03 APU composition, three-song `MusicSpec` JSON with repeating 8-, 16-, 32- or 64-step patterns, SFX ducking, and `scripts/compose_nes.py --json`.
 - `nes-level-design`: `makenes level` campaign generation, jump envelopes, layered backgrounds, top-down dungeon softlock prevention, shmup wave pacing, 4 racing circuits, and all-genre linting.
 - `nes-6502-physics`: fixed-point movement, carry/borrow and wrap guards, ceiling corner nudging, diagonal normalization, and Mapper 2/30 bus-conflict safety.
-- `nes-game-logic`: shared state machine, `GameSpec.rules` knobs, difficulty curves, win/loss balance, and replay verification.
-- `nes-game-qa`: build, Mesen 2 validation (`emu_audio`, `emu_replay`), preview inspection, determinism checks, and flash-cart readiness.
+- `nes-game-logic`: shared state machine, `GameSpec.rules`, native mechanics, stage overrides, difficulty curves and replay verification.
+- `nes-game-qa`: build, Mesen 2 validation, asset audits, linked symbol inspection, frame-by-frame playtests, determinism checks and flash-cart readiness.
 - `nes-storytelling`: 28-char NES narrative craft (`story_line`, `npc_text`, `ending_text`), multi-page `dialogues`, intro/intermission `cutscenes` with `flag_set`, `endings`, `makenes story` graph linting, `scripts/story_check.py`, and environmental/musical arcs.
 - `nes-arcade-genres`: 6502/PPU/MMC3 design notes for NES football, basketball, racing (top-down and pseudo-3D), and 1v1 fighting.
 
 ## MCP Tools
 
 See [MCP Server](MCP-Server.md) for tool schemas and sandboxing rules.
+

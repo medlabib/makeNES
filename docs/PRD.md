@@ -4,6 +4,8 @@ Version: 0.3 (reconciled with Stages A/B/C implementation)
 Status: Implemented
 Date: 2026-12-26
 
+> Historical specification through Stages A/B/C. For the current compiler contracts, mapper targets and verification boundaries, see the [wiki](wiki/Home.md), [P0–P7 roadmap](ROADMAP.md) and [hardware guide](HARDWARE.md). Physical console compatibility remains unverified.
+
 ---
 
 ## 1. Overview
@@ -201,3 +203,4 @@ JSON-RPC 2.0 over stdio exposing `makenes_plan`, `makenes_build`, `makenes_valid
 4. NMI cycle budget: fixed NMI/main split with bounded column/patch VRAM buffer (~1,000 cycles/frame).
 5. CHR-RAM animation: deferred; animation swaps sprite tile indices and BG metatiles.
 6. Asset generation: built-in library plus PNG importer (model-assisted art enters as PNG).
+

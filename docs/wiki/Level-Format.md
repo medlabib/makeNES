@@ -66,16 +66,20 @@ Omit `P` and `E` on sports grids so empty field/court tiles stay textured turf/h
 
 ## JSON Format
 
+A minimal platformer map with one enemy and an exit. The two supplied rows become rows 13 and 14 of the padded map.
+
 ```json
 {
-  "width": 32,
-  "height": 15,
-  "grid": [[0, 0, "..."]],
-  "entities": [
-    { "col": 10, "row": 11, "kind": 0 },
-    { "col": 18, "row": 7, "kind": 1 }
+  "width": 16,
+  "height": 2,
+  "grid": [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   ],
-  "start": { "col": 2, "row": 11 }
+  "entities": [
+    { "col": 8, "row": 13, "kind": 0 }
+  ],
+  "start": { "col": 1, "row": 13 }
 }
 ```
 
@@ -86,7 +90,7 @@ A `shmup` stage can have four enemies on screen at a time. Space waves so ordina
 
 ## Static Level Linter (`level_lint`)
 
-When building a `platformer` with `--validate`, makeNES runs jump-envelope BFS physics on every level:
+The compiler lints each stage during builds; `--validate` includes lint results in the validation report. For platformers, the linter searches possible jumps:
 
 - `spawn_pit`: player starts over a pit or with an open pit immediately left of col `0..=2`
 - `edge_exit`: exit sits on the final column without a courtyard margin
@@ -95,13 +99,13 @@ When building a `platformer` with `--validate`, makeNES runs jump-envelope BFS p
 - `unreachable_exit`: no valid jump path from `P` to `X`
 - `unreachable_platform`: one-way platform run cannot be reached from `P`
 
-When building a `top-down` level with `--validate`, makeNES checks key/door reachability and softlocks across linear or 2D `room_cols` grids (blocking horizontal wraps across grid rows and linking open north/south doorway columns):
+For top-down games, the linter models keys, doors and room connections. It blocks horizontal wraps across room-grid rows and links open north/south doorways:
 
 - `entity_limit` flags the ninth enemy in a stage. All rooms share eight persistent enemy slots, including bosses. Builds reject excess enemies even without `--validate`.
 - `spawn_blocked`: player starts on a solid wall, water, tree, NPC, chest, or locked door
 - `unreachable_exit`: no walkable path from `P` to `X` (doors unlock only if a `K` key is reachable first)
 
-Other genres checked by `lint_levels_for_genre` (via `makenes build --validate` or `makenes level --lint`):
+Other genre checks (also available through `makenes level --lint`):
 
 - `racing` / `pseudo3d`: `spawn_on_wall`, `missing_finish` (`F`/`X`); procedural `generate_racing` rotates across 4 circuit templates (`(seed + idx) % 4`)
 - `fighting`: `missing_floor` (solid tiles on row `13` or `14`)
@@ -113,6 +117,7 @@ Use `makenes level --genre <G> --levels <N> --format txt|json` to generate paced
 
 ## Platformer jump checks
 
-Use `makenes level --spec game.json --lint levels.txt` to check a level with the same jump power and gravity that the build emits. The equivalent MCP call takes the GameSpec as the `spec` object and a workspace-relative `lint` path. Without a spec, the level tool uses the default rules.
+Use `makenes level --spec game.json --lint levels.txt` to check a level with the same rules, mechanics and stage enemy overrides used by the build. The equivalent MCP call takes the GameSpec as the `spec` object and a workspace-relative `lint` path. Without a spec, the level tool uses the default rules.
 
 The linter integrates held-jump velocity in 8.8 fixed point, applies the four-pixel fall-speed cap and estimates how far a sprinting player can travel before landing at each height. A clear result still needs a controller replay. The estimate assumes a running start and approximates moving platforms, clearances and timing.
+

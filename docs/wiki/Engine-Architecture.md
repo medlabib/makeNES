@@ -1,23 +1,26 @@
 # Engine Architecture
 
-All eight game engines and shared runtime includes are 6502 assembly (`ca65`/`ld65`) embedded into the Rust binary via `include_str!`.
+The eight engines and their shared runtime are written in 6502 assembly. Rust embeds them via `include_str!`, prepares per-game data and configuration, and invokes ca65 and ld65 to produce a cartridge ROM.
 
 ## Rust Pipeline Modules (`src/`)
 
 | Module | Responsibility |
 |---|---|
-| `spec.rs` | `GameSpec` schema, validation (`story_line`, `npc_text`, `ending_text`, `dialogues`, `cutscenes`, `endings`, `rules`, `room_cols`, `music`, `mmc3`), and starter `plan` |
+| `spec.rs` | `GameSpec` schema, validation (`story_line`, `npc_text`, `ending_text`, `dialogues`, `cutscenes`, `endings`, `rules`, `room_cols`, `music`, `mechanics`, `stage_overrides`, `mmc3`), and starter `plan` |
 | `rules.rs` | `GameRules` schema, safety validation (`low` jump vs high gravity), BCD conversion, and `config.inc` constant emitter across all 8 engines |
+| `mechanics.rs` | Validates native abilities, behaviors, objectives, interactions, animation and boss phases |
+| `stage.rs` | Resolves per-stage palette, song and ordinary enemy behavior overrides |
 | `story.rs` | Word-wrapped `26x3` multi-page dialog encoder (`$FE`/`$FD`/`$00`), narrative validation (`after_level: 0` intro, `cutscenes[].flag_set`), `analyze_story_graph` (`story_lint`), `template_story`, and `story_flags`/`NPC_TEXT_LO/HI`/`CUTSCENE_*`/`ENDING_*` emitter |
-| `music.rs` | NTSC 2A03 note/drum compiler emitting 3-song 64-step `data.inc` tables and jingles for all 8 genres |
+| `music.rs` | NTSC 2A03 note/drum compiler expanding 8-, 16-, 32- and 64-step patterns into three native 64-step songs and jingles |
 | `art.rs` | Built-in 43-glyph 5x7 font (with `?` and `,`), 13-slot metatiles (incl. racing, football, basketball surfaces + `$B8..$BC` sport sprites), actors (`car`, `fighter`, `footballer`, `hooper`, etc.), flyer, boss, VFX, icons, 32x32 symmetric title/ending emblems, and 8 themes |
 | `palette.rs` | NTSC 2C02 master palette, OKLab conversion/distance, saliency-aware extraction |
 | `art_gen.rs` | Chroma stripping, shared-scale normalization, Bayer dither, sprite checks, checkerboard previews |
-| `png_import.rs` | Bounded PNG decoder (`MAX_PNG_DIM = 2048`), sprite/boss/tilesheet slicer, and `import_screen_art` (`title.png`/`ending.png`, max `128x64`, `<= 48` deduplicated tiles) |
+| `png_import.rs` | Bounded PNG decoder (`MAX_PNG_DIM = 2048`), sprite/boss/tilesheet slicer, and `import_screen_art` (`title.png`/`ending.png`, max `128x32`, `<= 48` deduplicated tiles) |
 | `chr.rs` | 2bpp CHR tile encoder, deduplication, BG/SPR packing (screen art keeps `$C0..=$C7` last for MMC3 road tiles), per-level palettes, and 16 KB MMC3 CHR-ROM builder (`build_mmc3_chr_rom`, Bank 15 celebration flash) |
 | `level.rs` | ASCII/JSON parsers and exporters (`to_ascii`, `to_json_obj`) across all genres, 4 racing circuit templates, `generate_campaign_level`, and `lint_levels_for_genre` |
-| `build.rs` | Linker config generator (`nrom`, `unrom512`, `mmc3`), `data.inc`/`config.inc` emitter (`TITLE_ART_*`, `END_ART_*`, `rules`), `ca65`/`ld65` runner, SHA-256 hashing |
+| `build.rs` | Linker config generator (`nrom`, `uxrom`, `unrom512`, `mmc3`), `data.inc`/`config.inc` emitter (`TITLE_ART_*`, `END_ART_*`, `rules`), `ca65`/`ld65` runner, SHA-256 hashing |
 | `validate.rs` | Static iNES/NES 2.0/MMC3 checks, `.dbg` parser, `append_level_lint`/`append_story_lint`, headless Mesen 2 harness (Port 1 + Port 2, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_ball_flight`, `emu_shot_arc`, `emu_dmc_audio`), `ReplaySpec`/`validate_replay` |
+| `iteration.rs` | Agent-facing asset and resource audits, symbol inspection and replay playtests |
 | `preview.rs` | Mesen 2 PNG/GIF/strip frame capture and encoder across all 8 genres |
 | `hardware.rs` | Flash-cart guides (`everdrive`, `inlretro`, `nesmaker`, `powerpak`) for Mappers 0, 2, 4, and 30, plus CRT checks |
 | `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server (`music`, `replay`, `strip`, `title.png`/`ending.png` checks, `level_issues`/`story_issues`, all 8 genres) |
@@ -27,7 +30,7 @@ All eight game engines and shared runtime includes are 6502 assembly (`ca65`/`ld
 
 - NROM-256 (Mapper 0, iNES 1.0): `32 KB` fixed PRG (`$8000-$FFFF`) + `8 KB` CHR-ROM (40,976 bytes total). Holds up to `4` levels.
 - UxROM (Mapper 2, iNES 1.0): fixed `128 KiB` PRG (seven switchable 16 KiB banks and one fixed final bank) + `8 KiB` CHR-RAM. CHR data uploads from bank 0 on reset, and levels 7+ use a later PRG bank. Shares the identity `BANK_TABLE` bus-conflict protection with Mapper 30. No battery save, CHR banking or scanline IRQ. Pseudo3d requires MMC3.
-- UNROM 512 (Mapper 30, NES 2.0): `64 KB-512 KB` PRG (`4/8/16/32` switchable `16 KB` banks at `$8000-$BFFF` + fixed `$C000-$FFFF` bank) + `32 KB` CHR-RAM (bank 0 stores `8 KB` `CHR_DATA` uploaded on reset). Bus-conflict safe via identity `BANK_TABLE`.
+- UNROM 512 (Mapper 30, NES 2.0): `64 KB-512 KB` PRG (`4/8/16/32` total `16 KB` banks; all but the final bank switch at `$8000-$BFFF`, the final bank is fixed at `$C000-$FFFF`) + `32 KB` CHR-RAM (bank 0 stores `8 KB` `CHR_DATA` uploaded on reset). Bus-conflict safe via identity `BANK_TABLE`.
 - MMC3 (Mapper 4 / TxROM, iNES 1.0): `64 KB` PRG (switchable `8 KB` banks at `$8000-$9FFF` + fixed `$C000-$FFFF` with `DMC` at `$FC00`) + `16 KB` CHR-ROM (`2 KB` BG / `1 KB` SPR live bank swaps) + `8 KB` battery-backed PRG-RAM (`$6000-$7FFF`) + scanline IRQ counter (`$C000-$E001`). 81,936 bytes total.
 - RAM map: `$0000-$00FF` `ZEROPAGE`, `$0200-$02FF` `OAM`, `$0300-$03FF` `BSS` (includes `story_flags[8]`), `$0400-$07FF` `LEVEL` (`128 cols x 8 bytes`, 2 metatiles/byte), `$6000-$7FFF` `SRAM` (MMC3).
 
@@ -47,3 +50,4 @@ Eight engines:
 - `pseudo3d.s`: MMC3 pseudo-3D highway racer using 12-band scanline IRQs (`$C000-$E001`) for per-band `PPUSCROLL` X curve bending, NMI grass/rumble palette cycling, 3 depth-scaled car tiers from CHR Bank 1 (8x8 far, 16x16 mid, 32x16 near), APU DMC horn/bump/finish SFX, and battery PRG-RAM save/load.
 - `football.s`: 2-screen NT0/NT1 gridiron with 5v5 actors and OAM rotation across staggered Y lanes, Sprite 0 split HUD, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD` loop, 2.5D ball Z-arc + shadow, simultaneous 2P / CPU AI, APU DMC whistle/crowd SFX, Bank 15 touchdown flash, and battery PRG-RAM season saves.
 - `basketball.s`: 2-screen NT0/NT1 oblique 3v3 court with Sprite 0 split HUD, dribble bounce, teammate passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 starburst flash, 24s shot clock, simultaneous 2P / CPU AI, APU DMC SFX, and battery PRG-RAM tournament saves.
+

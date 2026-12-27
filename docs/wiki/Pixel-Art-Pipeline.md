@@ -1,6 +1,6 @@
 # Pixel-Art Pipeline
 
-makeNES includes an OKLab palette quantizer, the `makenes art` CLI normalizer and checker, and a workflow skill at [`skills/nes-pixel-art/SKILL.md`](../../skills/nes-pixel-art/SKILL.md).
+Use `makenes art` to quantize, normalize and check sprites before compiling them. For the agent workflow, see [`skills/nes-pixel-art/SKILL.md`](../../skills/nes-pixel-art/SKILL.md).
 
 ## Asset Directory Layout
 

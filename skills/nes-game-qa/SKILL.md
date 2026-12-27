@@ -5,7 +5,7 @@ description: Build verification, visual preview review, CRT/hardware safety chec
 
 # NES Game QA and Verification
 
-Run these checks after building or changing a game to confirm it boots, plays cleanly, passes CRT checks, and builds deterministically.
+Run these checks after building or changing a game. A smoke test checks boot and controls; a campaign replay checks the intended path to victory. Neither replaces testing on a real NES.
 
 ## 1. Automated Build and Checks
 
@@ -16,14 +16,14 @@ cargo run -q -- build \
   --levels games/<name>/levels.txt \
   --music games/<name>/music.json \
   --output games/<name>/<name>.nes \
-  --validate \
+  --strict \
   --replay games/<name>/replay.json \
   --screenshot games/<name>/screenshot.png \
   --report games/<name>/validation_report.md \
   --commit "$(git rev-parse --short HEAD)"
 ```
 
-Confirm every check reports `PASS`:
+Omit `--levels` for procedurally generated maps (such as Neon Horizon). Confirm the applicable checks pass without warnings:
 - `ines_header`, `rom_sha256`, `mirroring`, `vectors`, `tile_budget`
 - `crt_palette` (no `$0D` "blacker than black", all bytes `<= $3F`), `crt_contrast`, `crt_overscan`
 - `level_lint` (reachability, pit spawns, enemy support, key/door softlocks)
@@ -32,9 +32,11 @@ Confirm every check reports `PASS`:
 - `emu_screen_rendered` (non-blank frame 10) and `emu_visual_response` (title -> start -> play -> end all change visually)
 - `emu_lag_frames == 0`, `emu_sprite_limit <= 8`, `emu_palette_ram`
 
-## 2. Token-Light Playtest and Visual Review
+For a full campaign, use the same ROM and matching debug map with `validate --strict --replay campaign.json --report evidence.json`. Record the actual ending, rendered-stage mask, zero cumulative lag, at most eight sprites per scanline, visible OAM within the spec budget (set replay `expect.max_oam` explicitly when validating an existing ROM), at most 29,780 elapsed logic cycles and 2,273 NMI cycles. Missing evidence fails strict validation. See `docs/wiki/CLI-Reference.md#whole-replay-hardware-evidence`.
 
-180-frame smoke checks confirm boot and basic input response, not full-loop playability. Use the single-image contact-sheet strip (`--format strip --replay`) as the default low-token visual audit, and capture a GIF for example-game READMEs:
+## 2. Playtest and Visual Review
+
+Use `makenes_audit` before assembly, `makenes_inspect` after build to find usable symbols, and `makenes_playtest` to check inputs, assertions and exact-frame PNG snapshots. For visual review, use the single-image contact-sheet strip (`--format strip --replay`) as the default low-token visual audit, and capture a GIF for example-game READMEs:
 
 ```bash
 cargo run -q -- preview games/<name>/<name>.nes \
@@ -54,11 +56,12 @@ Inspect `strip.png` (and `screenshot.png` / `preview.gif`) for:
 
 ## 3. Determinism and Flash-Cart Check
 
-- Rebuild into two clean directories and verify identical bytes and SHA-256 hashes.
+- Rebuild into two clean directories and compare bytes and SHA-256 hashes. The reference collection uses `python3 scripts/build_showcases.py --output release_dist --verify` after a locked release build.
 - Check flash-cart guidance:
   ```bash
   cargo run -q -- flash games/<name>/<name>.nes --target everdrive
   ```
+- Flash guidance is not console evidence. Record real runs against the exact ROM hash using `docs/hardware-run-template.json`.
 - Reference toolchain: `rustc 1.101.0` (pinned by `rust-toolchain.toml`), `cc65 V2.18 (Ubuntu 2.19-2build1)`, and Mesen 2.1.1.
 - Optional interactive playtest: for any makeNES build (`nrom`, `uxrom`, `mmc3`, or `unrom512` / Mapper 30), open `https://medlabib.github.io/makeNES/?rom=<url>` or run `python3 -m http.server 8000 --directory web` (`WASD`/Arrows, `J`/`Z`, `K`/`X`, `Space`/`Shift`=Select, `Enter`=Start, `P`=Pause).
 

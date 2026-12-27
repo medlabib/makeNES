@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Rust toolchain (`cargo`, stable)
+- Rust toolchain (`cargo`; see [the pinned version](../../rust-toolchain.toml))
 - `cc65` (`ca65` and `ld65`) for 6502 assembly and linking
 - Optional (needed for runtime validation and previews): Mesen 2.1.1, `xvfb`, and `libsdl2-2.0-0` (`MESEN_BIN`, `PATH`, or `~/tools/mesen/Mesen`)
 
@@ -115,6 +115,15 @@ cargo run -- build \
   --output games/hoop_dynasty/hoop_dynasty.nes \
   --validate \
   --replay games/hoop_dynasty/replay.json
+
+# Moonbound (3-stage MMC3 platformer; verify the complete campaign)
+cargo run --locked -- build \
+  --spec games/moonbound/spec.json \
+  --assets games/moonbound/assets \
+  --levels games/moonbound/levels.txt \
+  --music games/moonbound/music.json \
+  --output games/moonbound/moonbound.nes \
+  --strict --replay games/moonbound/campaign.json
 ```
 
 ## Playing Generated ROMs
@@ -128,7 +137,7 @@ cargo run -- flash games/solar_drift/solar_drift.nes --target everdrive
 
 ## Reproducible showcase collections
 
-CI, Pages and release workflows pin Ubuntu 26.04, Rust 1.101.0, cc65 package 2.19-2build1, and the Mesen 2.1.1 download (SHA-256 verified by setup). Local setup can use another platform, but byte-identical hashes across machines require matching compiler inputs and tools. The runner image itself may receive OS updates.
+CI, Pages and release workflows pin Ubuntu 26.04, Rust 1.101.0 and cc65 package 2.19-2build1. CI and release also use Mesen 2.1.1 (the download is SHA-256 verified by setup). Local setup can use another platform, but byte-identical hashes across machines require matching compiler inputs and tools. The runner image itself may receive OS updates.
 
 ```bash
 cargo build --locked --release
@@ -136,4 +145,5 @@ python3 scripts/build_showcases.py --output release_dist --verify
 (cd release_dist && sha256sum -c SHA256SUMS.txt)
 ```
 
-The collection contains the eight original showcases and a second Starlight Paws build using `--mapper uxrom`. It records exact tool versions, source commit, ROM sizes and SHA-256 values in `manifest.json` and uses a timestamp-normalized ZIP. `--verify` requires each real campaign to finish under strict emulator checks and a byte-identical second build. Verified collections include hash-linked JSON reports in the artifact and ZIP, replay SHA-256, observed frame counts, peak logic/NMI cycles, sprite/OAM limits, cumulative lag and a rendered-stage mask in each manifest entry. A verification run must observe play in every authored stage. GitHub Pages produces the same ROM inputs without Mesen and labels its manifest `build_only`; main and tag Actions artifacts are `strict_campaign`. Only explicit `v*` tags publish release assets. No automated result attests physical hardware.
+The collection contains nine authored games, including Moonbound, and a second Starlight Paws build using `--mapper uxrom`: ten ROMs in total. It records exact tool versions, source commit, ROM sizes and SHA-256 values in `manifest.json` and uses a timestamp-normalized ZIP. `--verify` requires each real campaign to finish under strict emulator checks and a byte-identical second build. Verified collections include a JSON report for each ROM. The manifest links it by hash and records the replay hash, observed frames, peak logic and NMI cycles, sprite and OAM counts, cumulative lag and rendered-stage mask. The replay must observe play in every authored stage. GitHub Pages produces the same ROM inputs without Mesen and labels its manifest `build_only`; main and tag Actions artifacts are `strict_campaign`. Only explicit `v*` tags publish release assets. No automated result attests physical hardware.
+

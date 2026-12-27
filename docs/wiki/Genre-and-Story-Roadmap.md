@@ -2,6 +2,8 @@
 
 makeNES compiles `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`, `football`, and `basketball` games across NROM-256 (Mapper 0), UxROM (Mapper 2), UNROM 512 (Mapper 30), and MMC3 (Mapper 4 / TxROM). For the full technical breakdown of classic NES football, basketball, racing, 1v1 fighting, and storytelling, read [GENRE_AND_STORY_ANALYSIS.md](../GENRE_AND_STORY_ANALYSIS.md).
 
+The three stages below describe the original genre expansion. Later compiler, mechanics, mapper and verification work is recorded in the [P0–P7 roadmap](../ROADMAP.md).
+
 ## Completed Stages
 
 ### Stage A (NROM-256 / UNROM 512 / MMC3)
@@ -22,3 +24,4 @@ makeNES compiles `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseud
 
 - [`skills/nes-storytelling/SKILL.md`](../../skills/nes-storytelling/SKILL.md) and `scripts/story_check.py`
 - [`skills/nes-arcade-genres/SKILL.md`](../../skills/nes-arcade-genres/SKILL.md)
+

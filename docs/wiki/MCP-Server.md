@@ -1,6 +1,6 @@
 # MCP Server
 
-makeNES exposes a sandboxed JSON-RPC 2.0 Model Context Protocol (MCP) server over stdio so coding agents can plan, build, validate, and preview NES ROMs.
+The makeNES MCP server lets coding agents build, inspect and playtest NES ROMs through sandboxed JSON-RPC 2.0 over stdio.
 
 ## Starting the Server
 
@@ -92,7 +92,7 @@ Pass [stage overrides](GameSpec-Reference.md#stage-level-creative-direction) in 
 
 Pass the inspector's `sha256` and `dbg_sha256` as `expected_sha256` and `expected_dbg_sha256` to detect stale artifacts. Inspect after each build, since ld65 debug metadata may change even when the ROM bytes remain identical. Each replay uses a fresh copy of the hashed ROM with an isolated emulator configuration. Both controller ports are set at every poll; no prior save state is loaded. Frames are emulator end-frame numbers, starting at 1. RAM reads and screenshot captures use the same end-frame callback. Up to 8 snapshots may be written within the workspace; each has a frame number, path, byte count and SHA-256. The tool returns paths and hashes instead of embedding large image data in JSON. Inspect those PNGs using the agent's image viewer.
 
-The result contains `passed`, `check.replay_metrics`, `check.samples` (watches), `check.assertion_results` (actual, expected and pass/fail for each assertion), and `snapshots`. Missing Mesen, invalid paths or malformed inputs are tool errors. A completed replay that fails expectations returns `passed: false` with its observations and images, so the agent can diagnose the failure. Playtest requires zero lag and at most eight sprites per scanline, and rejects illegal palette values. It does not replace the complete strict smoke test performed by `makenes_validate`.
+The result contains `passed`, `check.replay_metrics`, `check.samples` (watches), `check.assertion_results` (actual, expected and pass/fail for each assertion), and `snapshots`. Missing Mesen, invalid paths or malformed inputs are tool errors. A completed replay that fails expectations returns `passed: false` with its observations and images, so the agent can diagnose the failure. Playtest enforces zero cumulative lag, at most eight sprites per scanline, OAM and NTSC timing budgets, and legal sampled palette values. It does not replace the strict smoke checks in `makenes_validate`.
 
 5. Change the authored inputs, rebuild, inspect the new hashes and repeat the same replay. Run `makenes_validate` with `strict: true` for final verification. Keep the replay alongside the spec and level.
 

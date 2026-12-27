@@ -6,6 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Stage-level creative direction (P7)
+
+- Add optional per-stage NES palette banks, soundtrack cues and ordinary enemy behaviors. Existing themes, explicit enemy markers and boss music keep their previous behavior when no override applies.
+- Expand repeating 8-, 16- and 32-step channel patterns to the same native 64-step music tables. Existing 64-step soundtracks still compile unchanged.
+- Validate actual stage bounds, palette values and genre compatibility; resolve stage enemy overrides before linting and report their data costs in MCP audits.
+- Verify the authored creative choices with focused engine and replay tests while preserving all ten showcase ROM hashes.
+
 ### Whole-campaign runtime evidence (P6)
 
 - Measure logic update and NMI CPU cycles, cumulative lag across counter wrap, palette samples and 8x8 OAM occupancy throughout controller replays. Expose sample counts, peak frame numbers and rendered stage coverage in CLI/MCP reports.
@@ -33,6 +40,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 - Add optional genre-specific mechanics, a JSON Schema for agents, campaign diagnostics, and linked resource totals in CLI and MCP builds. Existing JSON specs can omit the field. Rust callers using exhaustive `GameSpec` literals should add `mechanics: None`.
 - Add Sky Steps and Mesen replays for pickup gates, air jumps, guardian attack phases, shield starts and first-to-one fighting matches.
+- Add Moonbound, a three-stage MMC3 platformer with an air jump, healing pickups and a phased boss, with a controller replay through its victory ending.
 
 ### Reliability and verification
 - Verify every showcase campaign in Mesen, including Solar Drift through the Dreadnought fight. The shooter reserves scanline capacity for enemies and incoming shots ahead of friendly fire and effects. A tile that would overflow a line is hidden for that frame.
@@ -139,3 +147,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 - Fixed 6502 loop-index corruption in `asm/shmup.s` and `asm/topdown.s` where `play_sfx` clobbered `X` inside the enemy-hit loop (shmup lag frames dropped from `110` to `0`).
 - Fixed `draw_sprites` illegal `ldx e_dir,x` addressing mode, `stream:` `tmp` clobber, branch-range errors, and title-screen `BG3` attribute fill in `asm/platformer.s`.
 - Initial `makenes` Rust CLI and JSON-RPC 2.0 MCP server with `plan`, `build`, `validate`, `preview`, `flash`, and `mcp`, deterministic NROM-256 / UNROM 512 / MMC3 pipeline, headless Mesen 2 validator, and CI 100.00% Rust line & function coverage gate.
+

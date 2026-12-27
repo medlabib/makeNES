@@ -1,6 +1,6 @@
 # Hardware Flashing and CRT Safety Guide
 
-makeNES emits bootable iNES 1.0 (NROM-256, Mapper 0; UxROM, Mapper 2, 128 KiB PRG and 8 KiB CHR-RAM), NES 2.0 (UNROM 512, Mapper 30, 32 KB CHR-RAM), and iNES MMC3 (Mapper 4 / TxROM, 16 KB CHR-ROM + 8 KB battery PRG-RAM) ROMs for flash cartridges and physical NES/Famicom testing. Runtime timing is NTSC-first; PAL timing and real-console compatibility require separate evidence.
+makeNES emits iNES 1.0 (NROM-256, Mapper 0; UxROM, Mapper 2, 128 KiB PRG and 8 KiB CHR-RAM), NES 2.0 (UNROM 512, Mapper 30, 32 KB CHR-RAM), and iNES MMC3 (Mapper 4 / TxROM, 16 KB CHR-ROM + 8 KB battery PRG-RAM) ROMs for flash cartridges and physical NES/Famicom testing. Runtime timing is NTSC-first; PAL timing and real-console compatibility require separate evidence.
 
 ## Supported Flash Cartridges
 
@@ -23,12 +23,12 @@ Run `makenes flash <rom.nes> --target <target>` for ROM-specific flashing comman
 
 ## Verification Levels
 
-Emulator verification in Mesen 2 is a strong pre-hardware filter, not a substitute for testing on a physical NES or Famicom. makeNES tracks three distinct verification layers:
+Mesen catches many cartridge and runtime problems before hardware testing. The project tracks three kinds of evidence, and none of the automated checks establishes physical-console compatibility:
 
 | Layer | Status | What It Proves |
 |---|---|---|
 | ROM format & static CRT checks | Automated in CI | Valid iNES 1.0 / NES 2.0 headers, reset/NMI/IRQ vectors, byte-identical SHA-256 builds, no `$0D` palette bytes, overscan-safe HUD |
-| Headless Mesen 2.1.1 runtime | Automated in CI | Boots to `ST_PLAY`, responds to Port 1 & Port 2 inputs, `0` lag frames, `<= 8` sprites/scanline, APU/DMC writes, MMC3 scanline IRQs, and deterministic controller replays |
+| Headless Mesen 2.1.1 runtime | Automated in CI | Boots to `ST_PLAY`, responds to Port 1 & Port 2 inputs, `0` lag frames, `<= 8` sprites/scanline, APU/DMC writes, MMC3 scanline IRQs, and deterministic controller replays; strict campaign reports also record visible OAM, peak logic/NMI cycles and rendered-stage coverage |
 | Physical NES / flash-cart run | Hardware checklist | Real-console PPU alignment, analog CRT sync, cartridge slot power-on RAM state, and battery SRAM retention across power cycles (not yet attested by CI) |
 
 
@@ -37,3 +37,4 @@ Emulator verification in Mesen 2 is a strong pre-hardware filter, not a substitu
 `makenes flash game.nes --target everdrive --dbg game.dbg --json` returns the ROM SHA-256, a mapper-specific checklist, and `hardware_status: "unverified"`. The compatibility flag is a header-based planning hint, not console evidence. Confirm board revision, firmware, PRG/CHR-RAM size and hardwired mirroring before programming a cartridge.
 
 Copy [hardware-run-template.json](hardware-run-template.json) for each actual run. Record the exact ROM hash and commit (see the collection manifest), console and region, cartridge/flashcart hardware and firmware, display, observed outcomes, and any photo/video or test log reference. Use `not_tested` or `not_applicable` rather than guessing. UxROM/UNROM 512 campaigns of at least seven stages must cross stage 6 → 7 to exercise another PRG bank; MMC3 requires a checkpoint power-cycle test. Record PAL results separately from NTSC. Do not mark a ROM hardware-verified until the evidence is reviewed and tied to that specific SHA-256.
+

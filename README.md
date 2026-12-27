@@ -32,13 +32,61 @@
 
 ---
 
-makeNES (Rust crate and CLI: `makenes`) is a deterministic NES development and verification environment for AI game-creation agents. It compiles `GameSpec` JSON, ASCII or JSON levels, pixel art, and chiptune music into byte-identical `.nes` ROMs, then verifies them through static checks, level linters, headless Mesen 2 runs, and deterministic controller replays.
+makeNES is a toolchain for creating real NES games with AI coding agents. The agent writes a GameSpec, designs levels, draws pixel art and composes music. The Rust CLI (`makenes`) compiles those inputs into a native 6502 cartridge ROM; identical inputs and pinned tools produce byte-identical builds.
 
-Supported genres are `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`, `football`, and `basketball`, targeting NROM-256 (Mapper 0, iNES 1.0), UxROM (Mapper 2, 128 KiB PRG, 8 KiB CHR-RAM), UNROM 512 (Mapper 30, NES 2.0, CHR-RAM), and MMC3 (Mapper 4 / TxROM, scanline IRQs, 1 KB/2 KB CHR swaps, battery PRG-RAM, and APU DMC audio). Generated ROMs are verified in headless Mesen 2 and include flash-cart packaging profiles for EverDrive, PowerPak, INLRetro, and NESMaker (see [Hardware Guide](docs/HARDWARE.md) for emulator vs. physical hardware testing boundaries).
+Choose from eight genres: platformer, top-down adventure, shoot 'em up, racing, fighting, pseudo-3D racing, football and basketball. The compiler targets four cartridge mappers (NROM, UxROM, MMC3 and UNROM 512). It checks the hardware limits that shaped NES game design, from palette and tile counts to sprite budgets and NTSC frame timing.
+
+Use headless Mesen 2 to test the resulting ROM with controller inputs, inspect the rendered frames and measure runtime behavior. You can build without Mesen, but strict validation requires it. Running on a physical console is a separate test; see the [hardware guide](docs/HARDWARE.md).
+
+## Quick Start
+
+### Prerequisites
+
+- Rust (version pinned in [`rust-toolchain.toml`](rust-toolchain.toml))
+- `cc65` (`ca65`, `ld65`)
+- Optional for compilation (required for `--strict` runtime validation and previews): Mesen 2.1.1, `xvfb`, and `libsdl2-2.0-0` (`./scripts/setup.sh` checks and installs missing Ubuntu packages and Mesen 2.1.1)
+
+### Build and Validate
+
+```bash
+# Draft a starter GameSpec JSON with the keyword/rule planner
+cargo run -- plan --idea "side-scrolling platformer with a cat collecting fish" -o game.json
+
+# Build and validate a ROM with screenshot and Markdown report
+cargo run -- build --idea "simple platformer with a cat collecting fish" \
+  --output cat.nes --validate --screenshot cat.png --report report.md
+
+# Rebuild an example game with custom assets, levels, music, and replay test
+cargo run -- build --spec games/crypt_of_embers/spec.json \
+  --assets games/crypt_of_embers/assets \
+  --levels games/crypt_of_embers/levels.txt \
+  --music games/crypt_of_embers/music.json \
+  --output games/crypt_of_embers/crypt_of_embers.nes \
+  --validate --replay games/crypt_of_embers/replay.json
+
+# Normalize and audit pixel art (AI strip -> NES sprite sheet)
+cargo run -- art raw_strip.png -o assets/player.png \
+  --width 16 --height 16 --frames 3 --strip-bg --anchor bottom \
+  --palette 20,27,0F --preview player_6x.png --scale 6
+
+# Lint story graphs, scaffold a story arc, or generate/lint multi-stage levels
+cargo run -- story --spec games/crypt_of_embers/spec.json
+cargo run -- level --genre platformer --levels 3 --screens 4 -o levels.txt
+
+# Validate GameSpec text fields against the 43-glyph 5x7 font
+python3 skills/nes-storytelling/scripts/story_check.py --spec games/crypt_of_embers/spec.json
+
+# Capture PNG/GIF previews, print flash guides, or start the MCP server
+cargo run -- preview cat.nes --output preview.gif --frames 24 --genre platformer
+cargo run -- flash cat.nes --target everdrive
+cargo run -- mcp --root .
+```
+
+See [CLI Reference](docs/wiki/CLI-Reference.md) and [Level Format](docs/wiki/Level-Format.md) for every flag and ASCII/JSON symbol.
 
 ## Use with Your AI Agent
 
-makeNES includes project context and MCP configuration for Claude Code, OpenAI Codex, xAI Grok Build, and Google Gemini CLI. Clone the repository and your agent picks up the server and instructions automatically.
+Clone the repository and open it in Claude Code, OpenAI Codex, xAI Grok Build or Google Gemini CLI. Each has project instructions and an MCP configuration. Trust or enable the server in your client as needed. The browser links start a design conversation; building and testing still require an agent with access to the repository and toolchain.
 
 | Agent | Launch in Browser | Context File | MCP / Plugin Config | Quick CLI Setup |
 |---|---|---|---|---|
@@ -55,9 +103,9 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 
 ## Example Games
 
-All eight example games below are regression-tested in CI (`showcase_games_regression`) with custom assets, custom music, deterministic controller replays, and portable SHA-256 validation reports.
+Nine authored games cover all eight engines. Each has its own assets, music, levels or generated stage definitions, and controller replays.
 
-Play all eight games plus the Starlight Paws UxROM cartridge variant directly in [the browser player](https://medlabib.github.io/makeNES/). Download individual ROMs or the [complete ZIP](https://medlabib.github.io/makeNES/roms/makeNES_showcase_roms.zip), with [SHA-256 checksums](https://medlabib.github.io/makeNES/roms/SHA256SUMS.txt) and [build manifest](https://medlabib.github.io/makeNES/roms/manifest.json). [GitHub Actions](https://github.com/medlabib/makeNES/actions/workflows/release.yml) builds a separate strict campaign-verified collection on main. Intentional version tags publish these ROMs to [GitHub Releases](https://github.com/medlabib/makeNES/releases). ROM binaries are not committed to git.
+Play all nine games, plus the [Starlight Paws UxROM cartridge variant](https://medlabib.github.io/makeNES/?rom=roms/starlight_paws_uxrom.nes), in [the browser player](https://medlabib.github.io/makeNES/). Download individual ROMs or the [complete ZIP](https://medlabib.github.io/makeNES/roms/makeNES_showcase_roms.zip), with [SHA-256 checksums](https://medlabib.github.io/makeNES/roms/SHA256SUMS.txt) and [build manifest](https://medlabib.github.io/makeNES/roms/manifest.json). The Pages collection is labeled `build_only`. The [release workflow](https://github.com/medlabib/makeNES/actions/workflows/release.yml) builds all ten ROMs twice and verifies their entire campaigns with Mesen. Only explicit version tags publish them to [GitHub Releases](https://github.com/medlabib/makeNES/releases). ROM binaries are not committed to git.
 
 MMC3 ROMs use a checksummed battery-backed stage checkpoint. On the title screen, press **START** for a new campaign or **B** to continue a valid unfinished campaign (the prompt appears only when a checkpoint is available). The current stage, high score and story flags persist; the resumed stage starts a fresh attempt with default lives, score and match state. NROM, UxROM and UNROM 512 do not use this battery-save path.
 
@@ -68,13 +116,13 @@ In basketball and football, press **Select** on the title screen to choose 1P or
 
 ### What the showcase tests cover
 
-[CI](https://github.com/medlabib/makeNES/actions/workflows/ci.yml) rebuilds all eight games with their own assets and runs strict checks and a short controller replay in Mesen. The reports linked below are snapshots of earlier builds. To check your current checkout with cc65 and Mesen installed, run `cargo test --locked --test coverage_extra showcase_games_regression -- --exact`.
+[CI](https://github.com/medlabib/makeNES/actions/workflows/ci.yml) rebuilds all nine authored games with their own assets and runs strict checks, short controller replays and full campaigns in Mesen. The reports linked below are snapshots of earlier builds. To check your current checkout with cc65 and Mesen installed, run `cargo test --locked --test coverage_extra showcase_games_regression -- --exact`.
 
-All eight showcases have a second, controller-only replay that reaches the victory ending on the same ROM. Each replay enforces zero lag and at most eight sprites per scanline.
+Each game also has a full controller-only campaign that reaches its victory ending. The release workflow checks every stage, cumulative lag, scanline sprites, total visible OAM entries and CPU/NMI timing. It includes the UxROM variant in the same checks.
 
 | Campaign replay | What it checks |
 | --- | --- |
-| [Crypt of Embers](games/crypt_of_embers/campaign.json) | South and east passages in three dungeons, the Crypt Lord encounter, a sword kill and the ending |
+| [Crypt of Embers](games/crypt_of_embers/campaign.json) | South and east passages in three dungeons, the Ember Crypt Lord encounter, a sword kill and the ending |
 | [Iron Fist Dojo](games/iron_fist_dojo/campaign.json) | Six round wins against the CPU and both pages of each intermission |
 | [Neon Horizon](games/neon_horizon/campaign.json) | Three laps on each of three highways, both cutscenes and the championship ending |
 | [Turbo Drift](games/turbo_drift/campaign.json) | Twelve laps against the CPU, all ordered checkpoints, both cutscenes and the cup ending |
@@ -82,6 +130,7 @@ All eight showcases have a second, controller-only replay that reaches the victo
 | [Solar Drift](games/solar_drift/campaign.json) | Three stages, a scrolling stop at the Dreadnought, its defeat and the ending |
 | [Gridiron Blitz](games/gridiron_blitz/campaign.json) | Three football matches, changes of possession and both cutscenes |
 | [Hoop Dynasty](games/hoop_dynasty/campaign.json) | Scoring by both teams, three basketball wins and both cutscenes |
+| [Moonbound](games/moonbound/campaign.json) | Three stages with air jumps, a phased final boss and the relay restored |
 
 These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for console testing.
 
@@ -148,84 +197,37 @@ These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for c
       <sub><code>basketball</code> · MMC3 · 3 courts, 3v3, Sprite 0 HUD, shot meter, 2pt/3pt/dunks, 2P / CPU AI, DMC SFX, SRAM</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" width="25%">
+      <img src="games/moonbound/preview.gif" alt="Moonbound animated preview" width="192" />
+      <br />
+      <strong>Moonbound</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/moonbound.nes">play</a> · <a href="games/moonbound/validation_report.md">report</a>)
+      <br />
+      <sub><code>platformer</code> · MMC3 · 3 stages, air jump, healing pickups, phased Warden boss</sub>
+    </td>
+  </tr>
 </table>
 
 ## What's Included
 
-- [Stage-level creative direction](docs/wiki/GameSpec-Reference.md#stage-level-creative-direction): independently author native palettes, soundtrack cues and ordinary enemy behaviors per stage; use compact repeating track patterns without changing native music playback.
-- [Agent iteration tools](docs/wiki/MCP-Server.md#iterate-on-an-authored-game) preflight assets and music, inspect linked resources and symbols, and run deterministic replays with exact-frame screenshots and structured observations.
+- [GameSpec mechanics](docs/wiki/GameSpec-Reference.md#native-mechanics): optional abilities, enemy behaviors, interactions, objectives, animation timing and boss phases. Try [Sky Steps](examples/sky-steps.json) with [its map](examples/sky-steps.txt), or explore [Moonbound's spec](games/moonbound/spec.json) for a complete campaign.
+- [Stage overrides](docs/wiki/GameSpec-Reference.md#stage-level-creative-direction): select NES palette banks, music cues and ordinary enemy behavior for individual stages. Music supports repeating 8-, 16-, 32- and 64-step channel patterns compiled to the same native tables.
+- [Level design](docs/wiki/Level-Format.md): ASCII and JSON maps, deterministic campaign templates, jump reach estimates, room-aware key/door checks and genre-specific linting.
+- [Storytelling](docs/wiki/GameSpec-Reference.md): a 43-glyph NES font, multi-page dialogue, intro and intermission cutscenes, 64 story flags, conditional endings and graph linting.
+- [Pixel art](docs/wiki/Pixel-Art-Pipeline.md): PNG asset import, OKLab palette matching, background removal, shared-scale sprite normalization, optional Bayer dithering and previews. Title and ending art accepts up to 128x32 pixels and 48 unique tiles.
+- [Agent iteration](docs/wiki/MCP-Server.md#iterate-on-an-authored-game): audit assets and music, inspect linked resources and symbols, then playtest controller timelines with frame screenshots and structured assertions.
+- [Hardware targets](docs/HARDWARE.md): mapper-specific cartridge output and flash-cart instructions for EverDrive, PowerPak, INLRetro and NESMaker.
 
-- [GameSpec mechanics](docs/wiki/GameSpec-Reference.md#native-mechanics) compile optional abilities, behaviors, interactions, objectives, animation timing and boss phases into the existing engines. Try [Sky Steps](examples/sky-steps.json) with [its map](examples/sky-steps.txt).
+For the 6502 engines, memory layout, cartridge banking, shared runtime and APU/DMC audio, see [Engine Architecture](docs/wiki/Engine-Architecture.md). The [agent setup guide](docs/wiki/AI-Agents.md) lists all eight bundled NES design and QA skills.
 
-- Eight 6502 engines (`asm/`):
-  - `platformer`: momentum and B-sprint, Star Bolt shot, coyote time, jump buffer, variable jump height, 2 px ceiling corner nudge, `?` blocks, checkpoints, breakable bricks, moving platforms (`M`), jumper (`J`) and boss (`G`) enemies with hitstop/VFX/HP pips, alternating 2P, HI-SCORE and 1-UP, cutscenes and multi-endings, moonlit skyline backdrop, per-level biome palettes, and 3-song 64-step 4-channel APU music.
-  - `top-down`: 4/8-way movement with diagonal normalization, 2D multi-room dungeon grids (`room_cols`), directional sword slash, multi-page `26x3` NPC dialogue (`NPC_TEXT_LO/HI` + 64-bit `story_flags`), treasure chests (`C`) and heart drops, keys and locked doors, chaser wisps (`F`), armored guards (`J`), Dungeon Guardian boss (`G`), cutscenes and multi-endings, and 3-song 64-step music.
-  - `shmup`: 8-way flight with diagonal normalization, `A`/`B` fire, destructible asteroids, rapid and 3-way spread weapon upgrades, shields, dive-bombers (`F`), heavy cruisers (`J`), stage boss (`G`), hitstop/VFX, cutscenes and multi-endings, parallax starfield backdrop, and 3-song 64-step music.
-  - `racing`: top-down circuit racing with simultaneous 2P (`JOY1`/`JOY2`) or CPU waypoint AI, Sprite 0 split HUD, variable metasprite cars + OAM rotation, 16-angle `COS_16`/`SIN_16` steering/drift, 6 surface types (road, grass, wall, boost, oil, finish/curb), ordered waypoints, and 3-lap races.
-  - `fighting`: 1v1 fighting with simultaneous 2P + CPU ladder AI, variable metasprites, ROM frame-data tables, separate pushbox/hurtbox/hitbox AABBs, 8-frame input buffer (quarter-circle fireball), hitstop + sparks, BG nametable life bars + 99s BCD timer, best-of-3 round loop, and live 1 KB CHR pose swaps + APU DMC SFX on MMC3.
-  - `pseudo3d`: MMC3 pseudo-3D highway racer with 12-band scanline IRQ (`$C000-$E001`) curve bending, NMI grass/rumble palette cycling, 3 depth-scaled car sprite tiers from CHR Bank 1 (8x8 far, 16x16 mid, 32x16 near), APU DMC SFX, and battery PRG-RAM high-score persistence.
-  - `football`: 2-screen NT0/NT1 gridiron with 5v5 actors and OAM rotation, Sprite 0 split HUD, `PH_PLAYCALL`/`PH_LIVE`/`PH_WHISTLE`/`PH_TD` loop, 2.5D ball Z-arc + shadow, simultaneous 2P / CPU AI, APU DMC whistle/crowd SFX, Bank 15 touchdown flash, and battery PRG-RAM season saves.
-  - `basketball`: 2-screen oblique 3v3 court with Sprite 0 split HUD, dribble bounce, passing, shot meter charge/release, 2pt/3pt/dunk arc + Bank 15 starburst flash, 24s shot clock, simultaneous 2P / CPU AI, APU DMC SFX, and battery PRG-RAM tournament saves.
-- Story engine (`src/story.rs`, `asm/story_runtime.inc`, `makenes story`): 43-glyph font (with `?` and `,`), word-wrapped `26x3` multi-page dialog, `NPC_TEXT_LO/HI` pointer table, 64-bit `story_flags`, opening intro (`after_level: 0`) and between-level `ST_CUTSCENE` intermissions with `flag_set`, conditional `endings[]`, `story_lint` graph checks, and starter templates.
-- Start/end art & pixel-art pipeline (`src/art.rs`, `src/palette.rs`, `src/art_gen.rs`, `src/png_import.rs`): built-in 32x32 symmetric title/ending emblems per genre, optional `title.png`/`ending.png` import (`<= 128x64`, `<= 48` deduplicated tiles on `BG2`), OKLab palette matching, saliency-aware 3-color extraction, chroma flood-fill background stripping, shared-scale animation normalization, optional 2x2 Bayer dithering, sprite checks, and 6x checkerboard previews.
-- Levels engine & static/runtime checks (`src/level.rs`, `src/validate.rs`, `makenes level`): campaign generator (`?` blocks, `C` checkpoints, chests, flyers, heavy enemies, bosses, 4 racing circuit templates), ASCII/JSON export, jump-envelope BFS `level_lint` (`platformer`), 2D room-aware key/door softlock checks (`top-down`), lint checks for all 8 genres, CRT checks (no `$0D`, outline contrast, overscan title-safe HUD), headless Mesen 2 execution (Port 1 + Port 2, `emu_audio`, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_ball_flight`, `emu_shot_arc`, `emu_dmc_audio`), deterministic `emu_replay` input timelines (`--replay`), lag-frame checks, scanline sprite limits (`<= 8`), and portable Markdown reports recording `rom_sha256`.
-- Game logic rules (`src/rules.rs`): optional `GameSpec.rules` knobs (difficulty, lives, HP, gravity, jump power, coyote/buffer frames, speeds, fire cooldown, laps, top speed, fighter HP/round clock/AI skill, shot clock, TD points) validated and compiled into `config.inc` across all 8 engines.
-- Hardware guides (`src/hardware.rs`): flash-cart instructions for EverDrive N8 / Pro, INLRetro, NESMaker, and PowerPak across Mappers 0, 4 (MMC3), and 30 (UNROM 512).
-- Agent tooling (`src/mcp.rs`, `skills/`, `.claude-plugin/plugin.json`): sandboxed MCP server (protocol `2026-07-28` plus legacy clients) and 8 skills: `nes-pixel-art`, `nes-music` (with `compose_nes.py --json`), `nes-level-design`, `nes-6502-physics`, `nes-game-logic`, `nes-game-qa`, `nes-storytelling` (with `story_check.py`), and `nes-arcade-genres`.
-- Verification scope:
-  - `--strict` on `build` or `validate` (and `strict: true` on `makenes_validate`) requires the actual emulator game checks and fails on warnings. Standard validation preserves static-only use with a warning. Showcase CI uses strict validation. Two-controller timelines use `inputs_p2` in replay JSON.
-  - Rust compiler and validator (`src/`): 100.00% line and function coverage enforced in CI via `llvm-cov`, plus `cargo clippy --all-targets -- -D warnings`.
-  - 6502 engines and example games (`asm/`, `games/`): checked with static iNES/NES 2.0/CRT checks, headless Mesen 2.1.1 execution, visual frame-diff checks, and deterministic controller replays (`emu_replay`). Coverage numbers apply to Rust code in `src/`, not 6502 instructions.
-  - Playtests: scripted Mesen 2 play sessions and frame audits (attribute tables, nametable seams, sprite alignment, AI lap progress, HUD readability) are covered in [skills/nes-game-qa/SKILL.md](skills/nes-game-qa/SKILL.md). Those passes caught and fixed 7 bugs in `racing`, `pseudo3d`, and `fighting`, 3 in `top-down` and `shmup`, and the `mt_id == 6` collectible overwrite plus court palette bugs in `football` and `basketball`.
-  - Physical NES hardware: Mesen 2 checks ROM format, timing budgets, and mapper behavior, which is separate from running on a real console. See [docs/HARDWARE.md](docs/HARDWARE.md) for the hardware checklist.
+### What validation means
 
-For the [forward roadmap](docs/ROADMAP.md) and engine notes, read [docs/GENRE_AND_STORY_ANALYSIS.md](docs/GENRE_AND_STORY_ANALYSIS.md) and [docs/wiki/Genre-and-Story-Roadmap.md](docs/wiki/Genre-and-Story-Roadmap.md).
+- The Rust compiler and validator must pass Clippy with no warnings and retain 100% line and function coverage in `src/`. These numbers do not measure coverage of 6502 assembly instructions.
+- `--strict` on `build` or `validate` (or `strict: true` on `makenes_validate`) requires Mesen runtime checks and treats warnings as failures. Use a two-controller replay with `inputs_p2` when needed. See the [CLI reference](docs/wiki/CLI-Reference.md).
+- A short smoke test checks boot, controls, rendering and audio. A complete campaign replay additionally checks the authored victory path and frame-by-frame hardware budgets. The release collection records the results with ROM and replay hashes.
+- Console testing is still manual. Emulator evidence does not establish physical NES or Famicom compatibility.
 
-## Quick Start
-
-### Prerequisites
-
-- Rust (`cargo`, stable)
-- `cc65` (`ca65`, `ld65`)
-- Optional for compilation (required for `--strict` runtime validation and previews): Mesen 2.1.1, `xvfb`, and `libsdl2-2.0-0` (`./scripts/setup.sh` checks and installs missing Ubuntu packages and Mesen 2.1.1)
-
-### Build and Validate
-
-```bash
-# Draft a starter GameSpec JSON with the keyword/rule planner
-cargo run -- plan --idea "side-scrolling platformer with a cat collecting fish" -o game.json
-
-# Build and validate a ROM with screenshot and Markdown report
-cargo run -- build --idea "simple platformer with a cat collecting fish" \
-  --output cat.nes --validate --screenshot cat.png --report report.md
-
-# Rebuild an example game with custom assets, levels, music, and replay test
-cargo run -- build --spec games/crypt_of_embers/spec.json \
-  --assets games/crypt_of_embers/assets \
-  --levels games/crypt_of_embers/levels.txt \
-  --music games/crypt_of_embers/music.json \
-  --output games/crypt_of_embers/crypt_of_embers.nes \
-  --validate --replay games/crypt_of_embers/replay.json
-
-# Normalize and audit pixel art (AI strip -> NES sprite sheet)
-cargo run -- art raw_strip.png -o assets/player.png \
-  --width 16 --height 16 --frames 3 --strip-bg --anchor bottom \
-  --palette 20,27,0F --preview player_6x.png --scale 6
-
-# Lint story graphs, scaffold a story arc, or generate/lint multi-stage levels
-cargo run -- story --spec games/crypt_of_embers/spec.json
-cargo run -- level --genre platformer --levels 3 --screens 4 -o levels.txt
-
-# Validate GameSpec text fields against the 43-glyph 5x7 font
-python3 skills/nes-storytelling/scripts/story_check.py --spec games/crypt_of_embers/spec.json
-
-# Capture PNG/GIF previews, print flash guides, or start the MCP server
-cargo run -- preview cat.nes --output preview.gif --frames 24 --genre platformer
-cargo run -- flash cat.nes --target everdrive
-cargo run -- mcp --root .
-```
-
-See [CLI Reference](docs/wiki/CLI-Reference.md) and [Level Format](docs/wiki/Level-Format.md) for every flag and ASCII/JSON symbol.
+The [roadmap](docs/ROADMAP.md) records P0–P7. The [original genre and story analysis](docs/GENRE_AND_STORY_ANALYSIS.md) explains the earlier design decisions.
 
 ## Repository Structure
 
@@ -250,7 +252,8 @@ makeNES/
 │   ├── wiki/                 # Version-controlled wiki pages and sidebar
 │   ├── GENRE_AND_STORY_ANALYSIS.md # Original genre and storytelling gap analysis
 │   ├── HARDWARE.md           # Flash-cart and CRT safety guide
-│   ├── PRD.md                # Product requirements document
+│   ├── PRD.md                # Historical product requirements
+│   ├── ROADMAP.md            # P0–P7 milestones
 │   └── REVIEW_AND_PLAN.md    # Architecture review and plan
 ├── examples/                 # Minimal GameSpec, sprite PNG, ASCII/JSON level samples
 ├── games/
@@ -258,15 +261,17 @@ makeNES/
 │   ├── gridiron_blitz/       # 3-field MMC3 5v5 football example
 │   ├── hoop_dynasty/         # 3-court MMC3 3v3 basketball example
 │   ├── iron_fist_dojo/       # 3-arena MMC3 1v1 fighting example
+│   ├── moonbound/            # 3-stage MMC3 platformer using native mechanics
 │   ├── neon_horizon/         # 3-highway MMC3 pseudo-3D racer example
 │   ├── solar_drift/          # 3-stage NROM-256 horizontal shmup example
 │   ├── starlight_paws/       # 5-level UNROM 512 platformer example
 │   └── turbo_drift/          # 4-circuit UNROM 512 top-down racer example
-├── scripts/setup.sh          # Ubuntu setup script (cc65 + Mesen 2.1.1)
+├── scripts/                  # Toolchain setup and reproducible showcase builds
 ├── skills/                   # 8 agent skills (pixel-art, music, level-design, 6502-physics,
 │                             #   game-logic, game-qa, storytelling, arcade-genres)
 ├── src/                      # Rust CLI, music/story compilers, OKLab art pipeline, validator, MCP
-└── tests/                    # Integration tests (incl. live Mesen 2) and coverage suite
+├── tests/                    # Integration tests (incl. live Mesen 2) and coverage suite
+└── web/                      # Browser player and WebAssembly emulator
 ```
 
 ## Contributing

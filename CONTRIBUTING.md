@@ -1,10 +1,10 @@
 # Contributing to makeNES
 
-Contributions to makeNES are welcome: Rust engine code, 6502 assembly fixes, pixel-art tooling, example games, documentation, and bug reports.
+Contributions are welcome, from Rust and 6502 fixes to example games, art tooling, documentation and bug reports. Keep changes within the NES hardware constraints and preserve deterministic builds.
 
 ## Development Setup
 
-1. Install Rust (`stable`, with `clippy` and `llvm-tools`):
+1. Install the Rust toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml), with Clippy and LLVM tools:
    ```bash
    rustup component add clippy llvm-tools-preview
    ```
@@ -16,20 +16,20 @@ Contributions to makeNES are welcome: Rust engine code, 6502 assembly fixes, pix
    > Reference toolchain for reproducible ROM hashes: `rustc 1.101.0` (pinned by `rust-toolchain.toml`), `cc65 V2.18 (Ubuntu 2.19-2build1)`, and Mesen 2.1.1 (SHA-256 `7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9`). Different `ca65`/`ld65` versions can change object layout and output hashes.
 3. Run the checks before opening a PR:
    ```bash
-   cargo clippy --all-targets -- -D warnings
-   cargo test
+   cargo clippy --locked --all-targets -- -D warnings
+   cargo test --locked
    ```
 
 ## Quality Gates
 
 Every pull request must pass CI (`.github/workflows/ci.yml`):
 
-- Zero clippy warnings: `cargo clippy --all-targets -- -D warnings`
-- All unit, integration, and live Mesen 2 tests pass: `cargo test`
+- Zero clippy warnings: `cargo clippy --locked --all-targets -- -D warnings`
+- All unit, integration, and live Mesen 2 tests pass: `cargo test --locked`
 - 100.00% Rust line and function coverage via `llvm-cov` across `src/` (exact command is in `.github/workflows/ci.yml`)
 - Deterministic ROM builds: identical inputs produce byte-identical `.nes` SHA-256 hashes
 - Legal NES palette bytes only: never emit `$0D` ("blacker than black") or values `> $3F`
-- No committed ROM binaries: `*.nes` and `*.dbg` are gitignored; attach playable builds to GitHub Releases
+- No committed ROM binaries: `*.nes` and `*.dbg` are gitignored; the release workflow publishes verified builds on explicit version tags
 
 ## Making Changes
 
@@ -39,7 +39,7 @@ Every pull request must pass CI (`.github/workflows/ci.yml`):
    - Check 6502 branch distances (`Range error`), register preservation across `jsr` calls (especially `X`/`Y` inside loops), and segment sizes in `.dbg`.
    - Confirm `emu_lag_frames` stays `0` and `emu_sprite_limit` stays `<= 8` in headless Mesen 2.
 4. If you add or edit example game art, follow [`skills/nes-pixel-art/SKILL.md`](skills/nes-pixel-art/SKILL.md) and audit every PNG with `cargo run -- art <file.png> --audit-only`.
-5. Update `docs/wiki/` whenever CLI flags, `GameSpec` fields, or level symbols change.
+5. Update `docs/wiki/` whenever CLI flags, GameSpec fields or level symbols change. If you change a schema or hardware limit, check the README, agent skills and examples against the compiler.
 
 ## Syncing the Wiki
 
@@ -56,3 +56,4 @@ Convert relative links inside copied wiki files (`(Page.md)` to `(Page)` and `(.
 ## Reporting Bugs and Requesting Features
 
 Use the issue templates under `.github/ISSUE_TEMPLATE/`. Report security issues privately via [`SECURITY.md`](SECURITY.md).
+

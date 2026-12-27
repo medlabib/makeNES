@@ -8,6 +8,12 @@ makeNES (`makenes`) turns a one-line idea or `GameSpec` JSON into a deterministi
 - Skills (`skills/`): `nes-pixel-art`, `nes-music`, `nes-level-design`, `nes-6502-physics`, `nes-game-logic`, `nes-game-qa`, `nes-storytelling`, `nes-arcade-genres`
 - Web player (`web/`): `https://medlabib.github.io/makeNES/?rom=<url>` (GitHub Pages via `.github/workflows/pages.yml`, powered by `tetanes-core`). Plays all makeNES mappers (`nrom`, `uxrom`, `mmc3`, and `unrom512` / Mapper 30 / NES 2.0) directly in the browser.
 
+## Authoring and verification
+
+- Use the [GameSpec reference](docs/wiki/GameSpec-Reference.md) and [schemas](docs/game-spec.schema.json). `player.abilities` is descriptive; actual moves come from native mechanics and genre rules. Stage overrides select existing NES palettes, music and enemy behaviors. Do not add a runtime script interpreter.
+- Use `makenes_audit`, `makenes_build`, `makenes_inspect` and `makenes_playtest` to iterate on authored games. Keep the matching debug map and finish with strict validation.
+- Nine authored games and the UxROM Starlight Paws variant have full controller campaigns. Use the [release collection](docs/wiki/Getting-Started.md#reproducible-showcase-collections) for hash-linked evidence; a browser build or smoke pass alone is not a full campaign check.
+
 ## Commands
 
 ```bash
@@ -31,3 +37,4 @@ cargo test -q --locked
 - Binaries: Never commit `*.nes`, `*.dbg`, `*.profraw`, or `*.profdata`.
 - Security: Preserve `resolve_in_root` sandboxing and bounded file/PNG/line limits in `src/mcp.rs` and `src/lib.rs`.
 - Docs: Update `docs/wiki/` when CLI flags, `GameSpec` fields, or level formats change.
+
