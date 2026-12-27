@@ -80,6 +80,8 @@ pub const MCP_SUPPORTED_VERSIONS: &[&str] = &[
     "2024-11-05",
 ];
 
+const MCP_INSTRUCTIONS: &str = "Native, deterministic NES cartridge compiler over local stdio. Author GameSpec JSON and use the starter planner only for scaffolding. Audit assets and music, lint story and levels, build the ROM and sibling debug map, inspect symbols and hashes, then run targeted controller replays and strict validation. Use paths inside the configured workspace and choose separate output files. Read passed/checks and diagnostics; a build or preview alone is not runtime or physical-hardware verification.";
+
 fn tool_definitions() -> Value {
     let game_schema: Value = serde_json::from_str(include_str!("../docs/game-spec.schema.json")).unwrap();
     let mut replay_schema: Value = serde_json::from_str(include_str!("../docs/replay.schema.json")).unwrap();
@@ -88,91 +90,117 @@ fn tool_definitions() -> Value {
         "tools": [
             {
                 "name": "makenes_plan",
-                "description": "Deterministic keyword/rule starter planner that drafts a GameSpec JSON from a short idea. For custom games, author GameSpec JSON directly and pass it to makenes_build.",
+                "title": "Plan a starter game",
+                "description": "Draft a GameSpec JSON object from an idea using deterministic keyword/rule heuristics, not an LLM. Returns an editable spec; no files or ROM are written. For custom games, author or revise the spec yourself, then pass it to makenes_build.",
+                "annotations": { "readOnlyHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "idea": { "type": "string" },
-                        "seed": { "type": "integer" }
+                        "idea": { "type": "string", "description": "Short natural-language game idea, used by the starter planner to choose genre, theme and defaults." },
+                        "seed": { "type": "integer", "minimum": 0, "description": "Unsigned generation seed. When omitted, a deterministic seed is derived from the idea text." }
                     },
                     "required": ["idea"]
                 }
             },
             {
                 "name": "makenes_build",
-                "description": "Build a deterministic iNES/NES 2.0/MMC3 ROM from a GameSpec JSON (preferred; supports mechanics, rules, dialogues, cutscenes, endings) or starter-planner idea, with optional PNG assets (incl. title.png/ending.png) and levels. Surfaces level_issues and story_issues when present.",
+                "title": "Build an NES cartridge",
+                "description": "Compile an authored GameSpec (preferred) or starter idea into a native deterministic NES ROM and sibling .dbg map. Exactly one of spec or idea is required. Returns output path, bytes, SHA-256, mapper, genre, stage/tile counts, authoring notes and level/story diagnostics or issues. A successful build is not emulator verification: inspect issues and run makenes_validate with strict=true. Both output files can replace existing files.",
+                "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "idea": { "type": "string" },
+                        "idea": { "type": "string", "description": "Short starter-planner idea; mutually exclusive with spec. Use an authored spec for precise creative control." },
                         "spec": game_schema,
-                        "assets": { "type": "string" },
-                        "levels": { "type": "string" },
-                        "music": { "type": "string" },
-                        "output": { "type": "string" }
+                        "assets": { "type": "string", "description": "Optional workspace path to a player PNG or an asset directory containing named PNG overrides (player, enemy, flyer, boss, item, tiles, title, ending)." },
+                        "levels": { "type": "string", "description": "Optional workspace path to authored ASCII or JSON stage maps; replaces generated levels." },
+                        "music": { "type": "string", "description": "Optional workspace path to a music JSON file; replaces the music in spec." },
+                        "output": { "type": "string", "description": "Workspace destination for the .nes file. The compiler also writes its sibling .dbg, replacing either existing file. Choose a distinct output path." }
                     },
                     "required": ["output"],
                     "additionalProperties": false,
                     "oneOf": [
-                        { "required": ["idea"] },
-                        { "required": ["spec"] }
+                        {
+                            "required": ["idea"]
+                        },
+                        {
+                            "required": ["spec"]
+                        }
                     ]
                 }
             },
             {
                 "name": "makenes_validate",
-                "description": "Validate a generated NES ROM statically and in headless Mesen 2. Set strict=true to require runtime verification with no warnings. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
+                "title": "Validate a cartridge",
+                "description": "Check a compiled ROM statically and with headless Mesen 2, optionally replaying controller inputs. Returns a JSON report with passed and checks; a completed check failure is passed=false, not necessarily a tool error. Set strict=true for runtime evidence without warnings, including whole-replay hardware limits when a replay is supplied. Use makenes_playtest for targeted assertions and exact-frame snapshots; use makenes_preview for visual capture.",
+                "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "rom": { "type": "string" },
-                        "dbg": { "type": "string" },
+                        "rom": { "type": "string", "description": "Workspace path to the existing .nes ROM." },
+                        "dbg": { "type": "string", "description": "Workspace path to the corresponding ld65 .dbg map; defaults to the sibling .dbg. Without a readable map, supply genre explicitly." },
                         "genre": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
+                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"],
+                            "description": "Engine genre; omit only when it can be inferred from the ROM's debug symbols."
                         },
-                        "replay": { "oneOf": [
-                            { "type": "string", "description": "Replay path under the MCP root" },
-                            replay_schema
-                        ] },
-                        "strict": { "type": "boolean", "default": false },
-                        "screenshot": { "type": "string" }
+                        "replay": {
+                            "oneOf": [
+                                { "type": "string", "description": "Replay path under the MCP root" },
+                                replay_schema
+                            ],
+                            "description": "Controller-only replay JSON object or workspace path to a replay JSON file, bounded to 7200 frames. Watches and assertions require matching debug symbols."
+                        },
+                        "strict": { "type": "boolean", "default": false, "description": "Default false. Require successful runtime verification and no warnings; Mesen 2 and debug symbols are needed for strict verification." },
+                        "screenshot": { "type": "string", "description": "Optional workspace PNG output for a validation screenshot. Can replace an existing file; choose a path distinct from the ROM and debug map." }
                     },
                     "required": ["rom"]
                 }
             },
             {
                 "name": "makenes_preview",
-                "description": "Capture a PNG screenshot, animated GIF, or compact contact-sheet strip from a NES ROM via headless Mesen 2. Provide 'genre' unless a sibling .dbg file allows reliable inference.",
+                "title": "Capture a gameplay preview",
+                "description": "Capture a PNG screenshot, animated GIF or contact-sheet strip from a ROM using headless Mesen 2. This is visual evidence, not validation; replay assertions and watches are not evaluated. Returns output, frames and bytes, plus an MCP image block when requested or small enough, otherwise image_omitted=true. Writes or replaces the named output. For exact-frame evidence use makenes_playtest.",
+                "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "rom": { "type": "string" },
-                        "output": { "type": "string" },
-                        "format": { "type": "string", "enum": ["png", "gif", "strip"] },
+                        "rom": { "type": "string", "description": "Workspace path to the existing .nes ROM." },
+                        "output": { "type": "string", "description": "Workspace destination for the preview image; can replace an existing file. Choose a separate path from the ROM." },
+                        "format": {
+                            "type": "string",
+                            "enum": ["png", "gif", "strip"],
+                            "description": "png for one screenshot, gif for animation, strip for a PNG contact sheet. Defaults to output extension (PNG if none); explicitly set strip for a .png contact sheet."
+                        },
                         "genre": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
+                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"],
+                            "description": "Engine genre; omit only when it can be inferred from the ROM's debug symbols. Preview reads the sibling .dbg only."
                         },
-                        "replay": { "oneOf": [
-                            { "type": "string", "description": "Replay path under the MCP root" },
-                            replay_schema
-                        ] },
-                        "frames": { "type": "integer" },
-                        "inline_image": { "type": "boolean" }
+                        "replay": {
+                            "oneOf": [
+                                { "type": "string", "description": "Replay path under the MCP root" },
+                                replay_schema
+                            ],
+                            "description": "Controller-only replay JSON object or workspace path to a replay JSON file, bounded to 7200 frames. Optional; without it, uses a built-in genre-specific demonstration."
+                        },
+                        "frames": { "type": "integer", "default": 12, "minimum": 1, "description": "Requested capture count, default 12. PNG uses one frame; GIF clamps to 2–60 and strip to 2–16. Actual capture count is returned." },
+                        "inline_image": { "type": "boolean", "description": "True forces inline image data, false omits it. If omitted, inline only when encoded file is at most 32 KiB." }
                     },
                     "required": ["rom", "output"]
                 }
             },
             {
                 "name": "makenes_audit",
-                "description": "Preflight an authored GameSpec with the same CHR and music compilers as build, without assembling a ROM. Reports tile counts, palettes and music table bytes.",
+                "title": "Audit authored assets and music",
+                "description": "Preflight a GameSpec using the same CHR, palette and music compilers as makenes_build, without assembling or writing a ROM. Returns passed=true with tile budgets, per-stage palettes, tempos and compiled music table sizes; invalid inputs are tool errors. Audit does not prove linker fit, level reachability or runtime behavior. Use makenes_build then strict validation for those.",
+                "annotations": { "readOnlyHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "spec": game_schema,
-                        "assets": {"type":"string"},
-                        "music": {"type":"string"}
+                        "assets": { "type": "string", "description": "Optional workspace path to a player PNG or an asset directory containing named PNG overrides (player, enemy, flyer, boss, item, tiles, title, ending)." },
+                        "music": { "type": "string", "description": "Optional workspace path to a music JSON file; replaces the music in spec." }
                     },
                     "required": ["spec"],
                     "additionalProperties": false
@@ -180,74 +208,119 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "makenes_inspect",
-                "description": "Inspect a linked ROM and matching debug map. Report static checks, hashes, segment sizes, mapper and a page of internal RAM symbol candidates for replay watches.",
+                "title": "Inspect a linked ROM and debug map",
+                "description": "Read a linked ROM and its debug map without running an emulator. Returns sha256, dbg_sha256, ROM/PRG/CHR sizes, mapper, inferred genre, linked segment bytes, static checks, and paginated RAM symbol candidates (name/address), matching_symbols and next_offset (null at end). Some candidates are assembler constants; choose known RAM labels. Use these hashes and labels for makenes_playtest; a debug hash identifies the supplied map, not independent proof that it matches the ROM.",
+                "annotations": { "readOnlyHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "rom": {"type":"string"},
-                        "dbg": {"type":"string"},
-                        "prefix": {"type":"string","maxLength":64},
-                        "offset": {"type":"integer","minimum":0},
-                        "limit": {"type":"integer","minimum":1,"maximum":128}
+                        "rom": { "type": "string", "description": "Workspace path to the existing .nes ROM." },
+                        "dbg": { "type": "string", "description": "Workspace path to the corresponding ld65 .dbg map; defaults to the sibling .dbg. A readable debug map is required." },
+                        "prefix": { "type": "string", "maxLength": 64, "default": "", "description": "Case-sensitive symbol-name prefix, at most 64 bytes. Empty matches all candidates." },
+                        "offset": { "type": "integer", "minimum": 0, "default": 0, "description": "Zero-based offset into the sorted, filtered symbol list. Use the previous next_offset to fetch another page." },
+                        "limit": { "type": "integer", "minimum": 1, "maximum": 128, "default": 64, "description": "Maximum symbols per page, 1–128 (default 64)." }
                     },
-                    "required":["rom"],
+                    "required": ["rom"],
                     "additionalProperties": false
                 }
             },
             {
                 "name": "makenes_playtest",
-                "description": "Run a bounded deterministic two-controller replay with assertions, RAM watches, strict cumulative lag, OAM, scanline, CPU and NMI limits, structured metrics and exact-frame PNG snapshots from that run. Requires Mesen 2 and debug map.",
+                "title": "Playtest a deterministic replay",
+                "description": "Run a bounded two-controller replay in Mesen 2 with assertions, RAM watches and mandatory cumulative lag, CPU/NMI, OAM, scanline and palette limits. Requires a ROM and matching debug map. Returns passed, sha256, dbg_sha256, check (metrics, samples, assertion results) and snapshot paths, bytes and hashes. A completed failed expectation returns passed=false with observations; malformed inputs, stale hashes or unavailable Mesen are tool errors. Does not replace final strict validation.",
+                "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "rom": {"type":"string"},
-                        "dbg": {"type":"string"},
-                        "expected_sha256": {"type":"string"},
-                        "expected_dbg_sha256": {"type":"string"},
-                        "replay": {"oneOf":[{"type":"string"},replay_schema]},
-                        "snapshots": {"type":"array","maxItems":8,"items":{
-                            "type":"object","properties":{"frame":{"type":"integer","minimum":1,"maximum":7200},"output":{"type":"string"}},
-                            "required":["frame","output"],"additionalProperties":false
-                        }}
+                        "rom": { "type": "string", "description": "Workspace path to the existing .nes ROM." },
+                        "dbg": { "type": "string", "description": "Workspace path to the corresponding ld65 .dbg map; defaults to the sibling .dbg. A readable debug map is required." },
+                        "expected_sha256": { "type": "string", "description": "Optional exact lowercase SHA-256 of the ROM from makenes_inspect; reject if it has changed." },
+                        "expected_dbg_sha256": { "type": "string", "description": "Optional exact lowercase SHA-256 of the debug map from makenes_inspect; reject if it has changed." },
+                        "replay": {
+                            "oneOf": [
+                                { "type": "string", "description": "Workspace path to a replay JSON file." },
+                                replay_schema
+                            ],
+                            "description": "Controller-only replay JSON object or workspace path to a replay JSON file, bounded to 7200 frames. Required; use explicit controller input and symbol-based observations, not scripts."
+                        },
+                        "snapshots": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "frame": { "type": "integer", "minimum": 1, "maximum": 7200, "description": "One-based emulator end-frame number, no later than replay.frames." },
+                                    "output": { "type": "string", "description": "Workspace destination for this PNG snapshot, distinct from every other snapshot and the linked inputs." }
+                                },
+                                "required": ["frame", "output"],
+                                "additionalProperties": false
+                            },
+                            "description": "Optional array of up to eight exact end-frame PNG captures. Output paths must be distinct and cannot replace the ROM or debug map; existing image files can be replaced."
+                        }
                     },
-                    "required":["rom","replay"],
+                    "required": ["rom", "replay"],
                     "additionalProperties": false
                 }
             },
             {
                 "name": "makenes_story",
-                "description": "Lint a GameSpec story graph, wrap 26x3 NES dialog text, or emit a starter StoryTemplate JSON.",
+                "title": "Author or lint NES story text",
+                "description": "Choose a mode: spec lints a story graph and returns passed/issues; template emits starter StoryTemplate fields for the chosen genre; wrap returns pages and encoded byte count for 26-column, 3-line NES dialogue. Prefer exactly one selector (if combined, wrap takes precedence, then template, then spec). Invalid specs or unsupported font glyphs are tool errors. No files are written; use makenes_build to compile the authored story.",
+                "annotations": { "readOnlyHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "spec": game_schema,
                         "template": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
+                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"],
+                            "description": "Genre for a starter story template; output includes story_line, ending_text, dialogues, cutscenes and endings."
                         },
-                        "levels": { "type": "integer" },
-                        "wrap": { "type": "string" }
-                    }
+                        "levels": { "type": "integer", "default": 3, "minimum": 1, "maximum": 16, "description": "Template mode only: stage count, default 3, clamped to 1–16." },
+                        "wrap": { "type": "string", "description": "Dialogue text to wrap into NES font-compatible 26-column, 3-line pages." }
+                    },
+                    "anyOf": [
+                        {
+                            "required": ["spec"]
+                        },
+                        {
+                            "required": ["template"]
+                        },
+                        {
+                            "required": ["wrap"]
+                        }
+                    ]
                 }
             },
             {
                 "name": "makenes_level",
-                "description": "Generate paced ASCII/JSON multi-stage levels or lint an existing levels file across all 8 genres.",
+                "title": "Generate or lint levels",
+                "description": "Generate deterministic paced ASCII or JSON stage maps, or lint an existing map. Choose spec for contextual genre/rules/mechanics/stage overrides or genre alone; default platformer if neither. With lint, returns passed, levels and issues without generation or writes. Otherwise returns levels, format, issues and inline content or an output path; output can replace an existing file. Inspect issues and pass the map to makenes_build, then verify in Mesen 2.",
+                "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "genre": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
+                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"],
+                            "description": "Genre for generation or linting. Mutually exclusive with spec; defaults to platformer if both are absent."
                         },
-                        "levels": { "type": "integer" },
-                        "screens": { "type": "integer" },
-                        "room_cols": { "type": "integer" },
+                        "levels": { "type": "integer", "default": 3, "minimum": 1, "maximum": 16, "description": "Generation only: stage count, default 3, clamped to 1–16. Independent of the count in spec." },
+                        "screens": { "type": "integer", "default": 4, "minimum": 2, "maximum": 8, "description": "Generation only: screens per stage, default 4, clamped to 2–8." },
+                        "room_cols": { "type": "integer", "minimum": 1, "maximum": 4, "description": "Top-down room-column override, clamped to 1–4. Uses spec.room_cols if omitted with spec." },
                         "spec": game_schema,
-                        "seed": { "type": "integer" },
-                        "format": { "type": "string", "enum": ["txt", "json"] },
-                        "lint": { "type": "string" },
-                        "output": { "type": "string" }
+                        "seed": { "type": "integer", "default": 1, "minimum": 0, "description": "Generation only: unsigned deterministic seed, default 1, independent of spec.seed." },
+                        "format": {
+                            "type": "string",
+                            "enum": ["txt", "json"],
+                            "default": "txt",
+                            "description": "Generation only: txt for ASCII map text, json for JSON stages; defaults to txt."
+                        },
+                        "lint": { "type": "string", "description": "Workspace path to existing ASCII or JSON maps. Selects lint mode, ignoring generation options and output." },
+                        "output": { "type": "string", "description": "Optional workspace output path for generated maps; replaces an existing file. If omitted, returns map content in the response. Ignored in lint mode." }
+                    },
+                    "not": {
+                        "required": ["spec", "genre"]
                     }
                 }
             }
@@ -875,7 +948,7 @@ pub fn handle_line_in_root(line: &str, root: &Path) -> Option<String> {
                             "version": env!("CARGO_PKG_VERSION")
                         }
                     },
-                    "instructions": "Deterministic NES ROM compiler, pixel-art/level validator, and Mesen 2 preview server. makenes_plan is a keyword/rule starter planner; pass authored GameSpec JSON to makenes_build for custom games.",
+                    "instructions": MCP_INSTRUCTIONS,
                     "ttlMs": 3_600_000,
                     "cacheScope": "public"
                 }),
@@ -892,7 +965,8 @@ pub fn handle_line_in_root(line: &str, root: &Path) -> Option<String> {
                 json!({
                     "protocolVersion": negotiated,
                     "capabilities": { "tools": {} },
-                    "serverInfo": { "name": "makenes", "version": env!("CARGO_PKG_VERSION") }
+                    "serverInfo": { "name": "makenes", "version": env!("CARGO_PKG_VERSION") },
+                    "instructions": MCP_INSTRUCTIONS
                 }),
             )
         }),

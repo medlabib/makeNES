@@ -716,6 +716,7 @@ fn preview_hardware_mcp_and_cli_coverage() {
         let init: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":req_ver}}).to_string(), &dir).unwrap()).unwrap();
         assert_eq!(init["result"]["protocolVersion"], req_ver);
         assert_eq!(init["result"]["serverInfo"]["name"], "makenes");
+        assert_eq!(init["result"]["instructions"], disc["result"]["instructions"]);
     }
     let init_def: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":1,"method":"initialize"}).to_string(), &dir).unwrap()).unwrap();
     assert_eq!(init_def["result"]["protocolVersion"], "2025-11-25");
@@ -728,7 +729,39 @@ fn preview_hardware_mcp_and_cli_coverage() {
     assert!(tools_mod["result"]["tools"][1]["inputSchema"]["oneOf"].is_array());
     assert!(tools_mod["result"]["tools"][2]["inputSchema"]["properties"]["genre"]["enum"].is_array());
     assert!(tools_mod["result"]["tools"][3]["inputSchema"]["properties"]["genre"]["enum"].is_array());
-    assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}).to_string(), &dir).unwrap().contains("makenes_preview"));
+    let legacy_tools: Value = serde_json::from_str(&mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}).to_string(), &dir).unwrap()).unwrap();
+    assert_eq!(legacy_tools["result"]["tools"], tools_mod["result"]["tools"]);
+    assert!(disc["result"]["instructions"].as_str().unwrap().contains("strict validation"));
+    let catalog = tools_mod["result"]["tools"].as_array().unwrap();
+    let expected = [
+        ("makenes_plan", true), ("makenes_build", false), ("makenes_validate", false),
+        ("makenes_preview", false), ("makenes_audit", true), ("makenes_inspect", true),
+        ("makenes_playtest", false), ("makenes_story", true), ("makenes_level", false),
+    ];
+    assert_eq!(catalog.len(), expected.len());
+    for (tool, (name, read_only)) in catalog.iter().zip(expected) {
+        assert_eq!(tool["name"], name);
+        assert!(tool["title"].as_str().is_some_and(|s| !s.is_empty()));
+        assert_eq!(tool["annotations"]["readOnlyHint"], read_only);
+        assert_eq!(tool["annotations"]["openWorldHint"], false);
+        if !read_only {
+            assert_eq!(tool["annotations"]["destructiveHint"], true);
+        }
+        for (field, schema) in tool["inputSchema"]["properties"].as_object().unwrap() {
+            assert!(schema["description"].as_str().is_some_and(|s| !s.is_empty()),
+                "missing parameter description for {name}.{field}");
+        }
+    }
+    assert_eq!(catalog[7]["inputSchema"]["anyOf"], json!([
+        {"required":["spec"]}, {"required":["template"]}, {"required":["wrap"]}
+    ]));
+    assert_eq!(catalog[8]["inputSchema"]["not"], json!({"required":["spec","genre"]}));
+    assert_eq!(catalog[8]["inputSchema"]["properties"]["format"]["default"], "txt");
+    assert_eq!(catalog[8]["inputSchema"]["properties"]["levels"]["default"], 3);
+    assert_eq!(catalog[5]["inputSchema"]["properties"]["limit"]["default"], 64);
+    assert_eq!(catalog[3]["inputSchema"]["properties"]["frames"]["default"], 12);
+    assert_eq!(catalog[6]["inputSchema"]["properties"]["snapshots"]["maxItems"], 8);
+    assert_eq!(catalog[6]["inputSchema"]["properties"]["replay"]["oneOf"][1]["properties"]["frames"]["maximum"], 7200);
     assert!(mcp::handle_line_in_root(&json!({"jsonrpc":"2.0","id":4,"method":"unknown"}).to_string(), &dir).unwrap().contains("-32601"));
 
     // Standalone ROM with no sibling .dbg: validate/preview MUST reject omitted genre rather than defaulting to platformer.

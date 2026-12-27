@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### MCP authoring contract
+
+- Clarify all nine tools' parameter descriptions, defaults, modes, result fields and potential output-file overwrites. Advertise read-only and local-workspace annotations and share authoring guidance across modern and legacy discovery.
+- Test discovery metadata, mode selection and replay limits without changing tool execution or native cartridge generation.
+
 ## [0.2.0] - 2026-12-27
 
 ### Distribution

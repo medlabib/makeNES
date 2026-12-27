@@ -48,9 +48,17 @@ The `makenes_playtest` tool and strict `makenes_validate` replays apply the [who
 | `makenes_story` | `spec`, `template`, or `wrap` | Lint a `GameSpec` story graph (`spec`), generate a multi-act starter template (`template`), or preview `26x3` word wrapping (`wrap`) |
 | `makenes_level` | Optional `spec` object or `genre`, plus `lint` for an existing file | Generate ASCII/JSON levels for any of the 8 genres or lint an existing level file inside `--root` (optional `output` writes inside `--root`) |
 
-Tool results are compact JSON to keep token use low. Use `strict: true` to require runtime verification with makeNES debug symbols and fail on warnings. Replay JSON supports `inputs_p2` for the second controller.
+Both modern discovery and legacy initialization include the same authoring and verification guidance. Each tool advertises parameter descriptions, applicable defaults and advisory MCP annotations. Plan, audit, inspect and story are read-only. Build, preview, validate, playtest and level may write output files; existing files at the chosen output paths may be replaced. Use separate output paths to preserve source artifacts, ROMs and debug maps. All tools operate on the local workspace.
 
-`makenes_validate` and `makenes_preview` do not default to `platformer`: when `genre` is omitted, they infer it from unique symbols in the sibling `.dbg` file (`coyote`, `interact_cnt`, `shots_fired`, `race_lap`, `fight_hp1`, `road_dist`, `fb_down`, `bb_owner`) or return an error.
+Successful tool calls return compact JSON in the text content block to keep token use low; preview may also return an image content block. A malformed request or operational failure returns `isError: true`. A completed lint, validation or replay can instead return `isError: false` with `passed: false` and diagnostics. Inspect the payload, not just the RPC status. Use `strict: true` to require runtime verification with makeNES debug symbols and fail on warnings. Replay JSON supports `inputs_p2` for the second controller.
+
+### Mode selection and defaults
+
+- Story: supply `spec` to lint, `template` for a genre-specific starter, or `wrap` for NES dialogue pages. Prefer exactly one selector; if combined, the precedence is wrap, template, then spec. Template mode defaults to 3 stages (clamped to 1–16). Lint returns `passed` and `issues`; wrap returns `pages` and encoded `bytes`.
+- Level: supply `spec` for contextual linting or generation, or `genre` alone, never both. With neither, the genre is platformer. A `lint` path selects read-only lint mode and ignores generation options and output. Generation defaults to 3 levels, 4 screens per stage, seed 1, and ASCII (`txt`); the count and seed are independent of the spec. Levels clamp to 1–16, screens to 2–8; the top-down `room_cols` override clamps to 1–4. Without `output`, generated content is returned inline. Generation returns the issues even when it writes the map.
+- Preview: omitted format follows the output extension (PNG if none); explicitly set `format: "strip"` for a PNG contact sheet. Requested frames default to 12; PNG captures one, GIF clamps the count to 2–60 and strip to 2–16. Fewer frames may actually be captured. Preview does not evaluate replay watches or assertions; use playtest for exact-frame observations.
+
+`makenes_validate` and `makenes_preview` do not default to `platformer`: when `genre` is omitted, they infer it from unique symbols in a debug map (explicit `dbg` for validation, otherwise the sibling `.dbg` file) (`coyote`, `interact_cnt`, `shots_fired`, `race_lap`, `fight_hp1`, `road_dist`, `fb_down`, `bb_owner`) or return an error.
 
 ## Inspect a replay
 
