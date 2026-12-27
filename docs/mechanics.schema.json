@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "makeNES GameSpec mechanics",
+  "description": "Optional mechanics object. The compiler checks genre, score rules, descending HP thresholds and stage contents.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "ability": {
+      "enum": [
+        "air_jump",
+        "wide_slash",
+        "start_shield"
+      ]
+    },
+    "enemy_behavior": {
+      "enum": [
+        "flyer",
+        "jumper",
+        "wisp",
+        "guard",
+        "diver",
+        "cruiser"
+      ]
+    },
+    "interaction": {
+      "oneOf": [
+        {
+          "enum": [
+            "heal_on_pickup",
+            "drop_on_kill",
+            "traffic_stop"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "boost_frames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90
+            }
+          },
+          "required": [
+            "boost_frames"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tackle_radius": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "tackle_radius"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "contest_radius": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "contest_radius"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "objective": {
+      "oneOf": [
+        {
+          "const": "defeat_boss"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "collect": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            }
+          },
+          "required": [
+            "collect"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "round_wins": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3
+            }
+          },
+          "required": [
+            "round_wins"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "animation": {
+      "type": "object",
+      "properties": {
+        "player_ticks": {
+          "enum": [
+            2,
+            4,
+            8,
+            16,
+            32
+          ]
+        },
+        "enemy_ticks": {
+          "enum": [
+            2,
+            4,
+            8,
+            16,
+            32
+          ]
+        }
+      },
+      "required": [
+        "player_ticks",
+        "enemy_ticks"
+      ],
+      "additionalProperties": false
+    },
+    "boss_phases": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "hp": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "attack_ticks": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 120
+          }
+        },
+        "required": [
+          "hp",
+          "attack_ticks"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

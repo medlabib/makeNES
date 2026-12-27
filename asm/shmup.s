@@ -1553,6 +1553,11 @@ start_level:
     sta cam_hi
     sta spawn_idx
     sta boss_pending
+.ifdef START_SHIELD
+    lda #1
+    sta shield
+    lda #0
+.endif
     sta sprite_drops
     sta fire_cd
     sta invuln
@@ -1849,9 +1854,17 @@ spawn_check:
 @chk_b:
     cmp #$20
     bne @skip
+.ifdef BOSS_HP
+    lda #BOSS_INITIAL_TICKS
+    sta e_cd,x
+    lda #BOSS_HP
+    sta e_hp,x
+    stx boss_idx
+.else
     lda #8
     sta e_hp,x
     stx boss_idx
+.endif
     lda #2
     sta cur_song
     lda #0
@@ -2448,12 +2461,14 @@ damage_ent:
     stx ent_i
     jsr spawn_vfx
     ldx ent_i
+.ifndef DROP_ON_KILL
     lda e_type,x
     cmp #$40
     beq @guar_drop
     lda #0
     jmp @md
 @guar_drop:
+.endif
     lda #1
 @md:
     jsr maybe_drop_pwr
@@ -2580,7 +2595,12 @@ update_enemies:
     jsr spawn_eb_vy
     jmp @pcol
 @bs_fire:
+.ifdef BOSS_HP
+    ldy e_hp,x
+    lda BOSS_TICKS-1,y
+.else
     lda #50
+.endif
     sta e_cd,x
     lda #0
     jsr spawn_eb_vy
@@ -2999,7 +3019,11 @@ draw_sprites:
     sta tmp+1
     ldy #SPR_PLAYER
     lda frame
+.ifdef PLAYER_TICKS
+    and #PLAYER_TICKS
+.else
     and #4
+.endif
     beq @ps
     ldy #SPR_PLAYER_B
 @ps:
@@ -3095,7 +3119,11 @@ draw_sprites:
     beq @ehvy
     ldy #SPR_ENEMY
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #8
+.endif
     beq @ef
     ldy #SPR_ENEMY_B
 @ef:
@@ -3105,7 +3133,11 @@ draw_sprites:
 @edive:
     ldy #SPR_ENEMY
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #4
+.endif
     beq @edf
     ldy #SPR_ENEMY_B
 @edf:
@@ -3115,7 +3147,11 @@ draw_sprites:
 @ehvy:
     ldy #SPR_BOSS
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #16
+.endif
     beq @ehf
     ldy #SPR_BOSS_B
 @ehf:
@@ -3125,7 +3161,11 @@ draw_sprites:
 @eboss:
     ldy #SPR_BOSS
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #8
+.endif
     beq @ebf
     ldy #SPR_BOSS_B
 @ebf:

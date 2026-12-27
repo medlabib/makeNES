@@ -298,6 +298,10 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 out.sha256
             );
 
+            if let Some(m) = &sp.mechanics {
+                println!("  mechanics_usage: {}", m.usage(&out.dbg));
+            }
+
             if do_val || strict || replay.is_some() || screenshot.is_some() || report.is_some() {
                 let mut rep = validate::validate_rom(&output, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), screenshot.as_deref())?;
                 rep.commit = commit;
@@ -509,18 +513,18 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             Ok(issues.is_empty())
         }
         Commands::Level { genre, spec: spec_path, levels, screens, room_cols, seed, format, lint, output } => {
-            let (genre, room_cols, rules) = if let Some(path) = spec_path {
+            let (genre, room_cols, rules, mechanics) = if let Some(path) = spec_path {
                 let sp: spec::GameSpec = serde_json::from_str(&read_text(&path)?)
                     .map_err(|e| format!("invalid spec JSON: {e}"))?;
                 sp.validate()?;
-                (sp.genre, room_cols.or(sp.room_cols), sp.rules)
+                (sp.genre, room_cols.or(sp.room_cols), sp.rules, sp.mechanics)
             } else {
-                (genre.unwrap_or_else(|| "platformer".into()), room_cols, None)
+                (genre.unwrap_or_else(|| "platformer".into()), room_cols, None, None)
             };
             validate_genre(&genre)?;
             if let Some(ref lp) = lint {
                 let parsed = level::Level::parse_many(&read_text(lp)?, &genre)?;
-                let issues = level::lint_levels_with_rules(&parsed, &genre, room_cols, rules.as_ref());
+                let issues = level::lint_campaign(&parsed, &genre, room_cols, rules.as_ref(), mechanics.as_ref());
                 print_level_lint_issues(&issues);
                 println!("Level lint: {} ({} level(s), {} issue(s))", if issues.is_empty() { "PASS" } else { "FAIL" }, parsed.len(), issues.len());
                 return Ok(issues.is_empty());
@@ -529,7 +533,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             let generated: Vec<level::Level> = (0..count)
                 .map(|i| level::Level::generate_campaign_level(&genre, seed, i, count, screens as usize, true))
                 .collect();
-            let issues = level::lint_levels_with_rules(&generated, &genre, room_cols, rules.as_ref());
+            let issues = level::lint_campaign(&generated, &genre, room_cols, rules.as_ref(), mechanics.as_ref());
             print_level_lint_issues(&issues);
             let body = if format == "json" {
                 let objs: Vec<level::LevelJson> = generated.iter().map(|lv| lv.to_json_obj()).collect();

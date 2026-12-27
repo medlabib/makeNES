@@ -16,6 +16,7 @@ const FIGHTING_ASM: &str = include_str!("../asm/fighting.s");
 const PSEUDO3D_ASM: &str = include_str!("../asm/pseudo3d.s");
 const FOOTBALL_ASM: &str = include_str!("../asm/football.s");
 const BASKETBALL_ASM: &str = include_str!("../asm/basketball.s");
+const MECHANICS_INC: &str = include_str!("../asm/mechanics.inc");
 const STORY_RUNTIME_INC: &str = include_str!("../asm/story_runtime.inc");
 const STAGE_A_COMMON_INC: &str = include_str!("../asm/stage_a_common.inc");
 const MMC3_RUNTIME_INC: &str = include_str!("../asm/mmc3_runtime.inc");
@@ -262,6 +263,12 @@ fn emit_data_inc(
     format_u8_table(&mut s, "MT_PAL", &chr.mt_pal);
     s.push('\n');
 
+    if let Some(m) = &spec.mechanics {
+        let ticks = m.phase_table();
+        if !ticks.is_empty() {
+            format_bytes(&mut s, "BOSS_TICKS", &ticks);
+        }
+    }
     let n = levels.len();
     let cols: Vec<u8> = levels.iter().map(|l| l.cols() as u8).collect();
     let maxcam_lo: Vec<u8> = levels.iter().map(|l| (((l.cols().saturating_sub(16)) * 16) & 0xFF) as u8).collect();
@@ -291,7 +298,7 @@ fn emit_data_inc(
         let mut ent_bytes = Vec::with_capacity(lv.ents.len() * 2 + 1);
         for &(c, r) in &lv.ents {
             ent_bytes.push(c);
-            ent_bytes.push(r);
+            ent_bytes.push(spec.mechanics.as_ref().map_or(r, |m| m.spawn(r)));
         }
         ent_bytes.push(0xFF);
         format_bytes(&mut s, &format!("LVL_ENT_{i}"), &ent_bytes);
@@ -369,9 +376,11 @@ pub fn build_rom_with_tools(
             .collect(),
     };
 
-    let issues = crate::level::lint_levels_with_rules(&levels, &spec.genre, spec.room_cols, spec.rules.as_ref());
+    let issues = crate::level::lint_campaign(
+        &levels, &spec.genre, spec.room_cols, spec.rules.as_ref(), spec.mechanics.as_ref(),
+    );
     // A stage that exceeds the runtime table would silently lose its last spawns.
-    if let Some(issue) = issues.iter().find(|issue| issue.kind == "entity_limit") {
+    if let Some(issue) = issues.iter().find(|issue| matches!(issue.kind, "entity_limit" | "mechanics")) {
         return Err(issue.format_issue());
     }
     let level_issues = issues.into_iter().map(|issue| issue.format_issue()).collect();
@@ -448,6 +457,9 @@ pub fn build_rom_with_tools(
             let _ = writeln!(config_inc, "MAX_ENT = {}", crate::level::TD_MAX_ENTITIES);
         }
         config_inc.push_str(&crate::rules::emit_rules_config(spec));
+        if let Some(m) = &spec.mechanics {
+            m.emit(&mut config_inc);
+        }
         let data_inc = emit_data_inc(spec, &chr, &level_palettes, &levels, bank_map.as_deref())?;
 
         let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
@@ -455,6 +467,7 @@ pub fn build_rom_with_tools(
         };
         write("engine.s", asm_src.as_bytes())?;
         write("story_runtime.inc", STORY_RUNTIME_INC.as_bytes())?;
+        write("mechanics.inc", MECHANICS_INC.as_bytes())?;
         write("stage_a_common.inc", STAGE_A_COMMON_INC.as_bytes())?;
         write("mmc3_runtime.inc", MMC3_RUNTIME_INC.as_bytes())?;
         write("linker.cfg", cfg_src.as_bytes())?;

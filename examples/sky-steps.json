@@ -1,0 +1,19 @@
+{
+  "title": "SKY STEPS",
+  "genre": "platformer",
+  "levels": 1,
+  "screens": 2,
+  "seed": 42,
+  "mechanics": {
+    "ability": "air_jump",
+    "enemy_behavior": "flyer",
+    "interaction": "heal_on_pickup",
+    "objective": {
+      "collect": 2
+    },
+    "animation": {
+      "player_ticks": 4,
+      "enemy_ticks": 8
+    }
+  }
+}

@@ -1169,8 +1169,12 @@ update_rivals:
     cmp #24
     bcs @rn
     ; Bump rival: slow down & play DMC impact sample
+.ifdef TRAFFIC_STOP
+    lda #0
+.else
     lda road_spd
     lsr
+.endif
     sta road_spd
     lda #16
     sta riv_z,x

@@ -56,6 +56,8 @@ pub struct GameSpec {
     pub endings: Vec<crate::story::EndingVariant>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rules: Option<crate::rules::GameRules>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mechanics: Option<crate::mechanics::Mechanics>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
 }
@@ -87,6 +89,7 @@ impl Default for GameSpec {
             cutscenes: vec![],
             endings: vec![],
             rules: None,
+            mechanics: None,
             notes: vec![],
         }
     }
@@ -182,6 +185,10 @@ impl GameSpec {
         }
         crate::story::validate_story_spec(self)?;
         crate::rules::validate_rules(self)?;
+        if let Some(m) = &self.mechanics {
+            let early_win = self.rules.as_ref().and_then(|r| r.win_score_thousands).is_some();
+            m.validate(&self.genre, early_win)?;
+        }
         Ok(())
     }
 

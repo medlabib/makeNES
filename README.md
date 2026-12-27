@@ -152,6 +152,8 @@ These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for c
 
 ## What's Included
 
+- [GameSpec mechanics](docs/wiki/GameSpec-Reference.md#native-mechanics) compile optional abilities, behaviors, interactions, objectives, animation timing and boss phases into the existing engines. Try [Sky Steps](examples/sky-steps.json) with [its map](examples/sky-steps.txt).
+
 - Eight 6502 engines (`asm/`):
   - `platformer`: momentum and B-sprint, Star Bolt shot, coyote time, jump buffer, variable jump height, 2 px ceiling corner nudge, `?` blocks, checkpoints, breakable bricks, moving platforms (`M`), jumper (`J`) and boss (`G`) enemies with hitstop/VFX/HP pips, alternating 2P, HI-SCORE and 1-UP, cutscenes and multi-endings, moonlit skyline backdrop, per-level biome palettes, and 3-song 64-step 4-channel APU music.
   - `top-down`: 4/8-way movement with diagonal normalization, 2D multi-room dungeon grids (`room_cols`), directional sword slash, multi-page `26x3` NPC dialogue (`NPC_TEXT_LO/HI` + 64-bit `story_flags`), treasure chests (`C`) and heart drops, keys and locked doors, chaser wisps (`F`), armored guards (`J`), Dungeon Guardian boss (`G`), cutscenes and multi-endings, and 3-song 64-step music.

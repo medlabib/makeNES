@@ -1273,7 +1273,11 @@ step_car_physics:
 @chk_boost:
     cmp #3                      ; boost pad
     bne @chk_oil
+.ifdef BOOST_FRAMES
+    lda #BOOST_FRAMES
+.else
     lda #30
+.endif
     sta car_boost,x
     lda #48
     sta car_spd,x

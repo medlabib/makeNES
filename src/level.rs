@@ -1,5 +1,6 @@
 //! Levels: ASCII & JSON parsers, multi-level splitter, genre generators, and ROM encoding.
 use crate::art::*;
+use crate::mechanics::{Ability, Mechanics};
 use crate::rules::{GameRules, platformer_physics};
 use serde::{Deserialize, Serialize};
 
@@ -664,42 +665,54 @@ fn is_solid_tile(mt: u8) -> bool {
 /// Statically check a platformer level for pit spawns, edge-clipped exits, enemies/decor over pits,
 /// unreachable exits, and unreachable one-way platforms (based on engine jump physics).
 pub fn lint_platformer(lv: &Level, level_index: usize) -> Vec<LevelIssue> {
-    lint_platformer_with_rules(lv, level_index, &GameRules::default())
+    lint_platformer_with_rules(lv, level_index, &GameRules::default(), None)
 }
 
 /// Maximum full-speed column displacement for each signed change of floor row.
 /// Match player_move_y: apply gravity before motion, use GRAV_HOLD only on
 /// ascent, and clamp falling speed at 4 px/frame. Positions use signed 8.8.
 /// This optimistic bound assumes full sprint and an unobstructed, held jump.
-fn jump_reach(rules: &GameRules) -> ([usize; 2 * ROWS - 1], usize) {
+fn jump_reach(rules: &GameRules, air_jump: bool) -> ([usize; 2 * ROWS - 1], usize) {
     const TILE: i32 = 16 * 256;
     const SPRINT: usize = 0x240;
     let (gravity, hi, lo, held) = platformer_physics(rules);
-    let mut vy = i32::from(i16::from_be_bytes([hi, lo]));
-    let mut y = 0i32;
+    let impulse = i32::from(i16::from_be_bytes([hi, lo]));
     let mut apex = 0i32;
     let mut columns = [0; 2 * ROWS - 1];
-    // Even the highest validated jump falls below the full map within 192 ticks.
-    for frame in 1..=192 {
-        let previous = y;
-        vy = (vy + i32::from(if vy < 0 { held } else { gravity })).min(4 * 256);
-        y += vy;
-        apex = apex.min(y);
-        if vy > 0 {
-            let row = y.div_euclid(TILE);
-            if row >= ROWS as i32 {
-                break;
+    // Try each possible airborne re-press as well as the ordinary arc.
+    // Bound each arc by the fall time of the highest supported jump.
+    let last_press = if air_jump { 192 } else { 0 };
+    for press in 0..=last_press {
+        let mut vy = impulse;
+        let mut y = 0i32;
+        for frame in 1..=192 + press {
+            if frame == press {
+                vy = impulse;
             }
-            if previous <= row * TILE && row > -(ROWS as i32) {
-                columns[(row + ROWS as i32 - 1) as usize] = frame * SPRINT / TILE as usize;
+            let previous = y;
+            vy = (vy + i32::from(if vy < 0 { held } else { gravity })).min(4 * 256);
+            y += vy;
+            apex = apex.min(y);
+            if vy > 0 {
+                let row = y.div_euclid(TILE);
+                if row >= ROWS as i32 {
+                    break;
+                }
+                if previous <= row * TILE && row > -(ROWS as i32) {
+                    let slot = (row + ROWS as i32 - 1) as usize;
+                    columns[slot] = columns[slot].max(frame * SPRINT / TILE as usize);
+                }
             }
         }
     }
     (columns, (-apex / TILE) as usize)
 }
 
-fn lint_platformer_with_rules(lv: &Level, level_index: usize, rules: &GameRules) -> Vec<LevelIssue> {
-    let (reach, max_rise) = jump_reach(rules);
+fn lint_platformer_with_rules(
+    lv: &Level, level_index: usize, rules: &GameRules, mechanics: Option<&Mechanics>,
+) -> Vec<LevelIssue> {
+    let air_jump = mechanics.and_then(|m| m.ability) == Some(Ability::AirJump);
+    let (reach, max_rise) = jump_reach(rules, air_jump);
     let max_distance = reach.iter().copied().max().unwrap();
     let mut issues = Vec::new();
     let cols = lv.cols();
@@ -725,6 +738,7 @@ fn lint_platformer_with_rules(lv: &Level, level_index: usize, rules: &GameRules)
     }
 
     for &(ec_u8, er_raw) in &lv.ents {
+        let er_raw = mechanics.map_or(er_raw, |m| m.spawn(er_raw));
         if (er_raw & 0xE0) != 0 {
             continue; // Flyers, bosses, jumpers, and moving platforms bypass walker pit lint.
         }
@@ -1194,13 +1208,18 @@ pub fn lint_levels_for_genre(levels: &[Level], genre: &str, room_cols: Option<u8
 
 /// Evaluate the same movement settings used by the ROM compiler.
 pub fn lint_levels_with_rules(levels: &[Level], genre: &str, room_cols: Option<u8>, rules: Option<&GameRules>) -> Vec<LevelIssue> {
-    let mut issues = Vec::new();
+    lint_campaign(levels, genre, room_cols, rules, None)
+}
+
+pub fn lint_campaign(
+    levels: &[Level], genre: &str, room_cols: Option<u8>, rules: Option<&GameRules>, mechanics: Option<&Mechanics>,
+) -> Vec<LevelIssue> {
+    let mut issues = mechanics.map_or_else(Vec::new, |m| m.level_issues(levels));
     for (i, lv) in levels.iter().enumerate() {
         match genre {
-            "platformer" => issues.extend(match rules {
-                Some(r) => lint_platformer_with_rules(lv, i, r),
-                None => lint_platformer(lv, i),
-            }),
+            "platformer" => issues.extend(lint_platformer_with_rules(
+                lv, i, rules.unwrap_or(&GameRules::default()), mechanics,
+            )),
             "top-down" => issues.extend(lint_topdown_with_rooms(lv, i, room_cols)),
             "racing" | "pseudo3d" => {
                 let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);

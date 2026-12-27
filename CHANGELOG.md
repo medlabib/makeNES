@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### GameSpec mechanics
+
+- Add optional genre-specific mechanics, a JSON Schema for agents, campaign diagnostics, and linked resource totals in CLI and MCP builds. Existing JSON specs can omit the field. Rust callers using exhaustive `GameSpec` literals should add `mechanics: None`.
+- Add Sky Steps and Mesen replays for pickup gates, air jumps, guardian attack phases, shield starts and first-to-one fighting matches.
+
 ### Reliability and verification
 - Verify every showcase campaign in Mesen, including Solar Drift through the Dreadnought fight. The shooter reserves scanline capacity for enemies and incoming shots ahead of friendly fire and effects. A tile that would overflow a line is hidden for that frame.
 - Verify five Starlight Paws stages in Mesen, including a final boss win with star bolts.

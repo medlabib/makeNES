@@ -166,6 +166,13 @@ dlg_ptr:       .res 2
 dlg_more:      .res 1
 cut_idx:       .res 1
 
+.ifdef COLLECT_GOAL
+items_left: .res 1
+.endif
+.ifdef AIR_JUMP
+air_jump_used: .res 1
+.endif
+
 .segment "OAM"
 oam: .res 256
 
@@ -1693,6 +1700,10 @@ start_pressed:
     jmp start_level
 
 start_level:
+.ifdef COLLECT_GOAL
+    lda #COLLECT_GOAL
+    sta items_left
+.endif
     jsr ppu_off
 .ifdef MAPPER_4
     jsr sram_save
@@ -1796,6 +1807,9 @@ start_level:
     sta on_ground
     sta coyote
     sta jump_buf
+.ifdef AIR_JUMP
+    sta air_jump_used
+.endif
     sta invuln
     sta moving
     sta bolt_alive
@@ -2127,7 +2141,18 @@ spawn_check_col:
     inx
     cpx #MAX_ENT
     bne @f
+.if .defined(DEFEAT_BOSS) .or .defined(BOSS_HP)
+    ; A required boss takes the last occupied slot if the pool is full.
+    iny
+    lda (ent_ptr),y
+    dey
+    and #$E0
+    cmp #$20
+    bne @skip
+    ldx #MAX_ENT-1
+.else
     jmp @skip
+.endif
 @got:
     lda (ent_ptr),y
     sta tmp
@@ -2171,9 +2196,15 @@ spawn_check_col:
 @chk_b:
     cmp #$20
     bne @skip
+.ifdef BOSS_HP
+    lda #BOSS_HP
+    sta e_hp,x
+    lda #BOSS_INITIAL_TICKS
+.else
     lda #6
     sta e_hp,x
     lda #40
+.endif
     sta e_cd,x
     stx boss_idx
     lda #2
@@ -2510,6 +2541,10 @@ land_test:
 player_move_y:
     lda on_ground
     beq @dec_coy
+.ifdef AIR_JUMP
+    lda #0
+    sta air_jump_used
+.endif
     lda #COYOTE_FRAMES
     sta coyote
     jmp @chk_buf
@@ -2535,7 +2570,17 @@ player_move_y:
     lda on_ground
     bne @jump
     lda coyote
+.ifdef AIR_JUMP
+    bne @jump
+    lda air_jump_used
+    bne @nojump
+    lda pad_new
+    and #PAD_A
     beq @nojump
+    inc air_jump_used
+.else
+    beq @nojump
+.endif
 @jump:
     lda #0
     sta jump_buf
@@ -2822,7 +2867,20 @@ tile_pickup_exit:
 @n4:
     cmp #5
     bne @n5
+.ifdef COLLECT_GOAL
+    lda items_left
+    bne @locked_exit
+.endif
+.ifdef DEFEAT_BOSS
+    lda level
+    cmp #(NUM_LEVELS - 1)
+    beq @locked_exit
+.endif
     jmp reach_exit
+.if .defined(COLLECT_GOAL) .or .defined(DEFEAT_BOSS)
+@locked_exit:
+    rts
+.endif
 @n5:
     cmp #7
     bne @n7
@@ -3111,6 +3169,19 @@ collect:
     jsr queue_mt_patch
     ldx #2
     jsr add_score
+.ifdef COLLECT_GOAL
+    lda items_left
+    beq @collected
+    dec items_left
+@collected:
+.endif
+.ifdef HEAL_PICKUP
+    lda hp
+    cmp #START_HP
+    bcs @healthy
+    inc hp
+@healthy:
+.endif
     lda #SFX_COLLECT
     jmp play_sfx
 
@@ -3718,7 +3789,12 @@ step_boss:
 @bs_cd:
     dec e_cd,x
     bne @bs_r
+.ifdef BOSS_HP
+    ldy e_hp,x
+    lda BOSS_TICKS-1,y
+.else
     lda #56
+.endif
     sta e_cd,x
     lda e_dir,x
     eor #1
@@ -4084,7 +4160,11 @@ draw_hud:
     bne @bpl
 @hud_done:
     sty oam_i
+.ifdef COLLECT_GOAL
+    jmp draw_quota
+.else
     rts
+.endif
 
 draw_sprites:
     lda state
@@ -4153,7 +4233,11 @@ draw_sprites:
     lda moving
     beq @sel
     lda frame
+.ifdef PLAYER_TICKS
+    and #PLAYER_TICKS
+.else
     and #8
+.endif
     beq @sel
     ldy #SPR_PLAYER_B
 @sel:
@@ -4324,7 +4408,11 @@ draw_sprites:
     beq @ejump
     ldy #SPR_ENEMY
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #16
+.endif
     beq @ef
     ldy #SPR_ENEMY_B
 @ef:
@@ -4334,7 +4422,11 @@ draw_sprites:
 @ejump:
     ldy #SPR_ENEMY
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #8
+.endif
     beq @ejf
     ldy #SPR_ENEMY_B
 @ejf:
@@ -4344,7 +4436,11 @@ draw_sprites:
 @eboss:
     ldy #SPR_BOSS
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #8
+.endif
     beq @ebf
     ldy #SPR_BOSS_B
 @ebf:
@@ -4354,7 +4450,11 @@ draw_sprites:
 @efly:
     ldy #SPR_FLYER
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #8
+.endif
     beq @eff
     ldy #SPR_FLYER_B
 @eff:
@@ -4388,6 +4488,7 @@ draw_sprites:
 @done_e:
     rts
 
+.include "mechanics.inc"
 .include "story_runtime.inc"
 .include "mmc3_runtime.inc"
 

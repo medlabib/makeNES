@@ -44,6 +44,11 @@ ST_CUTSCENE = 7
 
 ; MAX_ENT is emitted in config.inc from the compiler's stage limit.
 MAX_EB    = 2
+.ifdef WIDE_SLASH
+SLASH_RADIUS = 26
+.else
+SLASH_RADIUS = 18
+.endif
 MAX_VFX   = 2
 
 SPR_PLAYER     = $80
@@ -150,6 +155,10 @@ dlg_ptr:      .res 2
 dlg_more:     .res 1
 cut_idx:      .res 1
 score:        .res 4
+
+.ifdef COLLECT_GOAL
+items_left: .res 1
+.endif
 
 .segment "OAM"
 oam: .res 256
@@ -1390,6 +1399,10 @@ start_pressed:
     jmp start_level
 
 start_level:
+.ifdef COLLECT_GOAL
+    lda #COLLECT_GOAL
+    sta items_left
+.endif
     lda #0
     sta npc_scored
     jsr ppu_off
@@ -1570,9 +1583,15 @@ load_entities:
     jmp @set_hp
 @hp_boss:
     stx boss_idx
+.ifdef BOSS_HP
+    lda #BOSS_INITIAL_TICKS
+    sta e_cd,x
+    lda #BOSS_HP
+.else
     lda #45
     sta e_cd,x
     lda #6
+.endif
 @set_hp:
     sta e_hp,x
     inx
@@ -2247,6 +2266,19 @@ play_frame:
     jsr queue_clear_tile
     ldx #2
     jsr add_score
+.ifdef COLLECT_GOAL
+    lda items_left
+    beq @collected
+    dec items_left
+@collected:
+.endif
+.ifdef HEAL_PICKUP
+    lda lives
+    cmp #5
+    bcs @healthy
+    inc lives
+@healthy:
+.endif
     lda #SFX_COLLECT
     jsr play_sfx
     jmp @drop_chk
@@ -2261,6 +2293,15 @@ play_frame:
 @n7:
     cmp #5
     bne @drop_chk
+.ifdef COLLECT_GOAL
+    lda items_left
+    bne @drop_chk
+.endif
+.ifdef DEFEAT_BOSS
+    lda level
+    cmp #(NUM_LEVELS - 1)
+    beq @drop_chk
+.endif
     jmp reach_exit
 @drop_chk:
     lda drop_alive
@@ -2439,8 +2480,8 @@ check_interact:
     sec
     sbc atk_x
     clc
-    adc #18
-    cmp #37
+    adc #SLASH_RADIUS
+    cmp #(SLASH_RADIUS * 2 + 1)
     bcc @e_yok
     jmp @en
 @e_yok:
@@ -2448,8 +2489,8 @@ check_interact:
     sec
     sbc atk_y
     clc
-    adc #18
-    cmp #37
+    adc #SLASH_RADIUS
+    cmp #(SLASH_RADIUS * 2 + 1)
     bcc @e_hit
     jmp @en
 @e_hit:
@@ -2889,7 +2930,12 @@ update_entities:
     ; Dungeon Guardian Boss: fires aimed orb every 50 frames and chases slowly
     dec e_cd,x
     bne @bmove
+.ifdef BOSS_HP
+    ldy e_hp,x
+    lda BOSS_TICKS-1,y
+.else
     lda #50
+.endif
     sta e_cd,x
     jsr spawn_boss_fireball
 @bmove:
@@ -3269,7 +3315,11 @@ draw_hud:
     bcc @bp
     sty oam_i
 @hud_done:
+.ifdef COLLECT_GOAL
+    jmp draw_quota
+.else
     rts
+.endif
 
 draw_sprites:
     jsr hide_sprites
@@ -3325,7 +3375,11 @@ draw_sprites:
     lda moving
     beq @sel
     lda frame
+.ifdef PLAYER_TICKS
+    and #PLAYER_TICKS
+.else
     and #8
+.endif
     beq @sel
     ldy #SPR_PLAYER_B
 @sel:
@@ -3488,14 +3542,22 @@ draw_sprites:
     bne @e_reg
     ldy #SPR_BOSS
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #16
+.endif
     beq @ef
     ldy #SPR_BOSS_B
     jmp @ef
 @e_reg:
     ldy #SPR_ENEMY
     lda frame
+.ifdef ENEMY_TICKS
+    and #ENEMY_TICKS
+.else
     and #16
+.endif
     beq @ef
     ldy #SPR_ENEMY_B
 @ef:
@@ -3536,6 +3598,7 @@ draw_sprites:
 @done:
     rts
 
+.include "mechanics.inc"
 .include "story_runtime.inc"
 .include "mmc3_runtime.inc"
 

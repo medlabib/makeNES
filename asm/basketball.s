@@ -5,6 +5,10 @@
 
 .include "config.inc"
 
+.ifndef CONTEST_RADIUS
+CONTEST_RADIUS = 16
+.endif
+
 .segment "HEADER"
 .ifdef MAPPER_30
     .byte "NES", $1A, PRG_BANKS, 0, ($E0 | MIRRORING), $18, 0, 0, 0, $09, 0, 0, 0, 0
@@ -1346,7 +1350,7 @@ play_frame:
     jsr sync_cam
     jmp draw_sprites
 
-; X is the shooter. A defender within 16 pixels on both axes contests a jumper.
+; X is the shooter. A defender within CONTEST_RADIUS pixels on both axes contests a jumper.
 ; Compare full court coordinates so crossing x=256 cannot evade the check.
 shot_is_open:
     ldy #3
@@ -1361,20 +1365,20 @@ shot_is_open:
     cmp #$FF
     bne @next
     lda tmp
-    cmp #$F0
+    cmp #(256-CONTEST_RADIUS)
     bcc @next
     jmp @vertical
 @positive:
     lda tmp
-    cmp #17
+    cmp #(CONTEST_RADIUS+1)
     bcs @next
 @vertical:
     lda act_y,y
     sec
     sbc act_y,x
     clc
-    adc #16
-    cmp #33
+    adc #CONTEST_RADIUS
+    cmp #(2*CONTEST_RADIUS+1)
     bcc @blocked
 @next:
     iny

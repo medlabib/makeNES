@@ -97,12 +97,17 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "makenes_build",
-                "description": "Build a deterministic iNES/NES 2.0/MMC3 ROM from a GameSpec JSON (preferred; supports rules, dialogues, cutscenes, endings) or starter-planner idea, with optional PNG assets (incl. title.png/ending.png) and levels. Surfaces level_issues and story_issues when present.",
+                "description": "Build a deterministic iNES/NES 2.0/MMC3 ROM from a GameSpec JSON (preferred; supports mechanics, rules, dialogues, cutscenes, endings) or starter-planner idea, with optional PNG assets (incl. title.png/ending.png) and levels. Surfaces level_issues and story_issues when present.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "idea": { "type": "string" },
-                        "spec": { "type": "object" },
+                        "spec": {
+                            "type": "object",
+                            "properties": {
+                                "mechanics": serde_json::from_str::<Value>(include_str!("../docs/mechanics.schema.json")).unwrap()
+                            }
+                        },
                         "assets": { "type": "string" },
                         "levels": { "type": "string" },
                         "music": { "type": "string" },
@@ -334,6 +339,9 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                         "bg_tiles": out.bg_tiles,
                         "spr_tiles": out.spr_tiles
                     });
+                    if let Some(m) = &sp.mechanics {
+                        payload["mechanics_usage"] = m.usage(&out.dbg);
+                    }
                     if !out.level_issues.is_empty() {
                         payload["level_issues"] = json!(out.level_issues);
                     }
@@ -510,7 +518,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
         }
         "makenes_level" => {
             let room_cols = args.get("room_cols").and_then(|v| v.as_u64()).map(|n| n.clamp(1, 4) as u8);
-            let (genre, room_cols, rules) = match (args.get("spec"), args.get("genre")) {
+            let (genre, room_cols, rules, mechanics) = match (args.get("spec"), args.get("genre")) {
                 (Some(_), Some(_)) => return err_text("choose either 'spec' or 'genre'".into()),
                 (Some(value), None) => {
                     let sp = match serde_json::from_value::<spec::GameSpec>(value.clone()) {
@@ -520,13 +528,13 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                     if let Err(e) = sp.validate() {
                         return err_text(e);
                     }
-                    (sp.genre, room_cols.or(sp.room_cols), sp.rules)
+                    (sp.genre, room_cols.or(sp.room_cols), sp.rules, sp.mechanics)
                 }
                 (None, Some(v)) => match resolve_tool_genre(Some(v), None) {
-                    Ok(g) => (g, room_cols, None),
+                    Ok(g) => (g, room_cols, None, None),
                     Err(e) => return err_text(e),
                 },
-                (None, None) => ("platformer".into(), room_cols, None),
+                (None, None) => ("platformer".into(), room_cols, None, None),
             };
             if let Some(lp) = args.get("lint").and_then(|v| v.as_str()) {
                 return match resolve_in_root(root, lp, true)
@@ -534,7 +542,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                     .and_then(|t| level::Level::parse_many(&t, &genre))
                 {
                     Ok(parsed) => {
-                        let issues = format_level_issues(&parsed, &genre, room_cols, rules.as_ref());
+                        let issues = format_level_issues(&parsed, &genre, room_cols, rules.as_ref(), mechanics.as_ref());
                         ok_text(json!({ "passed": issues.is_empty(), "levels": parsed.len(), "issues": issues }))
                     }
                     Err(e) => err_text(e),
@@ -547,7 +555,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
             let generated: Vec<level::Level> = (0..count)
                 .map(|i| level::Level::generate_campaign_level(&genre, seed, i, count, screens, true))
                 .collect();
-            let issues = format_level_issues(&generated, &genre, room_cols, rules.as_ref());
+            let issues = format_level_issues(&generated, &genre, room_cols, rules.as_ref(), mechanics.as_ref());
             let body = if format == "json" {
                 let objs: Vec<level::LevelJson> = generated.iter().map(|lv| lv.to_json_obj()).collect();
                 serde_json::to_string_pretty(&objs).unwrap() + "\n"
@@ -572,8 +580,11 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
     }
 }
 
-fn format_level_issues(levels: &[level::Level], genre: &str, room_cols: Option<u8>, rules: Option<&crate::rules::GameRules>) -> Vec<String> {
-    level::lint_levels_with_rules(levels, genre, room_cols, rules)
+fn format_level_issues(
+    levels: &[level::Level], genre: &str, room_cols: Option<u8>,
+    rules: Option<&crate::rules::GameRules>, mechanics: Option<&crate::mechanics::Mechanics>,
+) -> Vec<String> {
+    level::lint_campaign(levels, genre, room_cols, rules, mechanics)
         .into_iter()
         .map(|i| i.format_issue())
         .collect()

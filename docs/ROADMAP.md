@@ -19,6 +19,8 @@ makeNES is an agent-oriented compiler for authentic NES games. The agent authors
 
 ## P2 — Expressive GameSpec
 
+See the [supported choices and limits](wiki/GameSpec-Reference.md#native-mechanics), [schema](mechanics.schema.json) and [controller tests](../tests/support/mechanics.rs).
+
 - Introduce opt-in bounded definitions for abilities, enemy behaviors, interactions, objectives, animation, and boss phases.
 - Provide schemas, resource accounting, clear diagnostics and deterministic compilation into genre-specific data and assembly.
 - Keep existing genre defaults compatible. Avoid arbitrary user code, unbounded scripting, and AI-provider dependencies.

@@ -7,6 +7,10 @@
 
 .include "config.inc"           ; MIRRORING, NUM_LEVELS, optionally PRG_BANKS
 
+.ifndef ROUND_WINS
+ROUND_WINS = 2
+.endif
+
 .segment "HEADER"
 .ifdef MAPPER_30
     .byte "NES", $1A, PRG_BANKS, 0, ($E0 | MIRRORING), $18, 0, 0, 0, $09, 0, 0, 0, 0
@@ -598,6 +602,11 @@ build_hud:
     cpx #2
     bcc @w2
     sta hud_row2+6
+.if ROUND_WINS = 3
+    cpx #3
+    bcc @w2
+    sta hud_row2+8
+.endif
 @w2:
     ldx f_wins+1
     beq @rnd
@@ -606,6 +615,11 @@ build_hud:
     cpx #2
     bcc @rnd
     sta hud_row2+24
+.if ROUND_WINS = 3
+    cpx #3
+    bcc @rnd
+    sta hud_row2+22
+.endif
 @rnd:
     lda #'R'
     sta hud_row2+15
@@ -1811,10 +1825,10 @@ ko_frame:
     bne @wait
     ; Best-of-3 check
     lda f_wins
-    cmp #2
+    cmp #ROUND_WINS
     bcs @go_fin
     lda f_wins+1
-    cmp #2
+    cmp #ROUND_WINS
     bcs @go_fin
     inc fight_round
     jmp start_round
@@ -1831,7 +1845,7 @@ finish_frame:
     dec state_t
     bne @wait
     lda f_wins
-    cmp #2
+    cmp #ROUND_WINS
     bcs @won_match
     ; Player lost match -> return to title
     jmp goto_title

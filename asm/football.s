@@ -1475,12 +1475,20 @@ step_live:
     cmp #$FF
     bne @tn
     lda tmp+0
+.ifdef TACKLE_RADIUS
+    cmp #(256-TACKLE_RADIUS)
+.else
     cmp #$F6
+.endif
     bcc @tn
     jmp @chk_ty
 @dx_pos:
     lda tmp+0
+.ifdef TACKLE_RADIUS
+    cmp #(TACKLE_RADIUS+1)
+.else
     cmp #10
+.endif
     bcs @tn
 @chk_ty:
     lda act_y,x
@@ -1491,7 +1499,11 @@ step_live:
     clc
     adc #1
 @ty:
+.ifdef TACKLE_RADIUS
+    cmp #(TACKLE_RADIUS+1)
+.else
     cmp #12
+.endif
     bcs @tn
     ; Tackled!
     lda #PH_WHISTLE

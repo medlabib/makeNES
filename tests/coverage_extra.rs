@@ -2525,3 +2525,6 @@ fn shooter_retries_a_boss_when_the_enemy_table_is_full() {
     assert_eq!(result.status, "pass", "{result:?}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[path = "support/mechanics.rs"]
+mod mechanics;

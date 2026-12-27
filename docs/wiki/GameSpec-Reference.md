@@ -43,6 +43,7 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `cutscenes` | `CutsceneBeat[]` | Optional, up to 16 opening intro (`after_level: 0`) & between-level `ST_CUTSCENE` beats (`after_level` `0..=16`, `speaker`, `song`, `flag_set`, `text`) |
 | `endings` | `EndingVariant[]` | Optional, up to 8 conditional endings (`min_score_thousands`, `flag_req`, `text`) |
 | `rules` | `GameRules` | Optional physics, difficulty, pacing, and scoring knobs compiled into `config.inc` (`difficulty`, `lives`, `player_hp`, `win_score_thousands`, `gravity`, `jump_power`, `coyote_frames`, `jump_buffer_frames`, `speed_preset`, `fire_cooldown`, `total_laps`, `top_speed`, `fighter_hp`, `round_seconds`, `ai_skill`, `shot_clock`, `td_points`, `match_points`) |
+| `mechanics` | `Mechanics` | Optional [native mechanics](#native-mechanics) selected per genre. See the [JSON Schema](../mechanics.schema.json). |
 | `room_cols` | `u8` | Optional `1..=4` column count for 2D `top-down` room grids (`room_cols x N` rooms) |
 | `music` | `MusicSpec` | Optional 3-song (`main`, `alt`, `boss`) 64-step soundtrack + jingles |
 | `player.sprite` | `string` | `"cat"`, `"robot"`, `"frog"`, `"knight"`, `"ship"`, `"car"`, `"fighter"`, `"footballer"`, `"hooper"` (or override via `player.png`) |
@@ -56,7 +57,51 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `tile_budget` | `u16` | Max BG CHR tiles (`1..=256`) |
 | `sprite_budget` | `u8` | Peak visible OAM entries measured during emulator validation (`1..=64`, default `64`) |
 
-`player.abilities` is descriptive metadata for the agent. Actual moves are determined by the selected genre engine and `rules`. The first `enemies` entry selects basic enemy artwork and the first `collectibles` entry selects item artwork. Level symbols and the genre engine determine enemy behavior and placement.
+`player.abilities` is descriptive metadata for the agent. The selected engine, `rules` and `mechanics` determine the actual moves. The first `enemies` entry selects basic enemy artwork and the first `collectibles` entry selects item artwork. Level symbols place enemies. An optional behavior changes ordinary `E` spawns.
+
+## Native mechanics
+
+Add a top-level `mechanics` object to a GameSpec. Every member is optional. Omit it or use `{}` to keep the engine defaults. The compiler accepts a fixed set of choices, emits ca65 constants and spawn data, and rejects unknown mechanics and incompatible genre combinations. No script interpreter or network service runs during a build.
+
+Try [Sky Steps](../../examples/sky-steps.json) with [its level](../../examples/sky-steps.txt). Walk right past the locked exit, pick up both coins and enter the second exit. Press A a second time while airborne to reach the upper platforms.
+
+```sh
+cargo run -q -- level --spec examples/sky-steps.json --lint examples/sky-steps.txt
+cargo run -q -- build --spec examples/sky-steps.json --levels examples/sky-steps.txt -o sky.nes
+```
+
+| Genre | `ability` | `enemy_behavior` | `interaction` | `objective` |
+|---|---|---|---|---|
+| platformer | `"air_jump"` | `"flyer"`, `"jumper"` | `"heal_on_pickup"` | `{"collect":2}`, `"defeat_boss"` |
+| top-down | `"wide_slash"` | `"wisp"`, `"guard"` | `"heal_on_pickup"` | `{"collect":2}`, `"defeat_boss"` |
+| shmup | `"start_shield"` | `"diver"`, `"cruiser"` | `"drop_on_kill"` | `"defeat_boss"` |
+| racing | — | — | `{"boost_frames":50}` | — |
+| pseudo3d | — | — | `"traffic_stop"` | — |
+| football | — | — | `{"tackle_radius":8}` | — |
+| basketball | — | — | `{"contest_radius":24}` | — |
+| fighting | — | — | — | `{"round_wins":3}` |
+
+- `air_jump` grants one extra jump per landing on a fresh A press. The platformer linter estimates reach with the extra jump. `wide_slash` expands the hit test around the slash from 18 to 26 pixels on each axis. `start_shield` grants one shield at stage start.
+- Behavior choices map ordinary `E` spawns to the engine's flying or heavy enemy. Explicit `F`, `J`, `G` and `M` keep their original behavior.
+- An ordinary `o` pickup restores one HP up to initial HP in platformers or one life up to five in dungeons. `drop_on_kill` requests a power-up on every kill if the single drop slot is free.
+- Boost duration accepts 1–90 ticks. Traffic collisions set road speed to zero. Tackle and shot contest distances use inclusive pixels on both axes, 4–20 for tackles and 4–32 for contests. Fighting matches end at 1–3 round wins.
+- `collect` requires 1–99 ordinary pickups per stage attempt. The HUD shows the remaining count as C and two digits. Exits unlock at zero. The compiler checks the count on each map and rejects bosses, whose deaths would bypass the quota. Check playability with a replay since the count alone cannot prove reachability.
+- `defeat_boss` requires a final-stage `G`. Final platformer and dungeon exits stay locked until the boss dies and clears the stage. Shooters already hold the camera for a boss. Explicit objectives conflict with `rules.win_score_thousands`.
+
+Platformer, top-down and shmup also support the following fields inside `mechanics`.
+
+```json
+{
+  "animation": {"player_ticks": 4, "enemy_ticks": 8},
+  "boss_phases": [{"hp": 6, "attack_ticks": 48}, {"hp": 3, "attack_ticks": 16}]
+}
+```
+
+Both animation values are required together. Each selects a frame-counter bit (2, 4, 8, 16 or 32 ticks per pose) for existing two-frame sprites. Movement and invulnerability timing are independent.
+
+Use up to three phases in strictly descending HP order. The first sets initial HP (1–6, or 1–8 for shmup) and the first attack delay. Every reload uses the phase for current HP. In the example, the next cooldown is 16 ticks at 3 HP or below. Delays accept 12–120 boss updates. Dungeon enemies update on alternate gameplay frames in the current room. Phases require a boss somewhere in the campaign. With phases or a boss objective, each stage can have at most one boss. A platformer boss takes the last entity slot if all six are occupied.
+
+CLI and MCP builds with mechanics report `mechanics_usage`. The additional zero-page cost is one byte each for air jump and collection. Collection uses three HUD sprites. The cooldown table takes one ROM byte per initial HP, up to eight. `linked_segment_bytes` reports whole linked segment sizes from ld65, including the generated engine code. Use the linker and emulator checks for final fit, lag and sprites per scanline. The [schema](../mechanics.schema.json) describes the object shape and numeric limits. The compiler also validates genre, rules, phase order and level contents.
 
 ## Sports match objectives
 
