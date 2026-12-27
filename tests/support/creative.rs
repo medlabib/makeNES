@@ -85,9 +85,10 @@ fn compact_tracker_patterns_compile_to_identical_native_tables() {
     short.lead[1]="C4".into();
     short.harm[15]="E4".into();
     short.drum[7]="K".into();
+    let expand = |track: &[String]| track.iter().cycle().take(64).cloned().collect();
     let expanded = music::SongSpec {
-        tempo:8,lead:short.lead.repeat(8),harm:short.harm.repeat(4),
-        bass:short.bass.repeat(2),drum:short.drum.repeat(8),
+        tempo:8,lead:expand(&short.lead),harm:expand(&short.harm),
+        bass:expand(&short.bass),drum:expand(&short.drum),
     };
     let compiled = music::compile_song(&short,"test").unwrap();
     assert_eq!(compiled,music::compile_song(&expanded,"test").unwrap());
