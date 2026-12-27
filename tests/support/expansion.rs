@@ -6,6 +6,11 @@ fn uxrom_cartridge_profile_and_compatibility() {
     for idea in ["cat platformer uxrom", "cat platformer mapper2", "cat platformer mapper 2"] {
         assert_eq!(spec::plan(idea, Some(1)).mapper, "uxrom");
     }
+    let sports = spec::plan("football uxrom", Some(1));
+    assert_eq!(sports.mapper, "uxrom");
+    assert!(!sports.player.abilities.iter().any(|ability| ability == "dmc"));
+    assert!(!sports.notes.iter().any(|note| note.starts_with("selected MMC3")));
+    assert!(sports.notes.iter().any(|note| note.contains("selected UxROM")));
     assert_eq!(spec::plan("pseudo3d highway uxrom", Some(1)).mapper, "mmc3");
     let mut invalid = spec::plan("pseudo3d highway", Some(1));
     invalid.mapper = "uxrom".into();
