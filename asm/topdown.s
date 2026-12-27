@@ -1193,7 +1193,14 @@ draw_title_sprite:
     sta oam_i
     lda #120
     sta tmp
+    lda state
+    cmp #ST_END
+    bne @y_title
+    lda #176
+    jmp @y_ok
+@y_title:
     lda #112
+@y_ok:
     sta tmp+1
     lda frame
     and #16

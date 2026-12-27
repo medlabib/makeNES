@@ -707,6 +707,7 @@ screen_common:
     sta play_scroll_y
     sta play_nt_bit
     sta s0_active
+    sta hud_dirty
     jsr hide_sprites
     jmp ppu_on
 

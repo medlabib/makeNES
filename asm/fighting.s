@@ -811,6 +811,7 @@ screen_common:
     lda #0
     sta cam_lo
     sta cam_hi
+    sta hud_dirty
     jsr hide_sprites
     jmp ppu_on
 

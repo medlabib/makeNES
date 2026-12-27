@@ -717,6 +717,7 @@ screen_common:
     sta cam_lo
     sta cam_hi
     sta irq_active
+    sta hud_dirty
     jsr mmc3_dis_irq
     jsr hide_sprites
     jmp ppu_on

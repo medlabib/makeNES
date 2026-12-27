@@ -534,6 +534,9 @@ goto_title:
 
 draw_title_sprite:
     jsr hide_sprites
+    lda state
+    cmp #ST_TITLE
+    bne @done
     lda two_player
     beq @one
     lda #120
@@ -548,6 +551,7 @@ draw_title_sprite:
     sta oam+2
     lda #72
     sta oam+3
+@done:
     rts
 
 show_message:
@@ -627,6 +631,7 @@ screen_common:
     sta play_scroll_y
     sta play_nt_bit
     sta s0_active
+    sta hud_dirty
     jsr hide_sprites
     jmp ppu_on
 

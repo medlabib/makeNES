@@ -604,3 +604,50 @@ fn check_story_flag_preserves_zero_flag_for_index_zero_and_nonzero() {
         "expect": {"state_in": [5], "max_lag": 0, "max_sprites": 8}
     }));
 }
+
+#[test]
+fn ending_screens_clear_pending_hud_and_cursor_and_avoid_score_overlap() {
+    // 1. Basketball ending must clear pending hud_dirty and keep OAM sprite 0 hidden ($FE).
+    let mut bb = game("basketball", json!({}));
+    bb.levels = 1;
+    bb.cutscenes.clear();
+    bb.rules = Some(makenes::rules::GameRules { match_points: Some(2), ..Default::default() });
+    let built_bb = build::build_rom(&bb, None, None).unwrap();
+    play(&built_bb, json!({
+        "frames": 320,
+        "inputs": [
+            {"from": 15, "to": 20, "buttons": ["start"]},
+            {"from": 35, "to": 120, "buttons": ["right"]},
+            {"from": 125, "to": 135, "buttons": ["b"]},
+            {"from": 148, "to": 215, "buttons": ["right", "up"]},
+            {"from": 225, "to": 238, "buttons": ["a"]}
+        ],
+        "assertions": [
+            {"frame": 300, "symbol": "state", "equals": 5},
+            {"frame": 300, "symbol": "hud_dirty", "equals": 0},
+            {"frame": 300, "symbol": "oam", "equals": 255}
+        ],
+        "expect": {"state_in": [5], "max_lag": 0, "max_sprites": 8}
+    }));
+
+    // 2. Top-down ending must place celebration sprite at y=176 (below PRESS START), not y=112 (over SCORE).
+    let mut td = game("topdown", json!({}));
+    td.levels = 1;
+    td.cutscenes.clear();
+    let mut stage = level::Level { grid: vec![[0; level::ROWS]; 16], start: (3, 7), ents: vec![] };
+    stage.grid[5][7] = makenes::art::TD_EXIT;
+    let built_td = build::build_rom(&td, Some(vec![stage]), None).unwrap();
+    play(&built_td, json!({
+        "frames": 90,
+        "inputs": [
+            {"from": 15, "to": 20, "buttons": ["start"]},
+            {"from": 35, "to": 70, "buttons": ["right"]}
+        ],
+        "assertions": [
+            {"frame": 80, "symbol": "state", "equals": 6},
+            {"frame": 80, "symbol": "oam", "equals": 175}
+        ],
+        "expect": {"state_in": [6], "max_lag": 0, "max_sprites": 8}
+    }));
+}
+
