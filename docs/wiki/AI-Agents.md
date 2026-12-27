@@ -83,5 +83,5 @@ Copy or symlink `skills/*` into your agent's skills directory (for example `~/.c
 
 ## MCP Tools
 
-See [MCP Server](MCP-Server.md) for tool schemas and sandboxing rules.
+See [MCP Server](MCP-Server.md) for versioned local installation, official MCP Registry metadata, tool schemas and sandboxing rules.
 

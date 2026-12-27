@@ -19,6 +19,10 @@ The bundled `tetanes-core` 1.0.0 WebAssembly core (`nes-emulator.js` + `nes-emul
 - Mapper 4 (`MMC3` — scanline IRQs, 1 KB / 2 KB CHR swaps, DMC audio, SRAM)
 - Mapper 30 (`UNROM 512` / NES 2.0 — 32 KB CHR-RAM, PRG banking, mirroring, flash save)
 
+## Showcase gallery
+
+[`showcase.html`](showcase.html) is a static companion to the playable cartridge shelf. Pages copies the existing game screenshots into `showcase/` and builds the ROM collection from source. The gallery links each game to the native player, its source and the downloadable ROM; it does not claim that the live Pages build is campaign-verified.
+
 ## Local Preview
 
 ```bash

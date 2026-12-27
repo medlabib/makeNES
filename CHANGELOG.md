@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+### Distribution
+
+- Publish a versioned collection of all ten showcase cartridges only after strict campaign verification and identical second builds. A deliberate version change in `release-request.json` on `main` or an explicit version tag requests a release; ordinary pushes remain artifact-only.
+- Register the local stdio MCP server using release-matched metadata and GitHub OIDC after the verified release. Keep installation from a source checkout and do not advertise a remote endpoint or an unbuilt package.
+- Add a browser showcase gallery with existing gameplay screenshots, source links, individual ROM downloads and a separate link to versioned release evidence.
+
 ### Stage-level creative direction (P7)
 
 - Add optional per-stage NES palette banks, soundtrack cues and ordinary enemy behaviors. Existing themes, explicit enemy markers and boss music keep their previous behavior when no override applies.

@@ -4,9 +4,20 @@ The makeNES MCP server lets coding agents build, inspect and playtest NES ROMs t
 
 ## Starting the Server
 
+The official MCP Registry metadata in [`server.json`](../../server.json) identifies `io.github.medlabib/makenes`. It describes a local, manually installed stdio server, not a hosted endpoint or a published package. The registry points to these instructions for the corresponding tagged source.
+
+Clone the repository, check out the release tag matching the registry version, then install the pinned Rust toolchain and cc65. Mesen 2.1.1 is needed for strict runtime validation and previews; see [Getting Started](Getting-Started.md). For example, for version 0.2.0:
+
 ```bash
-cargo run -- mcp --root /path/to/workspace
+git clone https://github.com/medlabib/makeNES.git
+cd makeNES
+git checkout v0.2.0
+./scripts/setup.sh
+cargo build --locked --release
+cargo run --locked --quiet -- mcp --root /path/to/workspace
 ```
+
+Keep the source checkout, including `asm/`. Run the server from that checkout or use an absolute `--manifest-path` to its `Cargo.toml`. The selected `--root` is the game workspace, not a network service. [AI Agents](AI-Agents.md) documents client configuration. Release CI publishes matching registry metadata only after the verified GitHub release; it uses GitHub OIDC rather than a stored publisher token.
 
 All file arguments go through `resolve_in_root`: paths escaping `--root`, containing NUL bytes, or writing through symlinks are rejected. Input lines are capped at `1 MiB`.
 

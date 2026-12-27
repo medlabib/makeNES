@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>makeNES — Native NES Showcase</title>
+  <meta name="description" content="Play nine original NES showcase games across eight native 6502 engines and four cartridge mappers. Download ROMs and inspect the makeNES source and verification evidence.">
+  <link rel="canonical" href="https://medlabib.github.io/makeNES/showcase.html">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: dark; --bg:#0b0c12; --surface:#141620; --border:#2c3146; --text:#e8eaf2; --muted:#a5aec5; --accent:#ff6977; --ok:#3dff9a; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--text); background:var(--bg); font: 1rem/1.55 system-ui, sans-serif; }
+    .wrap { max-width: 1060px; margin:auto; padding:24px 18px 40px; }
+    header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--border); padding-bottom:16px; }
+    .brand { font-weight:800; letter-spacing:2px; color:var(--accent); font-size:1.3rem; }
+    nav,.links { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+    a { color:var(--text); text-underline-offset:4px; }
+    a:hover, a:focus-visible { color:var(--ok); }
+    a:focus-visible { outline:2px solid var(--ok); outline-offset:4px; }
+    h1 { font-size:clamp(2rem, 6vw, 3.15rem); line-height:1.1; margin:30px 0 10px; letter-spacing:-.035em; }
+    .intro { max-width:68ch; color:var(--muted); }
+    .downloads { display:flex; flex-wrap:wrap; gap:12px 20px; padding:16px 0 8px; align-items:center; }
+    .evidence { border-left:3px solid var(--ok); padding:3px 0 3px 12px; color:var(--muted); font-size:.9rem; max-width:75ch; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:18px; margin-top:26px; }
+    .game { border:1px solid var(--border); border-radius:10px; background:var(--surface); overflow:hidden; display:flex; flex-direction:column; }
+    .game img { display:block; width:100%; height:auto; aspect-ratio:256/240; object-fit:contain; background:#000; image-rendering:pixelated; }
+    .game-body { padding:16px; display:flex; flex-direction:column; flex:1; }
+    h2 { margin:0; line-height:1.25; font-size:1.25rem; }
+    .mapper { color:var(--ok); font: .82rem/1.4 ui-monospace,monospace; margin:7px 0; }
+    .game-body p:not(.mapper) { color:var(--muted); margin:8px 0 14px; font-size:.92rem; }
+    .links { margin-top:auto; font-size:.9rem; }
+    .play { background:#9d2532; color:white; border:1px solid #cf4553; border-radius:6px; padding:7px 17px; font-weight:700; text-decoration:none; }
+    .variant { padding-top:8px; border-top:1px solid var(--border); }
+    footer { border-top:1px solid var(--border); margin-top:30px; padding-top:16px; color:var(--muted); font-size:.9rem; }
+    @media (max-width:480px) { .wrap { padding:16px 12px 30px; } header { align-items:flex-start; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header><a class="brand" href="index.html">makeNES</a><nav aria-label="Site navigation"><a href="index.html">Browser player</a><a href="https://github.com/medlabib/makeNES">Source &amp; docs</a><a href="https://github.com/medlabib/makeNES/releases/latest">Releases</a></nav></header>
+    <main>
+      <h1>Native NES showcase</h1>
+      <p class="intro">Nine authored games, eight native 6502 engines, and a second Starlight Paws cartridge for UxROM. Each game is built from its GameSpec, levels, art and music by the deterministic makeNES toolchain.</p>
+      <div class="downloads"><a class="play" href="roms/makeNES_showcase_roms.zip" download>Download Pages collection</a><a href="roms/SHA256SUMS.txt">Checksums</a><a href="roms/manifest.json">Build manifest</a><a href="https://github.com/medlabib/makeNES/releases/latest">Versioned release and evidence</a></div>
+      <p class="evidence">The Pages collection is build-only. Versioned verified releases are produced separately using byte-identical rebuilds and strict Mesen 2 campaign replays. Screenshots are repository snapshots, not new validation reports. Physical hardware testing is separate.</p>
+      <div class="grid">
+      <article class="game">
+        <img src="showcase/starlight_paws.png" width="256" height="240" loading="lazy" alt="Starlight Paws gameplay screenshot">
+        <div class="game-body">
+          <h2>Starlight Paws</h2>
+          <p class="mapper">Platformer · UNROM 512</p>
+          <p>Explore five biomes with checkpoints, moving platforms and a final boss.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/starlight_paws.nes">Play</a><a href="roms/starlight_paws.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/starlight_paws">Source</a></div>
+          <p class="variant">UxROM variant: <a href="index.html?rom=roms/starlight_paws_uxrom.nes">play</a> · <a href="roms/starlight_paws_uxrom.nes" download>ROM</a></p>
+        </div>
+      </article>
+      <article class="game">
+        <img src="showcase/moonbound.png" width="256" height="240" loading="lazy" alt="Moonbound gameplay screenshot">
+        <div class="game-body">
+          <h2>Moonbound</h2>
+          <p class="mapper">Platformer · MMC3</p>
+          <p>Air jumps, healing pickups and a phased boss across three stages.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/moonbound.nes">Play</a><a href="roms/moonbound.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/moonbound">Source</a></div>
+        </div>
+      </article>
+      <article class="game">
+        <img src="showcase/crypt_of_embers.png" width="256" height="240" loading="lazy" alt="Crypt of Embers gameplay screenshot">
+        <div class="game-body">
+          <h2>Crypt of Embers</h2>
+          <p class="mapper">Top-down adventure · UNROM 512</p>
+          <p>Explore three dungeons, find keys, speak with NPCs and defeat the Ember Crypt Lord.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/crypt_of_embers.nes">Play</a><a href="roms/crypt_of_embers.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/crypt_of_embers">Source</a></div>
+        </div>
+      </article>
+      <article class="game">
+        <img src="showcase/solar_drift.png" width="256" height="240" loading="lazy" alt="Solar Drift gameplay screenshot">
+        <div class="game-body">
+          <h2>Solar Drift</h2>
+          <p class="mapper">Shoot ’em up · NROM</p>
+          <p>Fight through three stages with weapon upgrades and shields.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/solar_drift.nes">Play</a><a href="roms/solar_drift.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/solar_drift">Source</a></div>
+        </div>
+      </article>
+      <article class="game">
+        <img src="showcase/turbo_drift.png" width="256" height="240" loading="lazy" alt="Turbo Drift gameplay screenshot">
+        <div class="game-body">
+          <h2>Turbo Drift</h2>
+          <p class="mapper">Top-down racing · UNROM 512</p>
+          <p>Four circuits, drift, boosts, oil and CPU or two-player competition.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/turbo_drift.nes">Play</a><a href="roms/turbo_drift.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/turbo_drift">Source</a></div>
+        </div>
+      </article>
+      <article class="game">
+        <img src="showcase/iron_fist_dojo.png" width="256" height="240" loading="lazy" alt="Iron Fist Dojo gameplay screenshot">
+        <div class="game-body">
+          <h2>Iron Fist Dojo</h2>
+          <p class="mapper">Fighting · MMC3</p>
+          <p>Three arenas, fireballs, live CHR swaps and CPU or two-player matches.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/iron_fist_dojo.nes">Play</a><a href="roms/iron_fist_dojo.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/iron_fist_dojo">Source</a></div>
+        </div>
+      </article>
+      <article class="game">
+        <img src="showcase/neon_horizon.png" width="256" height="240" loading="lazy" alt="Neon Horizon gameplay screenshot">
+        <div class="game-body">
+          <h2>Neon Horizon</h2>
+          <p class="mapper">Pseudo-3D racing · MMC3</p>
+          <p>Three highways with scanline IRQ road curves and depth-scaled cars.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/neon_horizon.nes">Play</a><a href="roms/neon_horizon.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/neon_horizon">Source</a></div>
+        </div>
+      </article>
+      <article class="game">
+        <img src="showcase/gridiron_blitz.png" width="256" height="240" loading="lazy" alt="Gridiron Blitz gameplay screenshot">
+        <div class="game-body">
+          <h2>Gridiron Blitz</h2>
+          <p class="mapper">Football · MMC3</p>
+          <p>Three football matches with play-calling and possession changes.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/gridiron_blitz.nes">Play</a><a href="roms/gridiron_blitz.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/gridiron_blitz">Source</a></div>
+        </div>
+      </article>
+      <article class="game">
+        <img src="showcase/hoop_dynasty.png" width="256" height="240" loading="lazy" alt="Hoop Dynasty gameplay screenshot">
+        <div class="game-body">
+          <h2>Hoop Dynasty</h2>
+          <p class="mapper">Basketball · MMC3</p>
+          <p>Three courts, shot timing, passing and CPU or two-player competition.</p>
+          <div class="links"><a class="play" href="index.html?rom=roms/hoop_dynasty.nes">Play</a><a href="roms/hoop_dynasty.nes" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/main/games/hoop_dynasty">Source</a></div>
+        </div>
+      </article>
+      </div>
+    </main>
+    <footer>MIT-licensed toolchain · <a href="https://github.com/medlabib/makeNES/blob/main/docs/HARDWARE.md">Hardware and testing guide</a> · <a href="https://github.com/medlabib/makeNES/blob/main/docs/wiki/MCP-Server.md">Local MCP server</a></footer>
+  </div>
+</body>
+</html>

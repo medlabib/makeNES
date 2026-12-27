@@ -43,7 +43,12 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf _site && mkdir -p _site/roms
-          cp web/index.html web/nes-emulator.js web/nes-emulator_bg.wasm web/favicon.svg _site/
+          cp web/index.html web/showcase.html web/nes-emulator.js web/nes-emulator_bg.wasm web/favicon.svg _site/
+          mkdir -p _site/showcase
+          for screenshot in games/*/screenshot.png; do
+            game=$(basename "$(dirname "$screenshot")")
+            cp "$screenshot" "_site/showcase/$game.png"
+          done
           touch _site/.nojekyll
 
           python3 scripts/build_showcases.py --output _site/roms

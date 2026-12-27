@@ -26,7 +26,7 @@
   </a>
 </p>
 
-[Play Online](https://medlabib.github.io/makeNES/) · [Wiki](docs/wiki/Home.md) · [Getting Started](docs/wiki/Getting-Started.md) · [AI Agents](docs/wiki/AI-Agents.md) · [CLI Reference](docs/wiki/CLI-Reference.md) · [Pixel-Art Pipeline](docs/wiki/Pixel-Art-Pipeline.md) · [Genre & Story Analysis](docs/GENRE_AND_STORY_ANALYSIS.md) · [Hardware Guide](docs/HARDWARE.md) · [Contributing](CONTRIBUTING.md)
+[Play Online](https://medlabib.github.io/makeNES/) · [Showcase](https://medlabib.github.io/makeNES/showcase.html) · [Releases](https://github.com/medlabib/makeNES/releases/latest) · [Wiki](docs/wiki/Home.md) · [Getting Started](docs/wiki/Getting-Started.md) · [AI Agents](docs/wiki/AI-Agents.md) · [CLI Reference](docs/wiki/CLI-Reference.md) · [Pixel-Art Pipeline](docs/wiki/Pixel-Art-Pipeline.md) · [Genre & Story Analysis](docs/GENRE_AND_STORY_ANALYSIS.md) · [Hardware Guide](docs/HARDWARE.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -105,7 +105,7 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 
 Nine authored games cover all eight engines. Each has its own assets, music, levels or generated stage definitions, and controller replays.
 
-Play all nine games, plus the [Starlight Paws UxROM cartridge variant](https://medlabib.github.io/makeNES/?rom=roms/starlight_paws_uxrom.nes), in [the browser player](https://medlabib.github.io/makeNES/). Download individual ROMs or the [complete ZIP](https://medlabib.github.io/makeNES/roms/makeNES_showcase_roms.zip), with [SHA-256 checksums](https://medlabib.github.io/makeNES/roms/SHA256SUMS.txt) and [build manifest](https://medlabib.github.io/makeNES/roms/manifest.json). The Pages collection is labeled `build_only`. The [release workflow](https://github.com/medlabib/makeNES/actions/workflows/release.yml) builds all ten ROMs twice and verifies their entire campaigns with Mesen. Only explicit version tags publish them to [GitHub Releases](https://github.com/medlabib/makeNES/releases). ROM binaries are not committed to git.
+Play all nine games, plus the [Starlight Paws UxROM cartridge variant](https://medlabib.github.io/makeNES/?rom=roms/starlight_paws_uxrom.nes), in [the browser player](https://medlabib.github.io/makeNES/). Download individual ROMs or the [complete ZIP](https://medlabib.github.io/makeNES/roms/makeNES_showcase_roms.zip), with [SHA-256 checksums](https://medlabib.github.io/makeNES/roms/SHA256SUMS.txt) and [build manifest](https://medlabib.github.io/makeNES/roms/manifest.json). The Pages collection is labeled `build_only`. The [release workflow](https://github.com/medlabib/makeNES/actions/workflows/release.yml) builds all ten ROMs twice and verifies their entire campaigns with Mesen. [Versioned releases](https://github.com/medlabib/makeNES/releases/latest) are published only for an explicit version tag or a deliberate version change in `release-request.json`. ROM binaries are not committed to git. The [showcase gallery](https://medlabib.github.io/makeNES/showcase.html) links each game, its source and the release collection.
 
 MMC3 ROMs use a checksummed battery-backed stage checkpoint. On the title screen, press **START** for a new campaign or **B** to continue a valid unfinished campaign (the prompt appears only when a checkpoint is available). The current stage, high score and story flags persist; the resumed stage starts a fresh attempt with default lives, score and match state. NROM, UxROM and UNROM 512 do not use this battery-save path.
 
