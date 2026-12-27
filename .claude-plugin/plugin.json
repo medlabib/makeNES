@@ -1,7 +1,7 @@
 {
   "name": "makenes",
   "displayName": "makeNES",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Deterministic NES ROM compiler, validator, pixel-art pipeline, and 8 NES craft skills (platformer, top-down, shmup, pixel art, music, storytelling, game logic, arcade genres).",
   "author": {
     "name": "medlabib",
