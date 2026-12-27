@@ -5,7 +5,7 @@ Static WebAssembly NES player deployed to GitHub Pages via [`.github/workflows/p
 ## Features
 
 - Direct ROM launching via `?rom=<url>` (relative, `http:`, or `https:`), file picker, drag-and-drop, or one-click showcase cartridges (`roms/manifest.json`).
-- Reads iNES 1.0 and NES 2.0 cartridges, including nine makeNES games plus the UxROM Starlight Paws variant (`nrom`, `uxrom`, `mmc3`, and `unrom512` / Mapper 30 with 32 KB CHR-RAM).
+- Reads iNES 1.0 and NES 2.0 cartridges, including the makeNES showcase games plus the UxROM Starlight Paws variant (`nrom`, `uxrom`, `mmc3`, and `unrom512` / Mapper 30 with 32 KB CHR-RAM).
 - Native `256×240` pixel-art rendering (`image-rendering: pixelated`), fixed-timestep 60.0988 Hz pacing, and inline WebAudio `AudioWorklet` playback.
 - Keyboard controls (`WASD` or Arrow keys, `J`/`Z` = B, `K`/`X` = A, `Space`/`Shift` = Select, `Enter` = Start, `P` = Pause) plus multi-touch on-screen buttons, `Mute`, `Pause`, hard `Reset`, `Scanlines` toggle, and `Fullscreen`.
 
@@ -21,7 +21,7 @@ The bundled `tetanes-core` 1.0.0 WebAssembly core (`nes-emulator.js` + `nes-emul
 
 ## Showcase gallery
 
-[`showcase.html`](showcase.html) is a static companion to the playable cartridge shelf. Pages copies the existing game screenshots into `showcase/` and builds the ROM collection from source. The gallery links each game to the native player, its source and the downloadable ROM; it does not claim that the live Pages build is campaign-verified.
+[`showcase.html`](showcase.html) is a static companion to the playable cartridge shelf. Pages copies the existing game screenshots into `showcase/`, builds the ROM collection from source, then renders the static gallery from that exact manifest using `scripts/build_showcase_page.py`. New cartridges appear automatically; a missing screenshot has a text fallback. The gallery links each game to the native player, its source and the downloadable ROM; it does not claim that the live Pages build is campaign-verified.
 
 ## Local Preview
 
