@@ -1,87 +1,471 @@
 {
   "frames": 1700,
   "inputs": [
-    {"from": 15, "to": 20, "buttons": ["start"]},
-    {"from": 35, "to": 77, "buttons": ["right"]},
-    {"from": 90, "to": 228, "buttons": ["down"]},
-    {"from": 240, "to": 300, "buttons": ["right"]},
-    {"from": 305, "to": 328, "buttons": ["right", "down"]},
-    {"from": 330, "to": 440, "buttons": ["right"]},
-    {"from": 515, "to": 520, "buttons": ["start"]},
-    {"from": 535, "to": 577, "buttons": ["right"]},
-    {"from": 590, "to": 728, "buttons": ["down"]},
-    {"from": 740, "to": 800, "buttons": ["right"]},
-    {"from": 805, "to": 828, "buttons": ["right", "down"]},
-    {"from": 830, "to": 940, "buttons": ["right"]},
-    {"from": 1015, "to": 1020, "buttons": ["start"]},
-    {"from": 1035, "to": 1077, "buttons": ["right"]},
-    {"from": 1090, "to": 1228, "buttons": ["down"]},
-    {"from": 1240, "to": 1300, "buttons": ["right"]},
-    {"from": 1305, "to": 1328, "buttons": ["right", "down"]},
-    {"from": 1330, "to": 1386, "buttons": ["right"]},
-    {"from": 1400, "to": 1402, "buttons": ["a"]},
-    {"from": 1410, "to": 1412, "buttons": ["a"]},
-    {"from": 1420, "to": 1422, "buttons": ["a"]},
-    {"from": 1430, "to": 1432, "buttons": ["a"]},
-    {"from": 1440, "to": 1442, "buttons": ["a"]},
-    {"from": 1450, "to": 1452, "buttons": ["a"]},
-    {"from": 1460, "to": 1462, "buttons": ["a"]},
-    {"from": 1470, "to": 1472, "buttons": ["a"]},
-    {"from": 1480, "to": 1482, "buttons": ["a"]},
-    {"from": 1490, "to": 1492, "buttons": ["a"]},
-    {"from": 1500, "to": 1502, "buttons": ["a"]},
-    {"from": 1510, "to": 1512, "buttons": ["a"]},
-    {"from": 1520, "to": 1522, "buttons": ["a"]},
-    {"from": 1530, "to": 1532, "buttons": ["a"]},
-    {"from": 1540, "to": 1542, "buttons": ["a"]},
-    {"from": 1550, "to": 1552, "buttons": ["a"]},
-    {"from": 1560, "to": 1562, "buttons": ["a"]},
-    {"from": 1570, "to": 1572, "buttons": ["a"]},
-    {"from": 1580, "to": 1582, "buttons": ["a"]},
-    {"from": 1590, "to": 1592, "buttons": ["a"]},
-    {"from": 1600, "to": 1602, "buttons": ["a"]},
-    {"from": 1610, "to": 1612, "buttons": ["a"]},
-    {"from": 1620, "to": 1622, "buttons": ["a"]}
+    {
+      "from": 15,
+      "to": 20,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 35,
+      "to": 77,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 90,
+      "to": 228,
+      "buttons": [
+        "down"
+      ]
+    },
+    {
+      "from": 240,
+      "to": 300,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 305,
+      "to": 328,
+      "buttons": [
+        "right",
+        "down"
+      ]
+    },
+    {
+      "from": 330,
+      "to": 440,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 515,
+      "to": 520,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 535,
+      "to": 577,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 590,
+      "to": 728,
+      "buttons": [
+        "down"
+      ]
+    },
+    {
+      "from": 740,
+      "to": 800,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 805,
+      "to": 828,
+      "buttons": [
+        "right",
+        "down"
+      ]
+    },
+    {
+      "from": 830,
+      "to": 940,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1015,
+      "to": 1020,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 1035,
+      "to": 1077,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1090,
+      "to": 1228,
+      "buttons": [
+        "down"
+      ]
+    },
+    {
+      "from": 1240,
+      "to": 1300,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1305,
+      "to": 1328,
+      "buttons": [
+        "right",
+        "down"
+      ]
+    },
+    {
+      "from": 1330,
+      "to": 1386,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 1400,
+      "to": 1402,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1410,
+      "to": 1412,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1420,
+      "to": 1422,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1430,
+      "to": 1432,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1440,
+      "to": 1442,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1450,
+      "to": 1452,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1460,
+      "to": 1462,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1470,
+      "to": 1472,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1480,
+      "to": 1482,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1490,
+      "to": 1492,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1500,
+      "to": 1502,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1510,
+      "to": 1512,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1520,
+      "to": 1522,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1530,
+      "to": 1532,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1540,
+      "to": 1542,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1550,
+      "to": 1552,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1560,
+      "to": 1562,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1570,
+      "to": 1572,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1580,
+      "to": 1582,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1590,
+      "to": 1592,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1600,
+      "to": 1602,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1610,
+      "to": 1612,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 1620,
+      "to": 1622,
+      "buttons": [
+        "a"
+      ]
+    }
   ],
   "assertions": [
-    {"frame": 32, "symbol": "state", "equals": 1},
-    {"frame": 32, "symbol": "level", "equals": 0},
-    {"frame": 235, "symbol": "room", "equals": 2},
-    {"frame": 378, "symbol": "room", "equals": 3},
-    {"frame": 475, "symbol": "level", "equals": 1},
-    {"frame": 475, "symbol": "state", "equals": 3},
-    {"frame": 532, "symbol": "state", "equals": 1},
-    {"frame": 532, "symbol": "level", "equals": 1},
-    {"frame": 735, "symbol": "room", "equals": 2},
-    {"frame": 878, "symbol": "room", "equals": 3},
-    {"frame": 975, "symbol": "level", "equals": 2},
-    {"frame": 975, "symbol": "state", "equals": 3},
-    {"frame": 1032, "symbol": "state", "equals": 1},
-    {"frame": 1032, "symbol": "level", "equals": 2},
-    {"frame": 1235, "symbol": "room", "equals": 2},
-    {"frame": 1378, "symbol": "room", "equals": 3},
-    {"frame": 1032, "symbol": "boss_idx", "equals": 6},
-    {"frame": 1385, "symbol": "cur_song", "equals": 2},
-    {"frame": 1390, "symbol": "kill_cnt", "equals": 0},
-    {"frame": 1660, "symbol": "kill_cnt", "equals": 1},
-    {"frame": 1660, "symbol": "level", "equals": 3},
-    {"frame": 1660, "symbol": "state", "equals": 6}
+    {
+      "frame": 32,
+      "symbol": "state",
+      "equals": 1
+    },
+    {
+      "frame": 32,
+      "symbol": "level",
+      "equals": 0
+    },
+    {
+      "frame": 235,
+      "symbol": "room",
+      "equals": 2
+    },
+    {
+      "frame": 378,
+      "symbol": "room",
+      "equals": 3
+    },
+    {
+      "frame": 475,
+      "symbol": "level",
+      "equals": 1
+    },
+    {
+      "frame": 475,
+      "symbol": "state",
+      "equals": 7
+    },
+    {
+      "frame": 532,
+      "symbol": "state",
+      "equals": 1
+    },
+    {
+      "frame": 532,
+      "symbol": "level",
+      "equals": 1
+    },
+    {
+      "frame": 735,
+      "symbol": "room",
+      "equals": 2
+    },
+    {
+      "frame": 878,
+      "symbol": "room",
+      "equals": 3
+    },
+    {
+      "frame": 975,
+      "symbol": "level",
+      "equals": 2
+    },
+    {
+      "frame": 975,
+      "symbol": "state",
+      "equals": 7
+    },
+    {
+      "frame": 1032,
+      "symbol": "state",
+      "equals": 1
+    },
+    {
+      "frame": 1032,
+      "symbol": "level",
+      "equals": 2
+    },
+    {
+      "frame": 1235,
+      "symbol": "room",
+      "equals": 2
+    },
+    {
+      "frame": 1378,
+      "symbol": "room",
+      "equals": 3
+    },
+    {
+      "frame": 1032,
+      "symbol": "boss_idx",
+      "equals": 6
+    },
+    {
+      "frame": 1385,
+      "symbol": "cur_song",
+      "equals": 2
+    },
+    {
+      "frame": 1390,
+      "symbol": "kill_cnt",
+      "equals": 0
+    },
+    {
+      "frame": 1660,
+      "symbol": "kill_cnt",
+      "equals": 1
+    },
+    {
+      "frame": 1660,
+      "symbol": "level",
+      "equals": 3
+    },
+    {
+      "frame": 1660,
+      "symbol": "state",
+      "equals": 6
+    },
+    {
+      "frame": 975,
+      "symbol": "story_flags",
+      "equals": 2
+    }
   ],
   "watch": [
-    {"frame": 235, "symbol": "py"},
-    {"frame": 329, "symbol": "px_lo"},
-    {"frame": 329, "symbol": "py"},
-    {"frame": 735, "symbol": "py"},
-    {"frame": 829, "symbol": "px_lo"},
-    {"frame": 829, "symbol": "py"},
-    {"frame": 1235, "symbol": "py"},
-    {"frame": 1329, "symbol": "px_lo"},
-    {"frame": 1329, "symbol": "py"},
-    {"frame": 1390, "symbol": "px_lo"},
-    {"frame": 1390, "symbol": "py"},
-    {"frame": 1390, "symbol": "lives"},
-    {"frame": 1520, "symbol": "lives"},
-    {"frame": 1520, "symbol": "kill_cnt"}
+    {
+      "frame": 235,
+      "symbol": "py"
+    },
+    {
+      "frame": 329,
+      "symbol": "px_lo"
+    },
+    {
+      "frame": 329,
+      "symbol": "py"
+    },
+    {
+      "frame": 735,
+      "symbol": "py"
+    },
+    {
+      "frame": 829,
+      "symbol": "px_lo"
+    },
+    {
+      "frame": 829,
+      "symbol": "py"
+    },
+    {
+      "frame": 1235,
+      "symbol": "py"
+    },
+    {
+      "frame": 1329,
+      "symbol": "px_lo"
+    },
+    {
+      "frame": 1329,
+      "symbol": "py"
+    },
+    {
+      "frame": 1390,
+      "symbol": "px_lo"
+    },
+    {
+      "frame": 1390,
+      "symbol": "py"
+    },
+    {
+      "frame": 1390,
+      "symbol": "lives"
+    },
+    {
+      "frame": 1520,
+      "symbol": "lives"
+    },
+    {
+      "frame": 1520,
+      "symbol": "kill_cnt"
+    }
   ],
   "expect": {
     "min_score": 3500,

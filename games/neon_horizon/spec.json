@@ -2,7 +2,11 @@
   "title": "NEON HORIZON",
   "genre": "pseudo3d",
   "theme": "night",
-  "level_themes": ["night", "twilight", "space"],
+  "level_themes": [
+    "night",
+    "twilight",
+    "space"
+  ],
   "story_line": "RACE ACROSS THE SKYLINE",
   "ending_text": "COASTLINE CHAMPION!",
   "cutscenes": [
@@ -16,13 +20,15 @@
       "after_level": 2,
       "speaker": "DISPATCH",
       "song": 2,
-      "text": "FINAL LEG ON STARLIGHT HIGHWAY! DODGE TRAFFIC AND BEAT THE DAWN!"
+      "text": "FINAL LEG ON STARLIGHT HIGHWAY! DODGE TRAFFIC AND BEAT THE DAWN!",
+      "flag_set": 0
     }
   ],
   "endings": [
     {
       "min_score_thousands": 1,
-      "text": "NEON HIGHWAY LEGEND!"
+      "text": "NEON HIGHWAY LEGEND!",
+      "flag_req": 0
     },
     {
       "min_score_thousands": 0,
@@ -31,15 +37,30 @@
   ],
   "player": {
     "sprite": "car",
-    "abilities": ["steer", "accelerate", "irq_road", "dmc"]
+    "abilities": [
+      "steer",
+      "accelerate",
+      "irq_road",
+      "dmc"
+    ]
   },
-  "enemies": ["beetle"],
-  "collectibles": ["coin"],
+  "enemies": [
+    "beetle"
+  ],
+  "collectibles": [
+    "coin"
+  ],
   "levels": 3,
   "screens": 2,
   "mapper": "mmc3",
   "mirroring": "vertical",
   "seed": 6030,
   "tile_budget": 256,
-  "sprite_budget": 64
+  "sprite_budget": 64,
+  "rules": {
+    "total_laps": 3
+  },
+  "mechanics": {
+    "interaction": "traffic_stop"
+  }
 }

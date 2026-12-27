@@ -4,18 +4,92 @@
   "theme": "space",
   "story_line": "DEFEND THE SOLAR FRONTIER",
   "ending_text": "THE GALAXY IS SAFE AGAIN",
-  "mt_palettes": [3, 3, 3, 2, 0, 0, 0, 0, 0, 0],
+  "mt_palettes": [
+    3,
+    3,
+    3,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
   "player": {
     "sprite": "ship",
-    "abilities": ["move8", "shoot"]
+    "abilities": [
+      "move8",
+      "shoot"
+    ]
   },
-  "enemies": ["ufo"],
-  "collectibles": ["gem"],
+  "enemies": [
+    "ufo"
+  ],
+  "collectibles": [
+    "gem"
+  ],
   "levels": 3,
   "screens": 6,
   "mapper": "nrom",
   "mirroring": "vertical",
   "seed": 1987,
   "tile_budget": 256,
-  "sprite_budget": 64
+  "sprite_budget": 64,
+  "level_themes": [
+    "space",
+    "twilight",
+    "citadel"
+  ],
+  "rules": {
+    "difficulty": "normal",
+    "lives": 3,
+    "speed_preset": "normal",
+    "fire_cooldown": 10
+  },
+  "mechanics": {
+    "ability": "start_shield",
+    "interaction": "drop_on_kill",
+    "objective": "defeat_boss",
+    "animation": {
+      "player_ticks": 4,
+      "enemy_ticks": 8
+    },
+    "boss_phases": [
+      {
+        "hp": 8,
+        "attack_ticks": 56
+      },
+      {
+        "hp": 4,
+        "attack_ticks": 26
+      }
+    ]
+  },
+  "cutscenes": [
+    {
+      "after_level": 1,
+      "speaker": "COMMAND",
+      "song": 1,
+      "text": "BELT CLEAR! ENTER TWILIGHT NEBULA. WATCH DIVERS!"
+    },
+    {
+      "after_level": 2,
+      "speaker": "COMMAND",
+      "song": 2,
+      "flag_set": 0,
+      "text": "SOLAR DREADNOUGHT AHEAD! SHIELD UP AND ENGAGE!"
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 3,
+      "flag_req": 0,
+      "text": "ACE PILOT! SOLAR SECTOR WON"
+    },
+    {
+      "min_score_thousands": 0,
+      "text": "THE GALAXY IS SAFE AGAIN"
+    }
+  ]
 }

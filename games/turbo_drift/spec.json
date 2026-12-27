@@ -2,7 +2,12 @@
   "title": "TURBO DRIFT",
   "genre": "racing",
   "theme": "night",
-  "level_themes": ["night", "castle", "cave", "citadel"],
+  "level_themes": [
+    "night",
+    "snow",
+    "cave",
+    "citadel"
+  ],
   "story_line": "WIN THE FOUR-CIRCUIT CUP",
   "ending_text": "GRAND PRIX CHAMPION!",
   "cutscenes": [
@@ -16,13 +21,15 @@
       "after_level": 3,
       "speaker": "CREW CHIEF",
       "song": 2,
-      "text": "ONE FINAL RACE AT CITADEL RING! HIT THE BOOST PADS AND TAKE THE TROPHY HOME!"
+      "text": "ONE FINAL RACE AT CITADEL RING! HIT THE BOOST PADS AND TAKE THE TROPHY HOME!",
+      "flag_set": 0
     }
   ],
   "endings": [
     {
       "min_score_thousands": 1,
-      "text": "UNDEFEATED CUP LEGEND!"
+      "text": "UNDEFEATED CUP LEGEND!",
+      "flag_req": 0
     },
     {
       "min_score_thousands": 0,
@@ -31,15 +38,33 @@
   ],
   "player": {
     "sprite": "car",
-    "abilities": ["steer16", "accelerate", "boost", "2p"]
+    "abilities": [
+      "steer16",
+      "accelerate",
+      "boost",
+      "2p"
+    ]
   },
-  "enemies": ["beetle"],
-  "collectibles": ["coin"],
+  "enemies": [
+    "beetle"
+  ],
+  "collectibles": [
+    "coin"
+  ],
   "levels": 4,
   "screens": 2,
   "mapper": "unrom512",
   "mirroring": "vertical",
   "seed": 4010,
   "tile_budget": 256,
-  "sprite_budget": 64
+  "sprite_budget": 64,
+  "rules": {
+    "total_laps": 3,
+    "top_speed": 40
+  },
+  "mechanics": {
+    "interaction": {
+      "boost_frames": 30
+    }
+  }
 }

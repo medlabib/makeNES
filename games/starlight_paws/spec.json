@@ -2,21 +2,100 @@
   "title": "STARLIGHT PAWS",
   "genre": "platformer",
   "theme": "castle",
-  "level_themes": ["castle", "twilight", "cave", "snow", "citadel"],
+  "level_themes": [
+    "castle",
+    "twilight",
+    "cave",
+    "snow",
+    "citadel"
+  ],
   "story_line": "RECOVER THE STOLEN STARS",
   "ending_text": "THE NIGHT SKY SHINES AGAIN",
-  "mt_palettes": [3, 0, 0, 1, 1, 1, 2, 2, 3, 2],
+  "mt_palettes": [
+    3,
+    0,
+    0,
+    1,
+    1,
+    1,
+    2,
+    2,
+    3,
+    2
+  ],
   "player": {
     "sprite": "cat",
-    "abilities": ["run", "jump", "stomp", "collect"]
+    "abilities": [
+      "run",
+      "jump",
+      "stomp",
+      "collect"
+    ]
   },
-  "enemies": ["slime"],
-  "collectibles": ["gem"],
+  "enemies": [
+    "slime"
+  ],
+  "collectibles": [
+    "gem"
+  ],
   "levels": 5,
   "screens": 4,
   "mapper": "unrom512",
   "mirroring": "vertical",
   "seed": 2026,
   "tile_budget": 256,
-  "sprite_budget": 64
+  "sprite_budget": 64,
+  "rules": {
+    "difficulty": "normal",
+    "lives": 3,
+    "player_hp": 3,
+    "gravity": 80,
+    "jump_power": "normal",
+    "coyote_frames": 6,
+    "jump_buffer_frames": 6
+  },
+  "mechanics": {
+    "interaction": "heal_on_pickup",
+    "objective": "defeat_boss",
+    "animation": {
+      "player_ticks": 4,
+      "enemy_ticks": 8
+    },
+    "boss_phases": [
+      {
+        "hp": 6,
+        "attack_ticks": 60
+      },
+      {
+        "hp": 3,
+        "attack_ticks": 28
+      }
+    ]
+  },
+  "cutscenes": [
+    {
+      "after_level": 2,
+      "speaker": "LUNA",
+      "song": 1,
+      "text": "TWO STARS SAVED! CROSS THE CRYSTAL CAVERNS NEXT!"
+    },
+    {
+      "after_level": 4,
+      "speaker": "LUNA",
+      "song": 2,
+      "flag_set": 0,
+      "text": "CITADEL SPIRE AHEAD! DEFEAT THE SHADOW GUARDIAN!"
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 5,
+      "flag_req": 0,
+      "text": "STARLIGHT HERO! SKY SAVED!"
+    },
+    {
+      "min_score_thousands": 0,
+      "text": "THE NIGHT SKY SHINES AGAIN"
+    }
+  ]
 }

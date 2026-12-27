@@ -28,6 +28,13 @@ def write_png(path: str, width: int, height: int, pixels: list[tuple[int, int, i
         f.write(png)
 
 
+def ground_grid(grid):
+    rows = list(grid)
+    while rows and set(rows[-1]) == {'.'}:
+        rows = ['.' * len(rows[0])] + rows[:-1]
+    return rows
+
+
 def concat_horiz(grids: list[list[str]], pal: dict[str, tuple[int, int, int, int]]) -> tuple[int, int, list[tuple[int, int, int, int]]]:
     for g in grids:
         assert len(g) == 16 and all(len(r) == 16 for r in g)
@@ -159,14 +166,99 @@ CREST = [
 
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
-    w, h, px = concat_horiz([HERO_0, HERO_1, HERO_STRIKE], PLAYER_PAL)
+    w, h, px = concat_horiz([ground_grid(HERO_0), ground_grid(HERO_1), ground_grid(HERO_STRIKE)], PLAYER_PAL)
     write_png(os.path.join(OUT_DIR, "player.png"), w, h, px)
-    w, h, px = concat_horiz([RIVAL_0, RIVAL_1], RIVAL_PAL)
+    w, h, px = concat_horiz([ground_grid(RIVAL_0), ground_grid(RIVAL_1)], RIVAL_PAL)
     write_png(os.path.join(OUT_DIR, "enemy.png"), w, h, px)
     w, h, px = concat_horiz([CREST], CREST_PAL)
     write_png(os.path.join(OUT_DIR, "item.png"), w, h, px)
     print(f"Generated Iron Fist Dojo assets in {OUT_DIR}")
 
+# --- SCREEN_ART_BANNERS ---
+BANNER_PAL = {
+    ".": (0, 0, 0, 0),
+    "A": (210, 120, 20, 255),
+    "Y": (250, 210, 70, 255),
+    "W": (255, 255, 255, 255),
+}
+
+TITLE_ART = [
+    "................................................................................................",
+    "................................................................................................",
+    "......WWWWWWW......................................................................WWWWWWW......",
+    "......WWWWWWW......................................................................WWWWWWW......",
+    "......WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW......",
+    "........AAYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYAA........",
+    "........AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA........",
+    "......................AYWA.............................................AYWA.....................",
+    "......................AYWA.............................................AYWA.....................",
+    "......................AYWA.............................................AYWA.....................",
+    "..............AAAAAAAAAYWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYWAAAAAAAA..............",
+    "..............AYYYYYYYAYWAYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYAYWAYYYYYYA..............",
+    "..............AAAAAAAAAYWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYWAAAAAAAA..............",
+    "......................AYWA................WW.WW.WW.WW..................AYWA.....................",
+    "......................AYWA...............YWWYWWYWWYWWYY................AYWA.....................",
+    "......................AYWA....WW........AAWWYWWYWWYWWYAA..........WW...AYWA.....................",
+    "......................AYWA.....WWW......AAWWYWWYWWYWWYAA.......WWW.....AYWA.....................",
+    "......................AYWA........WW....AAYYYYYYYYYYYYAA......WW.......AYWA.....................",
+    "......................AYWA.........WWW..AAYWWWWWWWWWWYAA...WWW.........AYWA.....................",
+    "......................AYWA............WWAAYWWWWWWWWWWYAA..WW...........AYWA.....................",
+    "......................AYWA..............AAYWWWWWWWWWWYAA...............AYWA.....................",
+    "......................AYWA..............AAYYYYYYYYYYYYAA...............AYWA.....................",
+    "......................AYWA...........YY.AAYYYYYYYYYYYYAA..YY...........AYWA.....................",
+    "......................AYWA.........YY...AAAAAAAAAAAAAAAA....YY.........AYWA.....................",
+    "......................AYWA......YYY......YYWWWWWWWWWWYY.......YYY......AYWA.....................",
+    "......................AYWA....YY...........WWWWWWWWWW............YY....AYWA.....................",
+    "......................AYWA.................AAAAAAAAAA..................AYWA.....................",
+    "......................AYWA.................WWWWWWWWWW..................AYWA.....................",
+    "....................WWWWWWWW...............WWWWWWWWWW................WWWWWWWW...................",
+    "....................WWWWWWWW.........................................WWWWWWWW...................",
+    "....................WWWWWWWW.........................................WWWWWWWW...................",
+    "................................................................................................",
+]
+
+ENDING_ART = [
+    "................................................................................................",
+    "................................................................................................",
+    "................................................................................................",
+    "................................................................................................",
+    "................................................A...............................................",
+    "...........................................AAAAAAAAAAA..........................................",
+    ".........................................AAAAAAAAAAAAAAA........................................",
+    "........................................AAAAAAAAYAAAAAAAA.......................................",
+    ".......................................AAAAAYYYYYYYYYAAAAA......................................",
+    "......................................AAAAYYYYYYYYYYYYYAAAA.....................................",
+    ".....................................AAAAYYYYYYYWYYYYYYYAAAA....................................",
+    "........................Y............AAAYYYYYWWWYWWWYYYYYAAA............Y.......................",
+    "............AAAAAAAAAYYYYYYYAAAAAAAAAAAAYYYWWWWWAWWWWWYYYAAAAAAAAAAAAYYYYYYYAAAAAAAA............",
+    "............YYYYYYYYYYYYWYYYYYYYYYYYAAAYYYWWWWWWAWWWWWWYYYAAAYYYYYYYYYYYWYYYYYYYYYYY............",
+    "............AAAAAAAAYYWWWWWYYAAAAAAAAAAYYYWWWWWWAWWWWWWYYYAAAAAAAAAAYYWWWWWYYAAAAAAA............",
+    "............AAAAAAAAYYWWWWWYYAAAAAAAAAAYYYWWWWWYAYWWWWWYYYAAAAAAAAAAYYWWWWWYYAAAAAAA............",
+    "............AAWWWWWYYWWWWWWWYYWWWWWAAAYYYWWYAAAAAAAAAYWWYYYAAAWWWWWYYWWWWWWWYYWWWWAA............",
+    "............AAAAAAAAYYWWWWWYYAAAAAAAAAAYYYWWWWWYAYWWWWWYYYAAAAAAAAAAYYWWWWWYYAAAAAAA............",
+    "............AAAAAAAAYYWWWWWYYAAAAAAAAAAYYYWWWWWWAWWWWWWYYYAAAAAAAAAAYYWWWWWYYAAAAAAA............",
+    "............YYYYYYYYYYYYWYYYYYYYYYYYAAAYYYWWWWWWAWWWWWWYYYAAAYYYYYYYYYYYWYYYYYYYYYYY............",
+    "............AAAAAAAAAYYYYYYYAAAAAAAAAAAAYYYWWWWWAWWWWWYYYAAAAAAAAAAAAYYYYYYYAAAAAAAA............",
+    "........................Y............AAAYYYYYWWWYWWWYYYYYAAA............Y.......................",
+    ".....................................AAAAYYYYYYYWYYYYYYYAAAA....................................",
+    "......................................AAAAYYYYYYYYYYYYYAAAA.....................................",
+    ".......................................AAAAAYYYYYYYYYAAAAA......................................",
+    "........................................AAAAAAAAYAAAAAAAA.......................................",
+    ".........................................AAAAAAAAAAAAAAA........................................",
+    "...........................................AAAAAAAAAAA..........................................",
+    "................................................A...............................................",
+    "................................................................................................",
+    "................................................................................................",
+    "................................................................................................",
+]
+
+
+def _write_banners() -> None:
+    for fname, rows in (("title.png", TITLE_ART), ("ending.png", ENDING_ART)):
+        px = [BANNER_PAL[ch] for row in rows for ch in row]
+        write_png(os.path.join(OUT_DIR, fname), len(rows[0]), len(rows), px)
+
 
 if __name__ == "__main__":
     main()
+    _write_banners()

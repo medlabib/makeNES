@@ -2,22 +2,97 @@
   "title": "CRYPT OF EMBERS",
   "genre": "top-down",
   "theme": "cave",
-  "level_themes": ["cave", "castle", "citadel"],
+  "level_themes": [
+    "cave",
+    "castle",
+    "citadel"
+  ],
   "room_cols": 2,
   "story_line": "SEAL THE EMBER CRYPT LORD",
   "npc_text": "FIND KEYS. FACE THE LORD",
   "ending_text": "THE EMBERS SLEEP ONCE MORE",
   "player": {
     "sprite": "knight",
-    "abilities": ["move4", "attack", "interact"]
+    "abilities": [
+      "move4",
+      "attack",
+      "interact"
+    ]
   },
-  "enemies": ["ghost", "beetle"],
-  "collectibles": ["gem"],
+  "enemies": [
+    "ghost",
+    "beetle"
+  ],
+  "collectibles": [
+    "gem"
+  ],
   "levels": 3,
   "screens": 4,
   "mapper": "unrom512",
   "mirroring": "horizontal",
   "seed": 4096,
   "tile_budget": 256,
-  "sprite_budget": 64
+  "sprite_budget": 64,
+  "rules": {
+    "difficulty": "normal",
+    "lives": 3,
+    "speed_preset": "normal"
+  },
+  "mechanics": {
+    "ability": "wide_slash",
+    "interaction": "heal_on_pickup",
+    "objective": "defeat_boss",
+    "animation": {
+      "player_ticks": 8,
+      "enemy_ticks": 16
+    },
+    "boss_phases": [
+      {
+        "hp": 6,
+        "attack_ticks": 52
+      },
+      {
+        "hp": 3,
+        "attack_ticks": 24
+      }
+    ]
+  },
+  "dialogues": [
+    {
+      "room": 0,
+      "flag_set": 0,
+      "text": "SEAL THE EMBER LORD IN THE CITADEL! TAKE MY BLADE."
+    },
+    {
+      "room": 0,
+      "flag_req": 0,
+      "text": "YOUR WIDE SLASH CAN CUT THROUGH CRYPT GUARDS!"
+    }
+  ],
+  "cutscenes": [
+    {
+      "after_level": 1,
+      "speaker": "WARDEN",
+      "song": 1,
+      "text": "THE OUTER CRYPT IS CLEAR. ENTER THE ASHEN HALLS!"
+    },
+    {
+      "after_level": 2,
+      "speaker": "WARDEN",
+      "song": 2,
+      "flag_set": 1,
+      "text": "THE EMBER CITADEL AWAITS. STRIKE DOWN THE LORD!"
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 3,
+      "flag_req": 1,
+      "text": "EMBER LORD SEALED FOREVER!"
+    },
+    {
+      "min_score_thousands": 0,
+      "text": "THE EMBERS SLEEP ONCE MORE"
+    }
+  ]
 }

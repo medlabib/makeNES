@@ -2,7 +2,11 @@
   "title": "HOOP DYNASTY",
   "genre": "basketball",
   "theme": "citadel",
-  "level_themes": ["citadel", "castle", "twilight"],
+  "level_themes": [
+    "citadel",
+    "castle",
+    "twilight"
+  ],
   "story_line": "RULE THE 3V3 COURTS!",
   "ending_text": "HOOP DYNASTY KINGS!",
   "cutscenes": [
@@ -16,12 +20,14 @@
       "after_level": 2,
       "speaker": "COACH",
       "song": 2,
-      "text": "FINALS AT TWILIGHT ROOFTOP! NAIL YOUR RELEASE ON THE METER OR SLAM IT HOME!"
+      "text": "FINALS AT TWILIGHT ROOFTOP! NAIL YOUR RELEASE ON THE METER OR SLAM IT HOME!",
+      "flag_set": 0
     }
   ],
   "endings": [
     {
-      "min_score_thousands": 1,
+      "min_score_thousands": 0,
+      "flag_req": 0,
       "text": "UNSTOPPABLE 3V3 LEGENDS!"
     },
     {
@@ -31,15 +37,34 @@
   ],
   "player": {
     "sprite": "hooper",
-    "abilities": ["dribble", "pass", "shoot", "dunk", "2p"]
+    "abilities": [
+      "dribble",
+      "pass",
+      "shoot",
+      "dunk",
+      "2p"
+    ]
   },
-  "enemies": ["ghost"],
-  "collectibles": ["gem"],
+  "enemies": [
+    "ghost"
+  ],
+  "collectibles": [
+    "gem"
+  ],
   "levels": 3,
   "screens": 2,
   "mapper": "mmc3",
   "mirroring": "vertical",
   "seed": 6020,
   "tile_budget": 256,
-  "sprite_budget": 64
+  "sprite_budget": 64,
+  "rules": {
+    "shot_clock": 24,
+    "match_points": 10
+  },
+  "mechanics": {
+    "interaction": {
+      "contest_radius": 18
+    }
+  }
 }

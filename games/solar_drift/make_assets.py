@@ -164,7 +164,7 @@ SOLAR_CORE = [
 ]
 
 # 9-metatile tiles.png (144x16): 1=brightest, 2=mid, 3=darkest
-TILE_PAL = {".": T, "1": W, "2": M, "3": K}
+TILE_PAL = {".": T, "1": W, "2": M, "3": (84, 84, 84, 255)}
 
 # Slot 0 (SH_STAR1, BG3): sparse deep-space stars (paired pixels to avoid 1px orphan noise)
 SH_STAR1 = [
@@ -322,6 +322,91 @@ def main() -> None:
     write_png(os.path.join(OUT_DIR, "tiles.png"), w, h, px)
     print(f"Wrote Solar Drift assets to {OUT_DIR}")
 
+# --- SCREEN_ART_BANNERS ---
+BANNER_PAL = {
+    ".": (0, 0, 0, 0),
+    "A": (210, 120, 20, 255),
+    "Y": (250, 210, 70, 255),
+    "W": (255, 255, 255, 255),
+}
+
+TITLE_ART = [
+    "WYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYW",
+    "A..............................................................................................A",
+    "A..............................................................................................A",
+    "A.........................YYYYYYYYYYYYY........................................................A",
+    "A.........................YYYYYYYYYYYYY.........A..............................................A",
+    "A..........................YYYYYYYYYYYYY...AAAAAAAAAAA.........................................A",
+    "A..........................YYYYYYYYYYYYYAAAAAAAAAAAAAAAAA......................................A",
+    "A...........................YYYYYYYYYYYYYAAAAAAAYAAAAAAAAA.....................................A",
+    "A...........................YYYYYYYYYYYYYAAYYYYYYYYYYYAAAAAA...................................A",
+    "A............................YYYYYYYYYYYYYYYYYYYYYYYYYYYAAAAA..................................A",
+    "A............................YYYYYYYYYYYYYAAAAAAWYYYYYYYYAAAA..................................A",
+    "A.........................AA..YYYYYYYYYYYYYAAAAAAAAAAAYYYYAAAA.................................A",
+    "A.......................AAAAAAWWWWWWWWWWWWWAAAAAAAAAAAAAAAAAAAA................................A",
+    "A.....................YYYYYYYYYWWWWWWWWWWWWWYYYYYYYYYYYYYYYYYYYYYY.............................A",
+    "A...WWWWWWWWWWWWWWWWWWWYYYYYYYYWWWWWWWWWWWWWYYYYYYYYYYYYYYYYYYYYYYYYY..........................A",
+    "A.....YYYYYYYYYYYYYYYYYWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.......YYYYYYYYYYYYY......A",
+    "A.................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...A",
+    "A.....YYYYYYYYYYYYYYYYYWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW..........................A",
+    "A...WWWWWWWWWWWWWWWWWWWYYYYYYYYWWWWWWWWWWWWWYYYYYYYYYYYYYYYYYYYYYYYYY..........................A",
+    "A.....................YYYYYYYYYWWWWWWWWWWWWWYYYYYYYYYYYYYYYYYYYYYY.............................A",
+    "A.......................AAAAAAWWWWWWWWWWWWWAAAAAAAAAAAAAAAAAAAA................................A",
+    "A.........................AA..YYYYYYYYYYYYYAAAAAAAAAAAYYYYAAAA.................................A",
+    "A............................YYYYYYYYYYYYYAAAAAAWYYYYYYYYAAAA..................................A",
+    "A............................YYYYYYYYYYYYYYYYYYYYYYYYYYYAAAAA..................................A",
+    "A...........................YYYYYYYYYYYYYAAYYYYYYYYYYYAAAAAA...................................A",
+    "A...........................YYYYYYYYYYYYYAAAAAAAYAAAAAAAAA.....................................A",
+    "A..........................YYYYYYYYYYYYYAAAAAAAAAAAAAAAAA......................................A",
+    "A..........................YYYYYYYYYYYYY...AAAAAAAAAAA.........................................A",
+    "A.........................YYYYYYYYYYYYY.........A..............................................A",
+    "A.........................YYYYYYYYYYYYY........................................................A",
+    "WYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYW",
+    "................................................................................................",
+]
+
+ENDING_ART = [
+    "................................................................................................",
+    "................................................................................................",
+    "................................................................................................",
+    "................................................Y...............................................",
+    "..........Y.....................................W.....................................Y.........",
+    "..........W.....................................W.....................................W.........",
+    "........YWWWY...................................W...................................YWWWY.......",
+    "..........W.................................AAAAWAAAA.................................W.........",
+    "..........Y...............................AAAAAAWAAAAAA...............................Y.........",
+    ".........................................AAAAAAAWAAAAAAA........................................",
+    "........................................AAAAAYYYWYYYAAAAA.......................................",
+    "......WWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....AAAAYYYYWYYYYAAAA.....WWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+    "........YYYYYYYYYYYYYYYYYYYYYYYYYYY....AAAAYYYYYWYYYYYAAAA....YYYYYYYYYYYYYYYYYYYYYYYYYYY.......",
+    ".......................................AAAYYYYWWWWWYYYYAAA......................................",
+    ".......................................AAAYYYWWWWWWWYYYAAA......................................",
+    ".......................................AAAYYYWWYWYWWYYYAAA......................................",
+    "...........YYYYYYYYYYYYYYYYYYYYYYYYYWWWWWWWWWWWWWWWWWWWWWWWWWYYYYYYYYYYYYYYYYYYYYYYYYY..........",
+    ".............AAAAAAAAAAAAAAAAAAAAAA....AAAYYYWWYWYWWYYYAAA....AAAAAAAAAAAAAAAAAAAAAA............",
+    ".......................................AAAYYYWWWWWWWYYYAAA......................................",
+    ".......................................AAAYYYYWWWWWYYYYAAA......................................",
+    ".......................................AAAAYYYYYWYYYYYAAAA......................................",
+    "................AAAAAAAAAAAAAAAAAAA.....AAAAYYYYWYYYYAAAA.....AAAAAAAAAAAAAAAAAAA...............",
+    "..................AAAAAAAAAAAAAAAAA.....AAAAAYYYWYYYAAAAA.....AAAAAAAAAAAAAAAAA.................",
+    ".........................................AAAAAAAWAAAAAAA........................................",
+    "..........................................AAAAAAWAAAAAA.........................................",
+    "............................................AAAAWAAAA...........................................",
+    "................................................W...............................................",
+    "................................................W...............................................",
+    "................................................W...............................................",
+    "................................................Y...............................................",
+    "................................................................................................",
+    "................................................................................................",
+]
+
+
+def _write_banners() -> None:
+    for fname, rows in (("title.png", TITLE_ART), ("ending.png", ENDING_ART)):
+        px = [BANNER_PAL[ch] for row in rows for ch in row]
+        write_png(os.path.join(OUT_DIR, fname), len(rows[0]), len(rows), px)
+
 
 if __name__ == "__main__":
     main()
+    _write_banners()

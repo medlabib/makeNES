@@ -2,7 +2,11 @@
   "title": "IRON FIST DOJO",
   "genre": "fighting",
   "theme": "castle",
-  "level_themes": ["castle", "twilight", "citadel"],
+  "level_themes": [
+    "castle",
+    "twilight",
+    "citadel"
+  ],
   "story_line": "DEFEAT THE DOJO MASTERS",
   "ending_text": "TOURNAMENT CHAMPION!",
   "cutscenes": [
@@ -16,13 +20,15 @@
       "after_level": 2,
       "speaker": "SENSEI",
       "song": 2,
-      "text": "ONLY THE CITADEL MASTER REMAINS! USE YOUR QUARTER-CIRCLE FIREBALL TO BREAK HIS GUARD!"
+      "text": "ONLY THE CITADEL MASTER REMAINS! USE YOUR QUARTER-CIRCLE FIREBALL TO BREAK HIS GUARD!",
+      "flag_set": 0
     }
   ],
   "endings": [
     {
       "min_score_thousands": 1,
-      "text": "TRUE GRANDMASTER OF IRON!"
+      "text": "TRUE GRANDMASTER OF IRON!",
+      "flag_req": 0
     },
     {
       "min_score_thousands": 0,
@@ -31,15 +37,36 @@
   ],
   "player": {
     "sprite": "fighter",
-    "abilities": ["punch", "kick", "block", "special", "2p"]
+    "abilities": [
+      "punch",
+      "kick",
+      "block",
+      "special",
+      "2p"
+    ]
   },
-  "enemies": ["ghost"],
-  "collectibles": ["gem"],
+  "enemies": [
+    "ghost"
+  ],
+  "collectibles": [
+    "gem"
+  ],
   "levels": 3,
   "screens": 2,
   "mapper": "mmc3",
   "mirroring": "vertical",
   "seed": 5020,
   "tile_budget": 256,
-  "sprite_budget": 64
+  "sprite_budget": 64,
+  "rules": {
+    "difficulty": "normal",
+    "fighter_hp": 16,
+    "round_seconds": 99,
+    "ai_skill": "normal"
+  },
+  "mechanics": {
+    "objective": {
+      "round_wins": 2
+    }
+  }
 }
