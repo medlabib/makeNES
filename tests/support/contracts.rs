@@ -109,9 +109,9 @@ fn key_door_search_has_consumable_inventory_and_bounded_uncertainty() {
     assert!(level::lint_topdown(&many, 0).iter().any(|i| i.kind == "reachability_unknown"));
     // Reachable keys and numerous independent doors create more than 1024 states.
     many.grid = vec![[TD_FLOOR;level::ROWS];16];
-    for c in 0..11 {
-        many.grid[c][3] = TD_DOOR;
-        many.grid[c][1] = TD_KEY;
+    for col in many.grid.iter_mut().take(11) {
+        col[3] = TD_DOOR;
+        col[1] = TD_KEY;
     }
     many.start = (0,0);
     many.grid[15][14] = TD_EXIT;
