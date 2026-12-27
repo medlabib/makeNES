@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Verify five Starlight Paws stages in Mesen, including a final boss win with star bolts.
 - Initialize all sprite DMA bytes at reset in the five engines that hide sprites by Y coordinate. Give local campaigns longer than 7,200 frames a 90-second Mesen timeout.
 - Race all four Turbo Drift circuits against the CPU and verify checkpoint order, laps, story transitions and the championship ending.
 - Verify all nine Neon Horizon laps, both cutscenes and the ending in Mesen. Local builds and validation accept up to 10,800 replay frames. MCP and preview retain their 7,200-frame limit.
