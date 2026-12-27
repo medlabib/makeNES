@@ -114,8 +114,22 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
     // Repeat with the same inputs. No hidden state may affect the ROM or evidence.
     let again = success(&dir, "makenes_build", args);
     assert_eq!(again["sha256"], built["sha256"]);
-    let second = success(&dir, "makenes_playtest", request.clone());
-    assert_eq!(first, second);
+    // ld65 debug file metadata can change even when ROM bytes do not.
+    let fresh = success(&dir, "makenes_inspect", json!({"rom":"sky.nes"}));
+    let mut updated_request = request.clone();
+    updated_request["expected_dbg_sha256"] = fresh["dbg_sha256"].clone();
+    let second = success(&dir, "makenes_playtest", updated_request.clone());
+    assert_eq!(first["sha256"], second["sha256"]);
+    assert_eq!(first["check"], second["check"]);
+    assert_eq!(first["snapshots"], second["snapshots"]);
+
+    // Changing the debug map alone must invalidate a prior inspection.
+    let debug_path = dir.join("sky.dbg");
+    let mut debug = fs::read_to_string(&debug_path).unwrap();
+    debug.push('\n');
+    fs::write(&debug_path, debug).unwrap();
+    rejected(&dir, "makenes_playtest", updated_request, "SHA-256 changed");
+
 
     let mut wrong = replay.clone();
     wrong["assertions"][0]["equals"] = json!(0);
