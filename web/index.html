@@ -140,46 +140,59 @@
 
     /* Original tactile handheld/deck controller */
     .controller {
+      --pad-arm: 38px;
+      --pad-font: 1.05rem;
+      --ab-size: 62px;
+      --ab-font: 1.3rem;
+      --ab-gap: 14px;
+      --pill-pad-y: 6px;
+      --pill-pad-x: 12px;
+      --pill-font: 0.68rem;
+      --ctrl-pad-y: 14px;
+      --ctrl-pad-x: 18px;
+      --ctrl-radius: 18px;
+      --ctrl-max-w: 560px;
+
       display: flex;
       justify-content: space-between;
       align-items: center;
       width: 100%;
-      max-width: 560px;
+      max-width: var(--ctrl-max-w);
       margin: 0 auto;
       background: linear-gradient(180deg, #dcdce6 0%, #b4b4c0 45%, #8c8c98 100%);
-      border-radius: 18px;
-      padding: 14px 18px;
+      border-radius: var(--ctrl-radius);
+      padding: var(--ctrl-pad-y) var(--ctrl-pad-x);
       box-shadow: 0 8px 0 #5a5a66, 0 12px 24px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.6);
       border: 1px solid #7e7e8a;
       user-select: none;
     }
-    .dpad { position: relative; width: 114px; height: 114px; flex: 0 0 auto; }
+    .dpad { position: relative; width: calc(var(--pad-arm) * 3); height: calc(var(--pad-arm) * 3); flex: 0 0 auto; }
     .dpad-cross {
       position: absolute;
       background: linear-gradient(180deg, #2d2d36, #191920);
       border-radius: 6px;
       box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), 0 2px 0 #000;
     }
-    .dpad-h { width: 114px; height: 38px; top: 38px; left: 0; }
-    .dpad-v { width: 38px; height: 114px; left: 38px; top: 0; }
+    .dpad-h { width: calc(var(--pad-arm) * 3); height: var(--pad-arm); top: var(--pad-arm); left: 0; }
+    .dpad-v { width: var(--pad-arm); height: calc(var(--pad-arm) * 3); left: var(--pad-arm); top: 0; }
     .pad-btn {
       position: absolute;
-      width: 38px;
-      height: 38px;
+      width: var(--pad-arm);
+      height: var(--pad-arm);
       background: transparent;
       border: none;
       color: #ddd;
-      font-size: 1.05rem;
+      font-size: var(--pad-font);
       font-weight: 700;
       cursor: pointer;
       touch-action: none;
       text-shadow: 0 1px 0 #000;
     }
     .pad-btn.active { color: var(--ok); }
-    .up { top: 0; left: 38px; }
-    .down { bottom: 0; left: 38px; }
-    .left { top: 38px; left: 0; }
-    .right { top: 38px; right: 0; }
+    .up { top: 0; left: var(--pad-arm); }
+    .down { bottom: 0; left: var(--pad-arm); }
+    .left { top: var(--pad-arm); left: 0; }
+    .right { top: var(--pad-arm); right: 0; }
 
     .center-btns { display: flex; flex-direction: column; gap: 8px; align-items: center; }
     .pill-btn {
@@ -187,9 +200,9 @@
       color: #f0f0f5;
       border: 2px solid #16161c;
       border-radius: 999px;
-      padding: 6px 12px;
+      padding: var(--pill-pad-y) var(--pill-pad-x);
       min-block-size: 28px;
-      font-size: 0.68rem;
+      font-size: var(--pill-font);
       font-weight: 800;
       letter-spacing: 0.8px;
       cursor: pointer;
@@ -198,14 +211,14 @@
     }
     .pill-btn.active { transform: translateY(2px); box-shadow: 0 1px 0 #101014; background: #4a4a58; }
 
-    .ab-group { display: flex; gap: 14px; align-items: center; flex: 0 0 auto; }
+    .ab-group { display: flex; gap: var(--ab-gap); align-items: center; flex: 0 0 auto; }
     .action-btn {
-      width: 62px;
-      height: 62px;
+      width: var(--ab-size);
+      height: var(--ab-size);
       border-radius: 50%;
       border: 4px solid #1a1a22;
       font-weight: 900;
-      font-size: 1.3rem;
+      font-size: var(--ab-font);
       color: #fff;
       cursor: pointer;
       touch-action: none;
@@ -216,7 +229,7 @@
     .b-btn { background: radial-gradient(circle at 32% 28%, #c080e0, #8030b0 48%, #401060); }
     .a-btn { background: radial-gradient(circle at 32% 28%, #ff7080, #e02030 48%, #900010); }
 
-    /* Fullscreen play-deck keeps screen large AND all controls accessible */
+    /* Fullscreen play-deck keeps exact vertical deck style with a compact screen and oversized controller */
     .play-deck:fullscreen,
     .play-deck.is-fullscreen {
       position: fixed;
@@ -226,112 +239,75 @@
       height: 100vh;
       height: 100dvh;
       max-width: none;
-      background: radial-gradient(circle at 50% 35%, #161926 0%, #090a10 75%);
-      padding: max(10px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+      background: var(--bg);
+      padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
       z-index: 999;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: center;
-      gap: 8px;
-      overflow: auto;
-    }
-    .play-deck:fullscreen .sys-row,
-    .play-deck.is-fullscreen .sys-row {
-      order: 1;
-      max-width: 640px;
-      flex: 0 0 auto;
+      gap: clamp(8px, 1.4dvh, 14px);
+      overflow-y: auto;
     }
     .play-deck:fullscreen .screen-wrap,
     .play-deck.is-fullscreen .screen-wrap {
-      order: 2;
-      flex: 1 1 auto;
+      margin-top: auto;
+      flex: 0 0 auto;
       width: auto;
-      max-width: 100%;
-      max-height: calc(100dvh - 235px);
-      height: min(calc(100dvh - 235px), calc((100dvw - 24px) * 240 / 256));
+      height: clamp(148px, min(40dvh, 380px, calc((100dvw - 28px) * 240 / 256)), 380px);
       aspect-ratio: 256 / 240;
-      border-width: 6px;
     }
     .play-deck:fullscreen .status,
     .play-deck.is-fullscreen .status {
-      order: 3;
       flex: 0 0 auto;
+      font-size: clamp(0.78rem, 0.7rem + 0.25vmin, 0.9rem);
+    }
+    .play-deck:fullscreen .sys-row,
+    .play-deck.is-fullscreen .sys-row {
+      flex: 0 0 auto;
+      width: min(94dvw, 880px);
+      max-width: 880px;
+    }
+    .play-deck:fullscreen .sys-row .btn,
+    .play-deck.is-fullscreen .sys-row .btn {
+      padding: 9px 14px;
+      font-size: clamp(0.78rem, 0.7rem + 0.25vmin, 0.88rem);
     }
     .play-deck:fullscreen .controller,
     .play-deck.is-fullscreen .controller {
-      order: 4;
+      margin-bottom: auto;
       flex: 0 0 auto;
-      width: min(100%, 560px);
+      --ctrl-max-w: min(94dvw, 880px);
+      --ctrl-pad-y: clamp(16px, 3.2dvh, 28px);
+      --ctrl-pad-x: clamp(14px, 4dvw, 52px);
+      --ctrl-radius: 26px;
+      --pad-arm: clamp(38px, min(10.2dvh, 10.4dvw), 76px);
+      --pad-font: clamp(1.05rem, 0.75rem + 1.1vmin, 1.7rem);
+      --ab-size: clamp(54px, min(15.6dvh, 15dvw), 118px);
+      --ab-font: clamp(1.35rem, 0.9rem + 1.5vmin, 2.25rem);
+      --ab-gap: clamp(10px, 2.4dvw, 30px);
+      --pill-pad-y: clamp(8px, min(1.8dvh, 2dvw), 14px);
+      --pill-pad-x: clamp(14px, 2.8dvw, 34px);
+      --pill-font: clamp(0.72rem, 0.55rem + 0.65vmin, 1.05rem);
+      box-shadow: 0 11px 0 #5a5a66, 0 18px 34px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.65);
     }
-
-    /* Wide / landscape fullscreen: handheld split-grip layout flanking a huge screen */
-    @media (min-width: 720px) and (min-aspect-ratio: 6 / 5) {
-      .play-deck:fullscreen,
-      .play-deck.is-fullscreen {
-        display: grid;
-        grid-template-columns: minmax(152px, 1fr) auto minmax(152px, 1fr);
-        grid-template-rows: auto 1fr auto;
-        align-items: center;
-        justify-items: center;
-        gap: 10px 18px;
-        overflow: hidden;
-      }
-      .play-deck:fullscreen .sys-row,
-      .play-deck.is-fullscreen .sys-row {
-        grid-column: 1 / -1;
-        grid-row: 1;
-        order: unset;
-        max-width: 680px;
-      }
-      .play-deck:fullscreen .screen-wrap,
-      .play-deck.is-fullscreen .screen-wrap {
-        grid-column: 2;
-        grid-row: 2;
-        order: unset;
-        width: auto;
-        height: min(calc(100dvh - 130px), calc((100dvw - 360px) * 240 / 256));
-        max-height: calc(100dvh - 130px);
-        max-width: calc(100dvw - 360px);
-        aspect-ratio: 256 / 240;
-      }
-      .play-deck:fullscreen .controller,
-      .play-deck.is-fullscreen .controller {
-        display: contents;
-      }
-      .play-deck:fullscreen .dpad,
-      .play-deck.is-fullscreen .dpad {
-        grid-column: 1;
-        grid-row: 2;
-        transform: scale(1.18);
-        padding: 0;
-        filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
-      }
-      .play-deck:fullscreen .ab-group,
-      .play-deck.is-fullscreen .ab-group {
-        grid-column: 3;
-        grid-row: 2;
-        flex-direction: row;
-        gap: 16px;
-        transform: scale(1.12);
-        filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
-      }
-      .play-deck:fullscreen .center-btns,
-      .play-deck.is-fullscreen .center-btns {
-        grid-column: 2;
-        grid-row: 3;
-        flex-direction: row;
-        gap: 14px;
-      }
-      .play-deck:fullscreen .status,
-      .play-deck.is-fullscreen .status {
-        grid-column: 1;
-        grid-row: 3;
-        order: unset;
-        justify-self: start;
-        text-align: left;
-        font-size: 0.72rem;
-      }
+    .play-deck:fullscreen .dpad-cross,
+    .play-deck.is-fullscreen .dpad-cross {
+      border-radius: 9px;
+    }
+    .play-deck:fullscreen .center-btns,
+    .play-deck.is-fullscreen .center-btns {
+      gap: clamp(10px, 2dvh, 18px);
+    }
+    .play-deck:fullscreen .action-btn,
+    .play-deck.is-fullscreen .action-btn {
+      border-width: 5px;
+      box-shadow: 0 8px 0 #0a0a10, 0 12px 20px rgba(0, 0, 0, 0.5), inset 0 4px 7px rgba(255, 255, 255, 0.38);
+    }
+    .play-deck:fullscreen .action-btn.active,
+    .play-deck.is-fullscreen .action-btn.active {
+      transform: translateY(5px);
+      box-shadow: 0 3px 0 #0a0a10;
     }
 
     /* Original collectible 8-bit cartridge shelf (zero third-party trademarks/silhouettes) */
@@ -589,15 +565,19 @@
     .drag-overlay[hidden] { display: none; }
 
     @media (max-width: 440px) {
-      .dpad { width: 96px; height: 96px; }
-      .dpad-h { width: 96px; height: 32px; top: 32px; }
-      .dpad-v { width: 32px; height: 96px; left: 32px; }
-      .pad-btn { width: 32px; height: 32px; font-size: 0.9rem; }
-      .up, .down { left: 32px; }
-      .left, .right { top: 32px; }
-      .action-btn { width: 52px; height: 52px; font-size: 1.1rem; }
-      .controller { padding: 12px 10px; gap: 6px; }
-      .pill-btn { padding: 5px 9px; font-size: 0.62rem; }
+      .controller {
+        --pad-arm: 32px;
+        --pad-font: 0.9rem;
+        --ab-size: 52px;
+        --ab-font: 1.1rem;
+        --ab-gap: 10px;
+        --ctrl-pad-y: 12px;
+        --ctrl-pad-x: 10px;
+        --pill-pad-y: 5px;
+        --pill-pad-x: 9px;
+        --pill-font: 0.62rem;
+        gap: 6px;
+      }
     }
   </style>
 </head>
