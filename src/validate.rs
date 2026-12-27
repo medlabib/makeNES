@@ -1177,7 +1177,7 @@ pub struct ReplayRuntime {
     pub sprite_peak_frame: Option<u32>,
     pub oam_peak_frame: Option<u32>,
     pub play_frames: u32,
-    /// Bit i is set when stage i was observed in rendered gameplay (zero based).
+    /// Bit i is set when stage i completes a measured rendered logic update (zero based).
     pub played_levels_mask: u16,
     pub logic_samples: u32,
     pub max_logic_cycles: Option<u32>,
@@ -1363,7 +1363,7 @@ fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metric
 local ppu_samples, sprite_samples, max_oam = 0, 0, 0
 local sprite_peak_frame, oam_peak_frame
 local play_frames, played_levels_mask = 0, 0
-local logic_start, nmi_start, lag_before
+local logic_start, logic_stage, nmi_start, lag_before
 local logic_samples, nmi_samples = 0, 0
 local logic_peak, logic_peak_frame, nmi_peak, nmi_peak_frame
 local lag_total, first_lag_frame = 0, nil
@@ -1376,14 +1376,15 @@ emu.addMemoryCallback(function() oam_ready = true end, emu.callbackType.write, 0
     }
     // Only complete, matching engine maps can provide timing evidence. The ready
     // label is after any HUD preparation in wait_frame and before the handshake.
-    if let (Some(main), Some(ready), Some(off), Some(nmi), Some(ret), Some(state), Some(mask), Some(lag)) = (
+    if let (Some(main), Some(ready), Some(off), Some(nmi), Some(ret), Some(state), Some(mask), Some(lag), Some(level)) = (
         syms.get("main_loop"), syms.get("frame_wait_ready"), syms.get("ppu_off"),
         syms.get("nmi"), syms.get("nmi_return"), syms.get("state"),
-        syms.get("mask_sh"), syms.get("lag_count"),
+        syms.get("mask_sh"), syms.get("lag_count"), syms.get("level"),
     ) {
         let _ = writeln!(lua, r#"local function playing() return rb({state}) == 1 and (rb({mask}) & 0x18) ~= 0 end
 emu.addMemoryCallback(function()
   logic_start = playing() and clock() or nil
+  logic_stage = rb({level})
 end, emu.callbackType.exec, {main})
 -- Deliberate rendering-off work (level/room loads, menus) is not per-frame logic.
 emu.addMemoryCallback(function() logic_start = nil end, emu.callbackType.exec, {off})
@@ -1391,6 +1392,11 @@ emu.addMemoryCallback(function()
   if logic_start and playing() then
     local cycles = clock() - logic_start + 3
     logic_samples = logic_samples + 1
+    -- The ending path may increment level before switching state. Count only
+    -- complete updates that began and ended in the same rendered stage.
+    if logic_stage == rb({level}) and logic_stage < 16 then
+      played_levels_mask = played_levels_mask | (1 << logic_stage)
+    end
     if not logic_peak or cycles > logic_peak then
       logic_peak = cycles; logic_peak_frame = f + 1
     end
@@ -1438,11 +1444,9 @@ emu.addEventCallback(function()
     // Avoid using the wrapping engine frame byte as an initialization sentinel.
     let ppu_gate = if syms.contains_key("main_loop") { "initialized".to_string() } else { format!("f >= {first_frame}") };
     let sprite_gate = syms.get("mask_sh").map_or_else(|| "oam_ready".into(), |addr| format!("oam_ready and (rb({addr}) & 0x10) ~= 0"));
-    let play_gate = match (syms.get("state"), syms.get("mask_sh"), syms.get("level")) {
-        (Some(state), Some(mask), Some(level)) => format!(r#"  if initialized and rb({state}) == 1 and (rb({mask}) & 0x18) ~= 0 then
+    let play_gate = match (syms.get("state"), syms.get("mask_sh")) {
+        (Some(state), Some(mask)) => format!(r#"  if initialized and rb({state}) == 1 and (rb({mask}) & 0x18) ~= 0 then
     play_frames = play_frames + 1
-    local stage = rb({level})
-    if stage < 16 then played_levels_mask = played_levels_mask | (1 << stage) end
   end"#),
         _ => String::new(),
     };
