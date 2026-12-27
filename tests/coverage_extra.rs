@@ -2488,3 +2488,39 @@ fn fighting_timeout_and_second_controller_match_win() {
     assert_eq!(result.status, "pass", "{result:?}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn shooter_retries_a_boss_when_the_enemy_table_is_full() {
+    let dir = tmp_dir("boss_queue");
+    let sp = spec::plan("space shooter", Some(9));
+    // All four saucers are still on screen when the boss column streams in.
+    // With no shots fired, the player must stay in the fight past the normal exit.
+    let stage = level::Level {
+        grid: vec![[0; level::ROWS]; 32],
+        start: (2, 7),
+        ents: vec![(12, 4), (13, 5), (14, 10), (15, 11), (30, 0x20 | 7)],
+    };
+    let built = build::build_rom(&sp, Some(vec![stage]), None).unwrap();
+    let rom = dir.join("wave.nes");
+    fs::write(&rom, &built.rom).unwrap();
+    let replay = validate::parse_replay(r#"{
+        "frames":320,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]}],
+        "assertions":[
+            {"frame":245,"symbol":"boss_pending","equals":1},
+            {"frame":245,"symbol":"spawn_idx","equals":4},
+            {"frame":245,"symbol":"cam_lo","equals":208},
+            {"frame":300,"symbol":"boss_pending","equals":0},
+            {"frame":300,"symbol":"spawn_idx","equals":5},
+            {"frame":300,"symbol":"boss_idx","equals":0},
+            {"frame":300,"symbol":"e_hp","equals":8},
+            {"frame":300,"symbol":"cur_song","equals":2},
+            {"frame":300,"symbol":"cam_lo","equals":208},
+            {"frame":300,"symbol":"level","equals":0}
+        ],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }"#).unwrap();
+    let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -132,6 +132,7 @@ pwr_x:       .res 1
 pwr_y:       .res 1
 kill_cnt:    .res 1
 boss_idx:    .res 1
+boss_pending: .res 1            ; retry the current spawn before scrolling farther
 two_player:  .res 1
 cur_player:  .res 1
 prev_thous:  .res 1
@@ -1548,6 +1549,7 @@ start_level:
     sta cam_lo
     sta cam_hi
     sta spawn_idx
+    sta boss_pending
     sta fire_cd
     sta invuln
     sta col_flag
@@ -1802,7 +1804,16 @@ spawn_check:
     inx
     cpx #MAX_ENT
     bne @f
-    jmp @skip
+    ; Ordinary wave spawns are best effort. Keep a boss in the stream
+    ; until a slot opens so the camera cannot carry us past the fight.
+    iny
+    lda (ent_ptr),y
+    and #$E0
+    cmp #$20
+    bne @skip
+    lda #1
+    sta boss_pending
+    rts
 @got:
     lda #240
     sta e_x,x
@@ -1840,6 +1851,7 @@ spawn_check:
     lda #2
     sta cur_song
     lda #0
+    sta boss_pending
     sta mus_idx
     lda #1
     sta mus_t
@@ -1960,7 +1972,15 @@ play_frame:
     cmp #ST_PLAY
     bne @upd_only
 @sc_mv:
-    ; Hold scroll at maxcam while stage boss is alive
+    ; Keep combat running while the camera waits. build_column has already
+    ; advanced next_col, so retry only through the last streamed column.
+    lda boss_pending
+    beq @check_boss
+    dec next_col
+    jsr spawn_check
+    inc next_col
+    jmp @upd
+@check_boss:
     lda boss_idx
     cmp #$FF
     beq @chk_max

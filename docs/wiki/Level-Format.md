@@ -76,6 +76,8 @@ Omit `P` and `E` on sports grids so empty field/court tiles stay textured turf/h
 - Metatile IDs `0..=12` are valid (slots `10..=12` map to `?`/`U`/`C` in `platformer` and chest/alt floor/switch in `top-down`).
 - `kind: 0` = basic (`E`, `0x00`), `kind: 1` = flyer/wisp/dive-bomber (`F`, `0x80`), `kind: 2` = jumper/armored/cruiser (`J`, `0x40`), `kind: 3` = boss (`G`, `0x20`), `kind: 4` = moving platform (`M`, `0x60`). Values outside `0..=4`, `start.kind != 0`, `entity.col >= width`, and `entity.row >= 15` return an error.
 
+A `shmup` stage can have four enemies on screen at a time. Space waves so ordinary enemies have a free slot when their column scrolls in. If all four slots are occupied, the engine skips ordinary spawns. At a boss (`G`), scrolling pauses and combat continues until a slot opens.
+
 ## Static Level Linter (`level_lint`)
 
 When building a `platformer` with `--validate`, makeNES runs jump-envelope BFS physics on every level:
