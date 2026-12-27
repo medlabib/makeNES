@@ -51,7 +51,7 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 | `collectibles` | `string[]` | 1 item: `"fish"`, `"coin"`, `"gem"`, `"key"` (also sets BG2 palette; override via `item.png`) |
 | `levels` | `u8` | `1..=16` (max `4` on `nrom`, up to `16` on `unrom512` and `mmc3`) |
 | `screens` | `u8` | `2..=8` screens per generated level |
-| `mapper` | `string` | `"nrom"` (iNES 1.0, Mapper 0), `"unrom512"` (NES 2.0, Mapper 30, CHR-RAM), or `"mmc3"` (Mapper 4 / TxROM; required by `pseudo3d`) |
+| `mapper` | `string` | `"nrom"` (iNES 1.0, Mapper 0), `"uxrom"` (iNES 1.0, Mapper 2, 128 KiB PRG, 8 KiB CHR-RAM), `"unrom512"` (NES 2.0, Mapper 30, CHR-RAM), or `"mmc3"` (Mapper 4 / TxROM; required by `pseudo3d`) |
 | `mirroring` | `string` | `"vertical"` (required for scrolling genres) or `"horizontal"` (allowed for `top-down`, `racing`, and `fighting`) |
 | `seed` | `u64` | Deterministic PRNG seed |
 | `tile_budget` | `u16` | Max BG CHR tiles (`1..=256`) |
@@ -108,3 +108,7 @@ CLI and MCP builds with mechanics report `mechanics_usage`. The additional zero-
 Set `rules.match_points` to the target for either team. A team wins when its score reaches or exceeds the target. Basketball defaults to 10 and accepts 1 through 97. Football defaults to 14 and accepts 1 through `100 - td_points` (93 with seven-point touchdowns). These bounds keep the last scoring play within two HUD digits. Other genres reject this field.
 
 For a short football game decided by two six-point touchdowns, use `"rules": {"td_points": 6, "match_points": 12}`. The target is a compile-time constant. Existing JSON specs can omit it.
+
+### UxROM cartridge choice
+
+Select `mapper: "uxrom"` or pass `--mapper uxrom` for an explicit classic UNROM-style board target. It holds up to 16 stages with fixed 128 KiB PRG, 8 KiB CHR-RAM and header-selected mirroring. It supports seven genres including sports (without MMC3-only DMC samples, CHR swaps or battery saves). Pseudo3d still requires MMC3. The planner recognizes `uxrom`, `mapper2` and `mapper 2`; existing automatic mapper selection is unchanged.

@@ -9,7 +9,7 @@ makeNES (Rust crate and CLI: `makenes`) compiles a `GameSpec` JSON, optional pix
 - [GameSpec Reference](GameSpec-Reference.md): JSON schema, genres, themes, story fields, `rules`, and music
 - [Level Format](Level-Format.md): ASCII `.txt` and `.json` formats and linting for `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `football`, and `basketball`
 - [Pixel-Art Pipeline](Pixel-Art-Pipeline.md): OKLab quantization, `makenes art`, `title.png`/`ending.png` screen art, and sprite normalization
-- [Engine Architecture](Engine-Architecture.md): 6502 memory maps, NROM vs UNROM 512 vs MMC3 banking, scanline IRQs, audio/DMC, and streaming
+- [Engine Architecture](Engine-Architecture.md): 6502 memory maps, NROM, UxROM, UNROM 512 and MMC3 banking, scanline IRQs, audio/DMC, and streaming
 - [Hardware and Flash Carts](Hardware-and-Flash-Carts.md): EverDrive, INLRetro, NESMaker, PowerPak, CRT rules, and emulator vs. hardware verification boundaries
 - [MCP Server](MCP-Server.md): JSON-RPC 2.0 stdio server for coding agents
 - [AI Agents](AI-Agents.md): setup for Claude, Codex, Grok, Gemini, plugin manifest, and 8 skills

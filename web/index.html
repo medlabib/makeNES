@@ -130,6 +130,7 @@
     }
     .btn.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #550b14; }
     .btn[aria-pressed="true"] { border-color: var(--ok); color: var(--ok); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
     .btn:focus-visible, .pad-btn:focus-visible, .pill-btn:focus-visible, .action-btn:focus-visible, .cart-btn:focus-visible, #nes_canvas:focus-visible {
       outline: 2px solid var(--ok);
       outline-offset: 2px;
@@ -376,6 +377,12 @@
       --shell-bot: #17182a;
       --shell-edge: #4f527d;
     }
+    .cart-btn[data-mapper="uxrom"] {
+      --shell-top: #344d43;
+      --shell-mid: #20372f;
+      --shell-bot: #16251f;
+      --shell-edge: #567766;
+    }
     .cart-btn[data-mapper="mmc3"] {
       --shell-top: #2c313c;
       --shell-mid: #1d212a;
@@ -606,6 +613,7 @@
 
         <div class="sys-row" role="toolbar" aria-label="Player controls">
           <button type="button" class="btn" id="pick">Load ROM</button>
+          <button type="button" class="btn" id="download-rom" disabled>Download ROM</button>
           <button type="button" class="btn" id="pause" aria-pressed="false">Pause</button>
           <button type="button" class="btn" id="reset">Reset</button>
           <button type="button" class="btn" id="mute" aria-pressed="false">Mute</button>
@@ -678,6 +686,7 @@
 
     const MAPPER_SHORT = new Map([
       ['nrom', 'NROM'],
+      ['uxrom', 'M2'],
       ['mmc3', 'MMC3'],
       ['unrom512', 'M30'],
     ]);
@@ -738,6 +747,7 @@
     const overlayPickBtn = document.getElementById('overlay-pick-btn');
     const fileInput = document.getElementById('file');
     const pickBtn = document.getElementById('pick');
+    const downloadRomBtn = document.getElementById('download-rom');
     const pauseBtn = document.getElementById('pause');
     const resetBtn = document.getElementById('reset');
     const muteBtn = document.getElementById('mute');
@@ -756,6 +766,7 @@
     let pendingRom = null;
     let activeRomName = '';
     let activeRomFile = '';
+    let activeRomBytes = null;
     let activeMapperLabel = '';
     let rafId = 0;
     let lastTs = 0;
@@ -1026,6 +1037,8 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       paused = false;
       activeRomName = name;
       activeRomFile = fileKey;
+      activeRomBytes = bytes.slice();
+      downloadRomBtn.disabled = false;
       activeMapperLabel = info.label;
       updateInsertedCart();
       pauseBtn.setAttribute('aria-pressed', 'false');
@@ -1080,7 +1093,7 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       }
     }
 
-    async function fetchAndLoadRom(rawUrl, displayName, fromUserGesture, fileKey = '') {
+    async function fetchAndLoadRom(rawUrl, displayName, fromUserGesture, fileKey = '', expectedHash = '') {
       if (!isSafeRomUrl(rawUrl)) {
         setStatus('Invalid ROM URL (only relative, http, or https URLs are allowed).', 'error');
         return;
@@ -1092,6 +1105,11 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
           throw new Error(`HTTP ${resp.status}`);
         }
         const buf = await resp.arrayBuffer();
+        if (expectedHash && globalThis.crypto?.subtle) {
+          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+          const hex = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+          if (hex !== expectedHash) throw new Error('Showcase ROM checksum mismatch');
+        }
         const key = fileKey || decodeURIComponent(rawUrl.split('?')[0].split('/').pop() || '');
         mountRom(new Uint8Array(buf), displayName, fromUserGesture, key);
       } catch (err) {
@@ -1112,6 +1130,18 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
     });
     const openPicker = () => fileInput.click();
     pickBtn.addEventListener('click', openPicker);
+    downloadRomBtn.addEventListener('click', () => {
+      if (!activeRomBytes) return;
+      const name = (activeRomFile || activeRomName || 'game').replace(/[^\w.-]/g, '_');
+      const url = URL.createObjectURL(new Blob([activeRomBytes], {type: 'application/octet-stream'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = /\.nes$/i.test(name) ? name : name + '.nes';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
     overlayPickBtn.addEventListener('click', openPicker);
     fileInput.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
@@ -1358,7 +1388,8 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       btn.append(grip, label, base);
       btn.addEventListener('click', () => {
         ensureAudio();
-        fetchAndLoadRom(`./roms/${encodeURIComponent(game.file)}`, titleText, true, game.file);
+        const hash = typeof game.sha256 === 'string' && /^[a-f0-9]{64}$/.test(game.sha256) ? game.sha256 : '';
+        fetchAndLoadRom(`./roms/${encodeURIComponent(game.file)}`, titleText, true, game.file, hash);
       });
       return btn;
     }
@@ -1378,7 +1409,19 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         }
         if (gamesGrid.children.length === 0) return;
         updateInsertedCart();
-        compatNote.innerHTML = 'All 8 showcase ROMs (NROM, MMC3, and UNROM 512 / Mapper 30) run directly in the browser, or download them from <a href="https://github.com/medlabib/makeNES/releases/latest">GitHub Releases</a> for Mesen 2 and flash carts.';
+        compatNote.textContent = `${gamesGrid.children.length} cartridges · NROM, UxROM, MMC3 and UNROM 512. `;
+        if (data.bundle === 'makeNES_showcase_roms.zip' && data.checksums === 'SHA256SUMS.txt') {
+          for (const [file, label] of [[data.bundle, 'Download collection (.zip)'], [data.checksums, 'SHA-256 checksums'], ['manifest.json', 'Build manifest']]) {
+            const link = document.createElement('a');
+            link.href = './roms/' + file;
+            link.textContent = label;
+            compatNote.append(link, document.createTextNode(' · '));
+          }
+        }
+        const releases = document.createElement('a');
+        releases.href = 'https://github.com/medlabib/makeNES/releases/latest';
+        releases.textContent = 'Tagged releases';
+        compatNote.appendChild(releases);
         showcasePanel.hidden = false;
       } catch {
         // Optional manifest absent in standalone mode.

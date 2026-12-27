@@ -166,7 +166,7 @@ pub fn extract_rom_palettes(rom: &[u8], dbg: &str) -> Option<[u8; 32]> {
     let syms = parse_dbg_symbols(dbg);
     let addr = *syms.get("PALETTES")?;
     let mapper = (rom.get(6)? >> 4) | (rom.get(7)? & 0xF0);
-    let off = if (mapper == 30 || mapper == 4) && addr >= 0xC000 {
+    let off = if matches!(mapper, 2 | 4 | 30) && addr >= 0xC000 {
         let prg_banks = rom[4] as usize;
         if prg_banks < 2 {
             return None;
@@ -204,6 +204,18 @@ pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, b
         }
         checks.push(check("ines_header", "pass", format!("iNES NROM-256, 32K PRG, 8K CHR, mapper 0, mirroring={mirroring}")));
         16usize
+    } else if mapper == 2 {
+        let expected = 16 + 8 * 16384;
+        if prg != 8 || chr != 0 || rom[6] & 0x0E != 0 || rom[7] != 0 || rom.len() != expected {
+            checks.push(check(
+                "ines_header",
+                "fail",
+                format!("UxROM mismatch: prg={prg} chr={chr} flags={:02X}/{:02X} len={} expected={expected}", rom[6], rom[7], rom.len()),
+            ));
+            return checks;
+        }
+        checks.push(check("ines_header", "pass", format!("iNES UxROM, 128K PRG, 8K CHR-RAM, mapper 2, mirroring={mirroring}")));
+        16 + 6 * 16384
     } else if mapper == 4 {
         let prg_n = prg as usize;
         let chr_n = chr as usize;
@@ -260,7 +272,7 @@ pub fn validate_static(rom: &[u8], dbg: Option<&str>, spec: Option<&GameSpec>, b
     let nmi = u16_le(vec_base + 0x7FFA);
     let reset = u16_le(vec_base + 0x7FFC);
     let irq = u16_le(vec_base + 0x7FFE);
-    let min_vec = if mapper == 30 || mapper == 4 { 0xC000 } else { 0x8000 };
+    let min_vec = if matches!(mapper, 2 | 4 | 30) { 0xC000 } else { 0x8000 };
     if nmi >= min_vec && reset >= min_vec && irq >= min_vec {
         checks.push(check("vectors", "pass", format!("NMI=${nmi:04X} RESET=${reset:04X} IRQ=${irq:04X}")));
     } else {

@@ -2530,3 +2530,6 @@ fn shooter_retries_a_boss_when_the_enemy_table_is_full() {
 mod mechanics;
 #[path = "support/iteration.rs"]
 mod iteration;
+
+#[path = "support/expansion.rs"]
+mod expansion;

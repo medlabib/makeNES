@@ -12,7 +12,9 @@ ROUND_WINS = 2
 .endif
 
 .segment "HEADER"
-.ifdef MAPPER_30
+.ifdef MAPPER_2
+    .byte "NES", $1A, PRG_BANKS, 0, ($20 | MIRRORING), 0, 0, 0, 0, 0, 0, 0, 0, 0
+.elseif .defined(MAPPER_30)
     .byte "NES", $1A, PRG_BANKS, 0, ($E0 | MIRRORING), $18, 0, 0, 0, $09, 0, 0, 0, 0
 .elseif .defined(MAPPER_4)
     .byte "NES", $1A, PRG_BANKS, CHR_BANKS, ($42 | MIRRORING), 0, 0, 0, 0, 0, 0, 0, 0, 0
@@ -219,7 +221,7 @@ reset:
     bpl @v2
     lda #$0F
     sta $4015
-.ifdef MAPPER_30
+.if .defined(MAPPER_30) .or .defined(MAPPER_2)
     jsr upload_chr_ram
 .elseif .defined(MAPPER_4)
     jsr mmc3_init
@@ -307,7 +309,7 @@ main_loop:
     jsr wait_frame
     jmp main_loop
 
-.ifdef MAPPER_30
+.if .defined(MAPPER_30) .or .defined(MAPPER_2)
 switch_bank:
     tax
     sta BANK_TABLE,x
@@ -860,7 +862,7 @@ start_round:
     jsr ppu_off
     lda level
     jsr load_level_palette
-.ifdef MAPPER_30
+.if .defined(MAPPER_30) .or .defined(MAPPER_2)
     ldx level
     lda LVL_BANK,x
     jsr switch_bank
@@ -2300,7 +2302,7 @@ SFX_TABLE:
     .byte $04, $9A, $8A, $70, $18   ; fireball
     .byte $00, $9F, $B2, $40, $B0   ; K.O.
 
-.ifdef MAPPER_30
+.if .defined(MAPPER_30) .or .defined(MAPPER_2)
 BANK_TABLE:
     .byte 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
     .byte 16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
@@ -2311,7 +2313,7 @@ BANK_TABLE:
 .segment "VECTORS"
     .addr nmi, reset, irq
 
-.ifdef MAPPER_30
+.if .defined(MAPPER_30) .or .defined(MAPPER_2)
 .segment "CHRDATA"
 CHR_DATA:
     .incbin "chr.bin"

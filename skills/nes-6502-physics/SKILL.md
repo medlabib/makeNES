@@ -1,6 +1,6 @@
 ---
 name: nes-6502-physics
-description: Write reliable 6502 NES physics and collision in makeNES (8.8 fixed-point motion, corner correction, pit-wrap safety, diagonal normalization, vblank budgets, and Mapper 30 banking).
+description: Write reliable 6502 NES physics and collision in makeNES (8.8 fixed-point motion, corner correction, pit-wrap safety, diagonal normalization, vblank budgets, and Mapper 2/30 banking).
 ---
 
 # NES 6502 Physics and Hardware Rules
@@ -28,6 +28,6 @@ Use this skill when editing any engine in `asm/*.s` (`platformer.s`, `topdown.s`
 
 - Zero lag frames (`emu_lag_frames == 0`): buffer nametable column streaming and HUD rebuilds outside NMI; flush only VRAM writes inside NMI vblank.
 - 8 sprites/scanline limit (`emu_sprite_limit <= 8`): rotate entity draw order each frame (`ent_rot`) and place HUD rows on separate scanlines (`y=11` score/lives, `y=21` stage indicator; or BG row 1 with Sprite 0 split).
-- Register and branch safety: watch `ca65` branch distances (`Range error` -> trampoline `jmp`), save `X`/`Y` across `jsr play_sfx` and `jsr add_score`, and check `.dbg` segment sizes against fixed-bank space (`16 KB` on Mapper 30 `$C000..$FFFF`).
+- Register and branch safety: watch `ca65` branch distances (`Range error` -> trampoline `jmp`), save `X`/`Y` across `jsr play_sfx` and `jsr add_score`, and check `.dbg` segment sizes against fixed-bank space (`16 KB` on Mappers 2 and 30 `$C000..$FFFF`).
 - Bus-conflict safety (UNROM 512): switch banks only via `sta BANK_TABLE,x`.
 - MMC3 (Mapper 4) safety: keep BG at `$0000` and sprites at `$1000` for PA12 IRQ clocking; never call `cli` inside NMI helpers such as `mmc3_arm_irq`; validate magic header and checksum on battery PRG-RAM (`$6000-$7FFF`) loads.

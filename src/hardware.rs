@@ -35,6 +35,9 @@ pub struct CrtReport {
 #[derive(Serialize, Clone, Debug)]
 pub struct FlashGuide {
     pub rom: String,
+    pub sha256: String,
+    pub hardware_status: String,
+    pub hardware_checklist: Vec<String>,
     pub target: FlashTarget,
     pub mapper: u8,
     pub prg_kb: usize,
@@ -101,9 +104,9 @@ pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u
     let mut warnings = Vec::new();
     let mut compatible = true;
 
-    if mapper != 0 && mapper != 4 && mapper != 30 {
+    if !matches!(mapper, 0 | 2 | 4 | 30) {
         compatible = false;
-        warnings.push(format!("mapper {mapper} is outside makeNES supported targets (0, 4, or 30)"));
+        warnings.push(format!("mapper {mapper} is outside makeNES supported targets (0, 2, 4, or 30)"));
     }
 
     let steps = match target {
@@ -113,7 +116,12 @@ pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u
             "Select the ROM from the menu and press Start.".into(),
         ],
         FlashTarget::InlRetro => {
-            if mapper == 30 {
+            if mapper == 2 {
+                vec![
+                    format!("Use a matching UNROM/UxROM board (128 KiB PRG, 8 KiB CHR-RAM) and the board vendor's programming instructions for {}.", rom_path.display()),
+                    "Confirm hardwired mirroring matches the ROM header and verify the programmed PRG bytes.".into(),
+                ]
+            } else if mapper == 30 {
                 vec![
                     format!("inlretro -s scripts/inlretro2.lua -c NES -m unrom512 -x {prg_kb} -w {}", rom_path.display()),
                     "Verify flash erase/write completes cleanly, then test on console.".into(),
@@ -142,13 +150,16 @@ pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u
         }
         FlashTarget::NesMaker => {
             if mapper != 30 {
+                compatible = false;
                 warnings.push("NESmaker flasher expects Mapper 30 (UNROM 512); rebuild with --mapper unrom512".into());
+                vec!["Rebuild for UNROM 512 before using the Mapper 30 flash profile.".into()]
+            } else {
+                vec![
+                    "Connect the INL/NESmaker flasher board over USB.".into(),
+                    format!("Flash {} using the Mapper 30 (32 KB CHR-RAM) profile.", rom_path.display()),
+                    "Insert cartridge into console with the power off, then power on.".into(),
+                ]
             }
-            vec![
-                "Connect the INL/NESmaker flasher board over USB.".into(),
-                format!("Flash {} using the Mapper 30 (32 KB CHR-RAM) profile.", rom_path.display()),
-                "Insert cartridge into console with the power off, then power on.".into(),
-            ]
         }
     };
 
@@ -167,8 +178,24 @@ pub fn flash_plan(rom_path: &Path, target: FlashTarget, dbg_palettes: Option<&[u
         }
     };
 
+    let mut hardware_checklist = vec![
+        "Record console region/model, cartridge/firmware, display, date and ROM SHA-256.".into(),
+        "Cold boot, reset and start; verify input, audio, palette and HUD on the actual display.".into(),
+        "Play through stage transitions and ending; record any corruption, slowdown or freezes.".into(),
+    ];
+    if matches!(mapper, 2 | 30) {
+        hardware_checklist.push("For a campaign with 7+ stages, cross from stage 6 to 7 to exercise PRG bank switching.".into());
+    }
+    if mapper == 4 {
+        hardware_checklist.push("Power cycle after a checkpoint and verify battery save/resume.".into());
+    }
+    warnings.push("Compatibility is a header-based guide, not a physical-console test result; confirm board/firmware support.".into());
+
     Ok(FlashGuide {
         rom: rom_path.to_string_lossy().into_owned(),
+        sha256: crate::build::sha256_hex(&rom),
+        hardware_status: "unverified".into(),
+        hardware_checklist,
         target,
         mapper,
         prg_kb,
@@ -192,9 +219,14 @@ pub fn format_flash_guide(g: &FlashGuide) -> String {
     for w in &g.warnings {
         let _ = writeln!(s, "  [WARN] {w}");
     }
+    let _ = writeln!(s, "ROM SHA-256: {} | Physical hardware: {}", g.sha256, g.hardware_status);
     s.push_str("Steps:\n");
     for (i, step) in g.steps.iter().enumerate() {
         let _ = writeln!(s, "  {}. {step}", i + 1);
+    }
+    s.push_str("Physical hardware checklist:\n");
+    for step in &g.hardware_checklist {
+        let _ = writeln!(s, "  - {step}");
     }
     s.push_str("CRT Checks:\n");
     for c in &g.crt.checks {

@@ -111,8 +111,8 @@ impl GameSpec {
         if !["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"].contains(&self.genre.as_str()) {
             return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball)", self.genre));
         }
-        if !["nrom", "unrom512", "mmc3"].contains(&self.mapper.as_str()) {
-            return Err(format!("unknown mapper '{}' (supported: nrom, unrom512, mmc3)", self.mapper));
+        if !["nrom", "uxrom", "unrom512", "mmc3"].contains(&self.mapper.as_str()) {
+            return Err(format!("unknown mapper '{}' (supported: nrom, uxrom, unrom512, mmc3)", self.mapper));
         }
         if self.genre == "pseudo3d" && self.mapper != "mmc3" {
             return Err("pseudo3d racing requires mapper 'mmc3' for scanline IRQs".into());
@@ -128,7 +128,7 @@ impl GameSpec {
             return Err("levels must be 1..=16".into());
         }
         if self.mapper == "nrom" && self.levels > 4 {
-            return Err("NROM holds at most 4 levels; use mapper 'unrom512'".into());
+            return Err("NROM holds at most 4 levels; use mapper 'unrom512' or 'uxrom'".into());
         }
         if !(2..=8).contains(&self.screens) {
             return Err("screens must be 2..=8".into());
@@ -234,7 +234,7 @@ fn parse_number(w: &str) -> Option<u8> {
     }
 }
 
-/// Deterministic idea -> GameSpec across all 8 genres and 3 mappers.
+/// Deterministic idea -> GameSpec across all 8 genres and 4 mappers.
 pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
     let lower = idea.to_lowercase();
     let words: Vec<String> =
@@ -345,6 +345,14 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
     if words.iter().any(|w| ["mmc3", "mapper4", "txrom"].contains(&w.as_str())) || lower.contains("mapper 4") {
         s.mapper = "mmc3".into();
         s.notes.push("selected MMC3 (mapper 4) with scanline IRQs, CHR banking, and battery PRG-RAM".into());
+    } else if s.genre != "pseudo3d"
+        && (words.iter().any(|w| ["uxrom", "mapper2"].contains(&w.as_str()))
+            || words.windows(2).any(|pair| pair[0] == "mapper" && pair[1] == "2"))
+    {
+        s.mapper = "uxrom".into();
+        s.player.abilities.retain(|ability| ability != "dmc");
+        s.notes.retain(|note| !note.starts_with("selected MMC3"));
+        s.notes.push("selected UxROM (mapper 2) with 128 KiB PRG and 8 KiB CHR-RAM".into());
     } else if s.genre != "pseudo3d"
         && ((s.levels > 4 && s.mapper == "nrom")
             || words.iter().any(|w| ["unrom", "unrom512", "mapper30"].contains(&w.as_str()))

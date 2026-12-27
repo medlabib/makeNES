@@ -19,13 +19,14 @@ All eight game engines and shared runtime includes are 6502 assembly (`ca65`/`ld
 | `build.rs` | Linker config generator (`nrom`, `unrom512`, `mmc3`), `data.inc`/`config.inc` emitter (`TITLE_ART_*`, `END_ART_*`, `rules`), `ca65`/`ld65` runner, SHA-256 hashing |
 | `validate.rs` | Static iNES/NES 2.0/MMC3 checks, `.dbg` parser, `append_level_lint`/`append_story_lint`, headless Mesen 2 harness (Port 1 + Port 2, `emu_steer`, `emu_attack`, `emu_road_advance`, `emu_mmc3_irq`, `emu_ball_flight`, `emu_shot_arc`, `emu_dmc_audio`), `ReplaySpec`/`validate_replay` |
 | `preview.rs` | Mesen 2 PNG/GIF/strip frame capture and encoder across all 8 genres |
-| `hardware.rs` | Flash-cart guides (`everdrive`, `inlretro`, `nesmaker`, `powerpak`) for Mappers 0, 4, and 30, plus CRT checks |
+| `hardware.rs` | Flash-cart guides (`everdrive`, `inlretro`, `nesmaker`, `powerpak`) for Mappers 0, 2, 4, and 30, plus CRT checks |
 | `mcp.rs` | Sandboxed JSON-RPC 2.0 stdio MCP server (`music`, `replay`, `strip`, `title.png`/`ending.png` checks, `level_issues`/`story_issues`, all 8 genres) |
 | `cli.rs` | `clap` CLI subcommand parser and dispatcher (`plan`, `build`, `validate`, `preview`, `flash`, `art`, `story`, `level`, `mcp`) |
 
 ## Mappers and Memory Layout
 
 - NROM-256 (Mapper 0, iNES 1.0): `32 KB` fixed PRG (`$8000-$FFFF`) + `8 KB` CHR-ROM (40,976 bytes total). Holds up to `4` levels.
+- UxROM (Mapper 2, iNES 1.0): fixed `128 KiB` PRG (seven switchable 16 KiB banks and one fixed final bank) + `8 KiB` CHR-RAM. CHR data uploads from bank 0 on reset, and levels 7+ use a later PRG bank. Shares the identity `BANK_TABLE` bus-conflict protection with Mapper 30. No battery save, CHR banking or scanline IRQ. Pseudo3d requires MMC3.
 - UNROM 512 (Mapper 30, NES 2.0): `64 KB-512 KB` PRG (`4/8/16/32` switchable `16 KB` banks at `$8000-$BFFF` + fixed `$C000-$FFFF` bank) + `32 KB` CHR-RAM (bank 0 stores `8 KB` `CHR_DATA` uploaded on reset). Bus-conflict safe via identity `BANK_TABLE`.
 - MMC3 (Mapper 4 / TxROM, iNES 1.0): `64 KB` PRG (switchable `8 KB` banks at `$8000-$9FFF` + fixed `$C000-$FFFF` with `DMC` at `$FC00`) + `16 KB` CHR-ROM (`2 KB` BG / `1 KB` SPR live bank swaps) + `8 KB` battery-backed PRG-RAM (`$6000-$7FFF`) + scanline IRQ counter (`$C000-$E001`). 81,936 bytes total.
 - RAM map: `$0000-$00FF` `ZEROPAGE`, `$0200-$02FF` `OAM`, `$0300-$03FF` `BSS` (includes `story_flags[8]`), `$0400-$07FF` `LEVEL` (`128 cols x 8 bytes`, 2 metatiles/byte), `$6000-$7FFF` `SRAM` (MMC3).

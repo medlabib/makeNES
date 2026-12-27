@@ -39,6 +39,8 @@ See the [agent iteration workflow](wiki/MCP-Server.md#iterate-on-an-authored-gam
 - Broaden reproducible toolchain and physical hardware verification, and improve downloadable builds and the browser player.
 - Keep the CLI and MCP first-class. A full graphical editor is optional and outside the core compiler roadmap.
 
+P4 adds [UxROM](wiki/Engine-Architecture.md#mappers-and-memory-layout) as an explicit target for classic 128 KiB UNROM-style boards. It shares the stable CHR-RAM banking path and allows authored multi-stage campaigns on a simpler cartridge. Existing defaults and MMC3 features are preserved. The eight genre set remains unchanged until a distinct genre has a specific creative benefit and a representative full campaign. [Reproducible collections](wiki/Getting-Started.md#reproducible-showcase-collections) include the UxROM Starlight Paws variant and toolchain metadata. [Physical hardware evidence](HARDWARE.md#recording-a-physical-run) remains an independent manual gate.
+
 ## Evidence required for completion
 
 Every change must retain the project's existing test and coverage gates. A new engine capability needs a focused behavior test. A showcase is campaign-complete only with a repeatable controller replay reaching its actual victory ending, not merely a passed boot or movement check. Physical hardware claims require console evidence.

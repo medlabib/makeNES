@@ -5,7 +5,7 @@ Static WebAssembly NES player deployed to GitHub Pages via [`.github/workflows/p
 ## Features
 
 - Direct ROM launching via `?rom=<url>` (relative, `http:`, or `https:`), file picker, drag-and-drop, or one-click showcase cartridges (`roms/manifest.json`).
-- Full **iNES 1.0 & NES 2.0** support, including all 8 makeNES showcase ROMs (`nrom`, `mmc3`, and `unrom512` / Mapper 30 with 32 KB CHR-RAM).
+- Full **iNES 1.0 & NES 2.0** support, including eight makeNES showcases plus the UxROM Starlight Paws variant (`nrom`, `uxrom`, `mmc3`, and `unrom512` / Mapper 30 with 32 KB CHR-RAM).
 - Native `256×240` pixel-art rendering (`image-rendering: pixelated`), fixed-timestep 60.0988 Hz pacing, and inline WebAudio `AudioWorklet` playback.
 - Keyboard controls (`WASD` or Arrow keys, `J`/`Z` = B, `K`/`X` = A, `Space`/`Shift` = Select, `Enter` = Start, `P` = Pause) plus multi-touch on-screen buttons, `Mute`, `Pause`, hard `Reset`, `Scanlines` toggle, and `Fullscreen`.
 
@@ -32,7 +32,10 @@ The minimal `wasm-bindgen` wrapper lives in `web/emu/` (standalone from the root
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo build --manifest-path web/emu/Cargo.toml --target wasm32-unknown-unknown --release
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
+cargo build --locked --manifest-path web/emu/Cargo.toml --target wasm32-unknown-unknown --release
 wasm-bindgen --target web --no-typescript --out-dir web --out-name nes-emulator \
   web/emu/target/wasm32-unknown-unknown/release/makenes_web_emu.wasm
 ```
+
+The shelf manifest links a downloadable ZIP, SHA-256 list and toolchain/source metadata. The player verifies hosted cartridge hashes in secure contexts (HTTPS or localhost); use **Download ROM** to save the exact currently loaded cartridge. Pages builds are `build_only` and physical hardware is unverified. Campaign-verified artifacts are available from the release workflow.

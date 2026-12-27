@@ -1,0 +1,30 @@
+{
+  "rom_sha256": "",
+  "source_commit": "",
+  "date": "",
+  "console": {
+    "model": "",
+    "region": "",
+    "revision": ""
+  },
+  "cartridge": {
+    "model": "",
+    "board_revision": "",
+    "firmware": ""
+  },
+  "display": "",
+  "checks": {
+    "cold_boot": "not_tested",
+    "reset": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "palette_and_hud": "not_tested",
+    "stage_transition": "not_tested",
+    "bank_crossing": "not_tested",
+    "ending": "not_tested",
+    "checkpoint_power_cycle": "not_tested"
+  },
+  "result": "not_tested",
+  "notes": "",
+  "evidence": []
+}

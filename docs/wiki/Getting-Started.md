@@ -13,7 +13,7 @@ sudo apt-get update && sudo apt-get install -y cc65 xvfb libsdl2-2.0-0 curl unzi
 ./scripts/setup.sh
 ```
 
-Reference toolchain for reproducible ROM hashes: `rustc 1.100.0` (stable), `cc65 V2.18 (Ubuntu 2.19-1)`, and Mesen 2.1.1 (SHA-256 `7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9`).
+Reference toolchain for reproducible ROM hashes: `rustc 1.101.0` (pinned by `rust-toolchain.toml`), `cc65 V2.18 (Ubuntu 2.19-2build1)`, and Mesen 2.1.1 (SHA-256 `7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9`).
 
 ## Build Your First ROM
 
@@ -124,3 +124,16 @@ Open any generated `.nes` file in Mesen 2, FCEUX, or Nestopia, or print flash-ca
 ```bash
 cargo run -- flash games/solar_drift/solar_drift.nes --target everdrive
 ```
+
+
+## Reproducible showcase collections
+
+CI, Pages and release workflows pin Ubuntu 26.04, Rust 1.101.0, cc65 package 2.19-2build1, and the Mesen 2.1.1 download (SHA-256 verified by setup). Local setup can use another platform, but byte-identical hashes across machines require matching compiler inputs and tools. The runner image itself may receive OS updates.
+
+```bash
+cargo build --locked --release
+python3 scripts/build_showcases.py --output release_dist --verify
+(cd release_dist && sha256sum -c SHA256SUMS.txt)
+```
+
+The collection contains the eight original showcases and a second Starlight Paws build using `--mapper uxrom`. It records exact tool versions, source commit, ROM sizes and SHA-256 values in `manifest.json` and uses a timestamp-normalized ZIP. `--verify` requires each real campaign to finish under strict emulator checks and a byte-identical second build. Reports are saved alongside the verified artifact. GitHub Pages produces the same ROM inputs without Mesen and labels its manifest `build_only`; main and tag Actions artifacts are `strict_campaign`. Only explicit `v*` tags publish release assets. No automated result attests physical hardware.

@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Selective expansion
+
+- Add explicit `uxrom` (Mapper 2) cartridge output with 128 KiB PRG and 8 KiB CHR-RAM for the seven non-pseudo3d engines. Reuse bus-conflict-safe stage banking; retain existing mapper defaults and MMC3-only features.
+- Build a second Starlight Paws cartridge for UxROM, pin the reference compiler toolchain, generate deterministic downloadable ROM collections and manifests, and require full campaign replays plus repeated identical builds for verified artifacts. Only version tags publish GitHub Releases.
+- Add current-ROM and collection downloads to the browser player, SHA-256 checking for hosted cartridges in secure contexts, and a hash-linked physical-hardware checklist and evidence template. No physical-console result is implied.
+
 ### Agent iteration
 
 - Add sandboxed `makenes_audit`, `makenes_inspect` and `makenes_playtest` tools. Report actual compiled resource usage, page debug symbol candidates and capture exact-frame PNG snapshots with structured replay assertions. Guard against stale ROM/debug hashes and bound controller timelines. Replay checks now include structured final metrics and assertion results.

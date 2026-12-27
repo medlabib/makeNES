@@ -1,4 +1,4 @@
-//! Deterministic NROM, UNROM 512 (Mapper 30), and MMC3 (Mapper 4) ROM builder invoking ca65 + ld65.
+//! Deterministic NROM, UxROM (Mapper 2), UNROM 512 (Mapper 30), and MMC3 (Mapper 4) ROM builder invoking ca65 + ld65.
 use crate::chr;
 use crate::level::Level;
 use crate::png_import::AssetOverrides;
@@ -112,7 +112,7 @@ pub fn choose_prg_banks(num_levels: usize) -> usize {
     32
 }
 
-/// Assign each level index to a switchable 16 KB PRG bank (UNROM 512).
+/// Assign each level index to a switchable 16 KB PRG bank (UxROM and UNROM 512).
 pub fn level_banks(num_levels: usize) -> Vec<u8> {
     (0..num_levels)
         .map(|i| {
@@ -164,7 +164,7 @@ fn make_mmc3_cfg(prg_banks_16k: usize, chr_banks_8k: usize) -> String {
     s
 }
 
-fn make_unrom512_cfg(prg_banks: usize) -> String {
+fn make_banked_chr_ram_cfg(prg_banks: usize) -> String {
     let mut s = String::new();
     s.push_str("MEMORY {\n");
     s.push_str("    ZP:   start = $0000, size = $0100, type = rw, file = \"\";\n");
@@ -355,7 +355,7 @@ pub fn build_rom_with_tools(
                 return Err(format!("custom levels count must be 1..=16, got {}", ls.len()));
             }
             if spec.mapper == "nrom" && ls.len() > 4 {
-                return Err("NROM holds at most 4 levels; use mapper 'unrom512'".into());
+                return Err("NROM holds at most 4 levels; use mapper 'unrom512' or 'uxrom'".into());
             }
             if spec.genre == "shmup" && ls.iter().any(|l| l.cols() < 32) {
                 return Err("shmup levels must be at least 32 columns wide (2 screens)".into());
@@ -410,9 +410,13 @@ pub fn build_rom_with_tools(
         "basketball" => BASKETBALL_ASM,
         _ => PLATFORMER_ASM,
     };
+    let is_m2 = spec.mapper == "uxrom";
     let is_m30 = spec.mapper == "unrom512";
+    let banked_chr_ram = is_m2 || is_m30;
     let is_m4 = spec.mapper == "mmc3";
-    let prg_banks = if is_m30 {
+    let prg_banks = if is_m2 {
+        8
+    } else if is_m30 {
         choose_prg_banks(levels.len())
     } else if is_m4 {
         4
@@ -420,15 +424,15 @@ pub fn build_rom_with_tools(
         2
     };
     let chr_banks = if is_m4 { 2usize } else { 1usize };
-    let bank_map = if is_m30 {
+    let bank_map = if banked_chr_ram {
         Some(level_banks(levels.len()))
     } else if is_m4 {
         Some(mmc3_level_banks(levels.len()))
     } else {
         None
     };
-    let cfg_src = if is_m30 {
-        make_unrom512_cfg(prg_banks)
+    let cfg_src = if banked_chr_ram {
+        make_banked_chr_ram_cfg(prg_banks)
     } else if is_m4 {
         make_mmc3_cfg(prg_banks, chr_banks)
     } else {
@@ -447,7 +451,7 @@ pub fn build_rom_with_tools(
             levels.len(),
             spec.room_cols.unwrap_or(0)
         );
-        if is_m30 || is_m4 {
+        if banked_chr_ram || is_m4 {
             let _ = writeln!(config_inc, "PRG_BANKS = {prg_banks}");
         }
         if is_m4 {
@@ -475,7 +479,9 @@ pub fn build_rom_with_tools(
         write("config.inc", config_inc.as_bytes())?;
         write("data.inc", data_inc.as_bytes())?;
 
-        let ca65_args: Vec<&str> = if is_m30 {
+        let ca65_args: Vec<&str> = if is_m2 {
+            vec!["-g", "-D", "MAPPER_2=1", "-o", "engine.o", "engine.s"]
+        } else if is_m30 {
             vec!["-g", "-D", "MAPPER_30=1", "-o", "engine.o", "engine.s"]
         } else if is_m4 {
             vec!["-g", "-D", "MAPPER_4=1", "-o", "engine.o", "engine.s"]

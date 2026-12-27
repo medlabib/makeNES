@@ -13,7 +13,7 @@ Contributions to makeNES are welcome: Rust engine code, 6502 assembly fixes, pix
    sudo apt-get install -y cc65 xvfb libsdl2-2.0-0 curl unzip jq
    ./scripts/setup.sh
    ```
-   > Reference toolchain for reproducible ROM hashes: `rustc 1.100.0` (stable), `cc65 V2.18 (Ubuntu 2.19-1)`, and Mesen 2.1.1 (SHA-256 `7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9`). Different `ca65`/`ld65` versions can change object layout and output hashes.
+   > Reference toolchain for reproducible ROM hashes: `rustc 1.101.0` (pinned by `rust-toolchain.toml`), `cc65 V2.18 (Ubuntu 2.19-2build1)`, and Mesen 2.1.1 (SHA-256 `7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9`). Different `ca65`/`ld65` versions can change object layout and output hashes.
 3. Run the checks before opening a PR:
    ```bash
    cargo clippy --all-targets -- -D warnings
