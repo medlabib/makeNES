@@ -1064,13 +1064,12 @@ play_frame:
     and #$07
     sta inp_head
 
-    ; Update 99-second BCD round clock
+    ; Update the configured BCD clock once per 60 active frames.
     dec timer_sub
     bne @no_sec
     lda #60
     sta timer_sub
     lda timer_bcd
-    beq @time_over
     sec
     sbc #1
     sta tmp
@@ -1084,10 +1083,10 @@ play_frame:
 @bcd_ok:
     lda tmp
     sta timer_bcd
+    bne @update_timer
+    jmp trigger_ko              ; End on 01 -> 00. KO also refreshes the HUD.
+@update_timer:
     jsr build_hud
-    jmp @no_sec
-@time_over:
-    jmp trigger_ko
 @no_sec:
     ; Auto-face fighters when grounded and idle/walking
     jsr update_facing

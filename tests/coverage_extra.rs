@@ -2435,3 +2435,56 @@ fn sports_match_targets_fit_the_hud_and_control_victory() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn fighting_timeout_and_second_controller_match_win() {
+    let dir = tmp_dir("fight_clock");
+    let mut sp = spec::plan("fighting tournament", Some(12));
+    sp.rules = Some(makenes::rules::GameRules {
+        fighter_hp: Some(8),
+        round_seconds: Some(30),
+        ..Default::default()
+    });
+    let built = build::build_rom(&sp, None, None).unwrap();
+    let rom = dir.join("versus.nes");
+    fs::write(&rom, &built.rom).unwrap();
+
+    // P2 lands one fireball and wins on time with P1 still standing.
+    // A second spent playing at 00 would leave the ROM in ST_PLAY at frame 1850.
+    // In round two, three fireballs win by knockout and end P1's run.
+    let replay = validate::parse_replay(r#"{
+        "frames":2280,
+        "inputs":[
+            {"from":12,"to":14,"buttons":["select"]},
+            {"from":20,"to":23,"buttons":["start"]}
+        ],
+        "inputs_p2":[
+            {"from":60,"to":63,"buttons":["a","b"]},
+            {"from":1950,"to":1953,"buttons":["a","b"]},
+            {"from":2015,"to":2018,"buttons":["a","b"]},
+            {"from":2080,"to":2083,"buttons":["a","b"]}
+        ],
+        "assertions":[
+            {"frame":45,"symbol":"two_player","equals":1},
+            {"frame":45,"symbol":"timer_bcd","equals":48},
+            {"frame":1800,"symbol":"timer_bcd","equals":1},
+            {"frame":1800,"symbol":"state","equals":1},
+            {"frame":1850,"symbol":"timer_bcd","equals":0},
+            {"frame":1850,"symbol":"state","equals":2},
+            {"frame":1850,"symbol":"fight_hp1","equals":5},
+            {"frame":1850,"symbol":"fight_hp2","equals":8},
+            {"frame":1850,"symbol":"f_wins","equals":0},
+            {"frame":1920,"symbol":"fight_round","equals":2},
+            {"frame":1920,"symbol":"fight_hp1","equals":8},
+            {"frame":1920,"symbol":"timer_bcd","equals":48},
+            {"frame":2150,"symbol":"fight_hp1","equals":0},
+            {"frame":2150,"symbol":"state","equals":2},
+            {"frame":2205,"symbol":"state","equals":7},
+            {"frame":2270,"symbol":"level","equals":0}
+        ],
+        "expect":{"state_in":[0],"max_lag":0,"max_sprites":8}
+    }"#).unwrap();
+    let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    let _ = fs::remove_dir_all(&dir);
+}

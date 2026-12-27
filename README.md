@@ -66,7 +66,22 @@ In basketball and football, press **Select** on the title screen to choose 1P or
 - **Basketball** — Move with the D-pad, pass with B, and hold then release A to shoot. On defense, switch guards with B and stay within 16 pixels of the shooter on both axes to contest a jump shot. Dunks bypass the contest. Possession changes after a shot or shot-clock violation. First to 10 wins by default.
 - **Football** — Snap with A or B, run with the D-pad, hold A to sprint, and tap B as quarterback to pass. On defense, steer the lead defender into the carrier. Touchdowns and turnovers on downs switch possession. First to 14 wins by default.
 
-Crypt of Embers, Iron Fist Dojo, Gridiron Blitz and Hoop Dynasty each include a short `replay.json` for previews and a controller-only `campaign.json` for verifying all three stages and the ending in Mesen. The dungeon replay takes the south and east passages, then defeats the Crypt Lord with the sword. The fighting replay wins six rounds against the CPU and advances both pages of each cutscene. The sports replays check both inter-stage cutscenes.
+### What the showcase tests cover
+
+[CI](https://github.com/medlabib/makeNES/actions/workflows/ci.yml) rebuilds all eight games with their own assets and runs strict checks and a short controller replay in Mesen. The reports linked below are snapshots of earlier builds. To check your current checkout with cc65 and Mesen installed, run `cargo test --locked --test coverage_extra showcase_games_regression -- --exact`.
+
+Four games also have controller replays that reach the victory ending on the same ROM. Each replay enforces zero lag and at most eight sprites per scanline.
+
+| Campaign replay | What it checks |
+| --- | --- |
+| [Crypt of Embers](games/crypt_of_embers/campaign.json) | South and east passages in three dungeons, the Crypt Lord encounter, a sword kill and the ending |
+| [Iron Fist Dojo](games/iron_fist_dojo/campaign.json) | Six round wins against the CPU and both pages of each intermission |
+| [Gridiron Blitz](games/gridiron_blitz/campaign.json) | Three football matches, changes of possession and both cutscenes |
+| [Hoop Dynasty](games/hoop_dynasty/campaign.json) | Scoring by both teams, three basketball wins and both cutscenes |
+
+Starlight Paws, Solar Drift, Turbo Drift and Neon Horizon still need full campaign replays. These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for console testing.
+
+### Play the showcases
 
 <table>
   <tr>
@@ -75,28 +90,28 @@ Crypt of Embers, Iron Fist Dojo, Gridiron Blitz and Hoop Dynasty each include a 
       <br />
       <strong>Starlight Paws</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/starlight_paws.nes">play</a> · <a href="games/starlight_paws/validation_report.md">report</a>)
       <br />
-      <sub><code>platformer</code> · UNROM 512 · 5 biomes, Wizard Cat, <code>?</code> blocks, checkpoints, moving platforms, boss · 22/22 PASS, 0 lag</sub>
+      <sub><code>platformer</code> · UNROM 512 · 5 biomes, Wizard Cat, <code>?</code> blocks, checkpoints, moving platforms, boss</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/crypt_of_embers/preview.gif" alt="Crypt of Embers animated preview" width="192" />
       <br />
       <strong>Crypt of Embers</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/crypt_of_embers.nes">play</a> · <a href="games/crypt_of_embers/validation_report.md">report</a>)
       <br />
-      <sub><code>top-down</code> · UNROM 512 · 3 dungeons (2x2), Knight, sword slash, NPC dialog, chests, keys, boss · 24/24 PASS, 0 lag</sub>
+      <sub><code>top-down</code> · UNROM 512 · 3 dungeons (2x2), Knight, sword slash, NPC dialog, chests, keys, boss</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/solar_drift/preview.gif" alt="Solar Drift animated preview" width="192" />
       <br />
       <strong>Solar Drift</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/solar_drift.nes">play</a> · <a href="games/solar_drift/validation_report.md">report</a>)
       <br />
-      <sub><code>shmup</code> · NROM-256 · 3 stages, weapon upgrades, shields, destructible asteroids, Dreadnought boss · 22/22 PASS, 0 lag</sub>
+      <sub><code>shmup</code> · NROM-256 · 3 stages, weapon upgrades, shields, destructible asteroids, Dreadnought boss</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/turbo_drift/preview.gif" alt="Turbo Drift animated preview" width="192" />
       <br />
       <strong>Turbo Drift</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/turbo_drift.nes">play</a> · <a href="games/turbo_drift/validation_report.md">report</a>)
       <br />
-      <sub><code>racing</code> · UNROM 512 · 4 circuits, 2P / CPU AI, Sprite 0 HUD, 16-angle drift, boosts &amp; oil, cutscenes · 22/22 PASS, 0 lag</sub>
+      <sub><code>racing</code> · UNROM 512 · 4 circuits, 2P / CPU AI, Sprite 0 HUD, 16-angle drift, boosts &amp; oil, cutscenes</sub>
     </td>
   </tr>
   <tr>
@@ -105,28 +120,28 @@ Crypt of Embers, Iron Fist Dojo, Gridiron Blitz and Hoop Dynasty each include a 
       <br />
       <strong>Iron Fist Dojo</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/iron_fist_dojo.nes">play</a> · <a href="games/iron_fist_dojo/validation_report.md">report</a>)
       <br />
-      <sub><code>fighting</code> · MMC3 · 3 arenas, 2P / CPU AI, frame data, fireballs, 1 KB CHR swaps, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
+      <sub><code>fighting</code> · MMC3 · 3 arenas, 2P / CPU AI, frame data, fireballs, 1 KB CHR swaps, DMC SFX, SRAM</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/neon_horizon/preview.gif" alt="Neon Horizon animated preview" width="192" />
       <br />
       <strong>Neon Horizon</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/neon_horizon.nes">play</a> · <a href="games/neon_horizon/validation_report.md">report</a>)
       <br />
-      <sub><code>pseudo3d</code> · MMC3 · 3 highways, 12-band scanline IRQ curves, 3 scaled car tiers, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
+      <sub><code>pseudo3d</code> · MMC3 · 3 highways, 12-band scanline IRQ curves, 3 scaled car tiers, DMC SFX, SRAM</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/gridiron_blitz/preview.gif" alt="Gridiron Blitz animated preview" width="192" />
       <br />
       <strong>Gridiron Blitz</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/gridiron_blitz.nes">play</a> · <a href="games/gridiron_blitz/validation_report.md">report</a>)
       <br />
-      <sub><code>football</code> · MMC3 · 3 fields, 5v5, Sprite 0 HUD, play-calling, 2.5D ball arc, 2P / CPU AI, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
+      <sub><code>football</code> · MMC3 · 3 fields, 5v5, Sprite 0 HUD, play-calling, 2.5D ball arc, 2P / CPU AI, DMC SFX, SRAM</sub>
     </td>
     <td align="center" width="25%">
       <img src="games/hoop_dynasty/preview.gif" alt="Hoop Dynasty animated preview" width="192" />
       <br />
       <strong>Hoop Dynasty</strong> (<a href="https://medlabib.github.io/makeNES/?rom=roms/hoop_dynasty.nes">play</a> · <a href="games/hoop_dynasty/validation_report.md">report</a>)
       <br />
-      <sub><code>basketball</code> · MMC3 · 3 courts, 3v3, Sprite 0 HUD, shot meter, 2pt/3pt/dunks, 2P / CPU AI, DMC SFX, SRAM · 23/23 PASS, 0 lag</sub>
+      <sub><code>basketball</code> · MMC3 · 3 courts, 3v3, Sprite 0 HUD, shot meter, 2pt/3pt/dunks, 2P / CPU AI, DMC SFX, SRAM</sub>
     </td>
   </tr>
 </table>
