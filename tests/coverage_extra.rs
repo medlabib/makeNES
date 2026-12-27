@@ -1567,6 +1567,7 @@ fn engines_story_level_art_and_rules_coverage() {
         story::CutsceneBeat { after_level: 4, speaker: None, song: None, flag_set: None, text: "LATE!".into() },
     ];
     sp.endings = vec![
+        story::EndingVariant { min_score_thousands: 2, flag_req: None, text: "HIGH SCORE END".into() },
         story::EndingVariant { min_score_thousands: 0, flag_req: None, text: "PLAIN END".into() },
         story::EndingVariant { min_score_thousands: 0, flag_req: Some(12), text: "NEVER".into() },
     ];
