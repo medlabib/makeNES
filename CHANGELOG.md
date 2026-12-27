@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Verify all nine Neon Horizon laps, both cutscenes and the ending in Mesen. Local builds and validation accept up to 10,800 replay frames. MCP and preview retain their 7,200-frame limit.
 - Pause shooter scrolling when all four enemy slots are occupied at a boss spawn. Keep combat active and spawn the boss in the first available slot.
 - End a fighting round as soon as its clock reaches zero. Verify a second-controller win on time followed by a knockout and return to title.
 - Play all three Iron Fist Dojo matches against the CPU in Mesen and verify all six knockouts, both multi-page cutscenes and the tournament ending.

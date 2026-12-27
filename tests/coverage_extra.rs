@@ -681,7 +681,10 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     // 4. src/validate.rs: parse_replay errors + validate_replay_with_mesen branches.
     assert!(validate::parse_replay("{bad").is_err());
     assert!(validate::parse_replay(r#"{"frames":0}"#).is_err());
+    assert!(validate::parse_replay(r#"{"frames":7200}"#).is_ok());
     assert!(validate::parse_replay(r#"{"frames":7201}"#).is_err());
+    assert!(validate::parse_campaign_replay(r#"{"frames":10800}"#).is_ok());
+    assert!(validate::parse_campaign_replay(r#"{"frames":10801}"#).is_err());
     assert!(validate::parse_replay(r#"{"frames":10,"inputs":[{"from":6,"to":5,"buttons":["a"]}]}"#).is_err());
     assert!(validate::parse_replay(r#"{"frames":10,"inputs":[{"from":0,"to":12,"buttons":["a"]}]}"#).is_err());
     assert!(validate::parse_replay(r#"{"frames":10,"inputs":[{"from":0,"to":5,"buttons":["turbo"]}]}"#).is_err());
@@ -1140,9 +1143,9 @@ fn showcase_games_regression() {
 
         // Run the longer campaign on the actual showcase ROM, including its assets,
         // level data and dialogue. Keep the existing short replay for previews.
-        if matches!(name, "crypt_of_embers" | "iron_fist_dojo" | "gridiron_blitz" | "hoop_dynasty") {
+        if matches!(name, "crypt_of_embers" | "iron_fist_dojo" | "gridiron_blitz" | "hoop_dynasty" | "neon_horizon") {
             let raw = fs::read_to_string(base.join("campaign.json")).unwrap();
-            let campaign = validate::parse_replay(&raw).unwrap();
+            let campaign = validate::parse_campaign_replay(&raw).unwrap();
             let dbg = fs::read_to_string(rom_out.with_extension("dbg")).unwrap();
             let result = validate::validate_replay(&rom_out, Some(&dbg), &campaign).unwrap();
             assert_eq!(result.status, "pass", "{name} campaign: {result:?}");

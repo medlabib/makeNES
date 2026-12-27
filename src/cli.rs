@@ -304,7 +304,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 validate::append_level_lint(&mut rep, &out.level_issues);
                 validate::append_story_lint(&mut rep, &out.story_issues);
                 if let Some(ref rp_path) = replay {
-                    let rspec = validate::parse_replay(&read_text(rp_path)?)?;
+                    let rspec = validate::parse_campaign_replay(&read_text(rp_path)?)?;
                     let rchk = validate::validate_replay(&output, Some(&out.dbg), &rspec)?;
                     if rchk.status == "fail" {
                         rep.passed = false;
@@ -338,7 +338,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             )?;
             rep.commit = commit;
             if let Some(ref rp_path) = replay {
-                let rspec = validate::parse_replay(&read_text(rp_path)?)?;
+                let rspec = validate::parse_campaign_replay(&read_text(rp_path)?)?;
                 let rchk = validate::validate_replay(&rom, dbg_text.as_deref(), &rspec)?;
                 if rchk.status == "fail" {
                     rep.passed = false;

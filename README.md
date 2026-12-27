@@ -70,16 +70,17 @@ In basketball and football, press **Select** on the title screen to choose 1P or
 
 [CI](https://github.com/medlabib/makeNES/actions/workflows/ci.yml) rebuilds all eight games with their own assets and runs strict checks and a short controller replay in Mesen. The reports linked below are snapshots of earlier builds. To check your current checkout with cc65 and Mesen installed, run `cargo test --locked --test coverage_extra showcase_games_regression -- --exact`.
 
-Four games also have controller replays that reach the victory ending on the same ROM. Each replay enforces zero lag and at most eight sprites per scanline.
+Five games also have controller replays that reach the victory ending on the same ROM. Each replay enforces zero lag and at most eight sprites per scanline.
 
 | Campaign replay | What it checks |
 | --- | --- |
 | [Crypt of Embers](games/crypt_of_embers/campaign.json) | South and east passages in three dungeons, the Crypt Lord encounter, a sword kill and the ending |
 | [Iron Fist Dojo](games/iron_fist_dojo/campaign.json) | Six round wins against the CPU and both pages of each intermission |
+| [Neon Horizon](games/neon_horizon/campaign.json) | Three laps on each of three highways, both cutscenes and the championship ending |
 | [Gridiron Blitz](games/gridiron_blitz/campaign.json) | Three football matches, changes of possession and both cutscenes |
 | [Hoop Dynasty](games/hoop_dynasty/campaign.json) | Scoring by both teams, three basketball wins and both cutscenes |
 
-Starlight Paws, Solar Drift, Turbo Drift and Neon Horizon still need full campaign replays. These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for console testing.
+Starlight Paws, Solar Drift and Turbo Drift still need full campaign replays. These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for console testing.
 
 ### Play the showcases
 

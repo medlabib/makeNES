@@ -1,0 +1,55 @@
+{
+  "frames": 10500,
+  "inputs": [
+    {"from": 15, "to": 20, "buttons": ["start"]},
+    {"from": 35, "to": 3370, "buttons": ["a", "left"]},
+    {"from": 3515, "to": 3520, "buttons": ["start"]},
+    {"from": 3535, "to": 6870, "buttons": ["a", "left"]},
+    {"from": 7015, "to": 7020, "buttons": ["start"]},
+    {"from": 7035, "to": 10370, "buttons": ["a", "left"]}
+  ],
+  "assertions": [
+    {"frame": 65, "symbol": "level", "equals": 0},
+    {"frame": 65, "symbol": "state", "equals": 1},
+    {"frame": 500, "symbol": "road_lap", "equals": 1},
+    {"frame": 1600, "symbol": "road_lap", "equals": 2},
+    {"frame": 2700, "symbol": "road_lap", "equals": 3},
+    {"frame": 3430, "symbol": "level", "equals": 1},
+    {"frame": 3430, "symbol": "state", "equals": 6},
+    {"frame": 3565, "symbol": "level", "equals": 1},
+    {"frame": 3565, "symbol": "state", "equals": 1},
+    {"frame": 4000, "symbol": "road_lap", "equals": 1},
+    {"frame": 5100, "symbol": "road_lap", "equals": 2},
+    {"frame": 6200, "symbol": "road_lap", "equals": 3},
+    {"frame": 6930, "symbol": "level", "equals": 2},
+    {"frame": 6930, "symbol": "state", "equals": 6},
+    {"frame": 7065, "symbol": "level", "equals": 2},
+    {"frame": 7065, "symbol": "state", "equals": 1},
+    {"frame": 7500, "symbol": "road_lap", "equals": 1},
+    {"frame": 8600, "symbol": "road_lap", "equals": 2},
+    {"frame": 9700, "symbol": "road_lap", "equals": 3},
+    {"frame": 10430, "symbol": "level", "equals": 3},
+    {"frame": 10430, "symbol": "state", "equals": 5}
+  ],
+  "watch": [
+    {"frame": 2700, "symbol": "road_dist"},
+    {"frame": 2700, "symbol": "road_spd"},
+    {"frame": 6200, "symbol": "road_dist"},
+    {"frame": 6200, "symbol": "road_spd"},
+    {"frame": 9700, "symbol": "road_dist"},
+    {"frame": 9700, "symbol": "road_spd"}
+  ],
+  "expect": {
+    "min_score": 3000,
+    "level_at_least": 3,
+    "state_in": [
+      5
+    ],
+    "max_lag": 0,
+    "max_sprites": 8,
+    "min_apu_writes": 10,
+    "visual_change": true,
+    "min_unique_frames": 4,
+    "min_distinct_colors": 4
+  }
+}

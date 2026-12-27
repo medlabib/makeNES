@@ -75,7 +75,7 @@ The [NTSC timing reference](https://www.nesdev.org/wiki/Cycle_reference_chart) g
 
 ### Replay format
 
-A replay has a bounded frame count and inclusive input ranges. Omit `inputs_p2` for a single-controller game. Overlapping ranges on each port combine their pressed buttons.
+Local `build` and `validate` accept 1–10,800 frames, enough for all nine laps of [Neon Horizon](../../games/neon_horizon/campaign.json). Preview and MCP accept 1–7,200 frames. Input ranges are inclusive. Omit `inputs_p2` for a single-controller game. Overlapping ranges on each port combine their pressed buttons.
 
 ```json
 {

@@ -1166,9 +1166,19 @@ pub fn check_rom_magic(rom_path: &Path) -> Result<(), String> {
 
 /// Parse and validate a deterministic Mesen 2 input replay JSON document.
 pub fn parse_replay(raw: &str) -> Result<ReplaySpec, String> {
+    parse_replay_bounded(raw, 7200)
+}
+
+/// Local build and validation runs can cover a three-minute campaign.
+/// Keep sandboxed MCP requests and preview capture on the shorter budget.
+pub fn parse_campaign_replay(raw: &str) -> Result<ReplaySpec, String> {
+    parse_replay_bounded(raw, 10_800)
+}
+
+fn parse_replay_bounded(raw: &str, max_frames: u32) -> Result<ReplaySpec, String> {
     let mut spec: ReplaySpec = serde_json::from_str(raw).map_err(|e| format!("invalid replay JSON: {e}"))?;
-    if spec.frames == 0 || spec.frames > 7200 {
-        return Err(format!("replay frames must be 1..=7200, got {}", spec.frames));
+    if spec.frames == 0 || spec.frames > max_frames {
+        return Err(format!("replay frames must be 1..={max_frames}, got {}", spec.frames));
     }
     for (port, segments) in [(1, &mut spec.inputs), (2, &mut spec.inputs_p2)] {
         for (i, seg) in segments.iter_mut().enumerate() {
