@@ -6,6 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Compiler contracts (P5)
+
+- Publish GameSpec, rules, level, music and replay JSON schemas; use the GameSpec and replay schemas in MCP discovery.
+- Reject unknown fields and genre-inapplicable rules instead of silently accepting authoring mistakes.
+- Check JSON and ASCII level exits and geometry consistently, reject duplicate starts, and account for individual consumable keys in bounded dungeon reachability.
+- Report compiled stage widths/source, unused authoring hints, structured level/story diagnostics and exact music track/step errors; fail MCP builds if the required sibling debug map cannot be written.
+
 ### Selective expansion
 
 - Add explicit `uxrom` (Mapper 2) cartridge output with 128 KiB PRG and 8 KiB CHR-RAM for the seven non-pseudo3d engines. Reuse bus-conflict-safe stage banking; retain existing mapper defaults and MMC3-only features.

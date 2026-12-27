@@ -18,6 +18,7 @@ pub const TOK_NEWLINE: u8 = 0xFE;
 pub const TOK_PAGE: u8 = 0xFD;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct DialogueEntry {
     /// Target room index (0..=7) or 255 (`$FF`) for any room.
     #[serde(default = "default_any_room")]
@@ -36,6 +37,7 @@ fn default_any_room() -> u8 {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct CutsceneBeat {
     /// Stage cleared before showing this cutscene (`0` = opening intro before level 1, `1..=16` = after stage).
     pub after_level: u8,
@@ -51,6 +53,7 @@ pub struct CutsceneBeat {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct EndingVariant {
     /// Minimum score thousands digit (0..=9) required for this ending.
     #[serde(default)]
@@ -182,7 +185,7 @@ pub fn validate_story_spec(spec: &GameSpec) -> Result<(), String> {
     Ok(())
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct StoryIssue {
     pub kind: &'static str,
     pub message: String,

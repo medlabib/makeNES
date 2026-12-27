@@ -22,6 +22,7 @@ pub const NOTE_HI: [u8; 28] = [
 ];
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct SongSpec {
     pub tempo: u8,
     pub lead: Vec<String>,
@@ -31,6 +32,7 @@ pub struct SongSpec {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct MusicSpec {
     pub main: SongSpec,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -100,7 +102,7 @@ fn compile_track(tokens: &[String], label: &str, parse_fn: fn(&str) -> Result<u8
     }
     let mut out = [0u8; 64];
     for (i, tok) in tokens.iter().enumerate() {
-        let v = parse_fn(tok)?;
+        let v = parse_fn(tok).map_err(|e| format!("music track '{label}' step {}: {e}", i + 1))?;
         out[i] = v;
         if tokens.len() == 32 {
             out[i + 32] = v;
@@ -127,8 +129,8 @@ fn compile_jingle(tokens: &[String], label: &str) -> Result<Vec<u8>, String> {
         return Err(format!("jingle '{label}' must have 1..=16 notes, got {}", tokens.len()));
     }
     let mut out = Vec::with_capacity(tokens.len() + 1);
-    for tok in tokens {
-        out.push(parse_note(tok)?);
+    for (i, tok) in tokens.iter().enumerate() {
+        out.push(parse_note(tok).map_err(|e| format!("jingle '{label}' note {}: {e}", i + 1))?);
     }
     out.push(0xFF);
     Ok(out)

@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "makeNES rules v1",
+  "description": "Optional game rules. Only listed genres honor each field; compiler checks combinations.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "difficulty": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "easy",
+            "normal",
+            "hard"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: platformer, top-down, shmup, fighting. Compiler enforces cross-field constraints."
+    },
+    "lives": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: platformer, top-down, shmup. Compiler enforces cross-field constraints."
+    },
+    "player_hp": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+    },
+    "win_score_thousands": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball. Compiler enforces cross-field constraints."
+    },
+    "gravity": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 120
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+    },
+    "jump_power": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high",
+            "moon"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+    },
+    "coyote_frames": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+    },
+    "jump_buffer_frames": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+    },
+    "speed_preset": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "slow",
+            "normal",
+            "fast"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: top-down, shmup. Compiler enforces cross-field constraints."
+    },
+    "fire_cooldown": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 20
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: shmup. Compiler enforces cross-field constraints."
+    },
+    "total_laps": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: racing, pseudo3d. Compiler enforces cross-field constraints."
+    },
+    "top_speed": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 28,
+          "maximum": 56
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: racing. Compiler enforces cross-field constraints."
+    },
+    "fighter_hp": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 24
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: fighting. Compiler enforces cross-field constraints."
+    },
+    "round_seconds": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 99
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: fighting. Compiler enforces cross-field constraints."
+    },
+    "ai_skill": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "calm",
+            "normal",
+            "fierce"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: fighting. Compiler enforces cross-field constraints."
+    },
+    "shot_clock": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 35
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: basketball. Compiler enforces cross-field constraints."
+    },
+    "td_points": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 9
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: football. Compiler enforces cross-field constraints."
+    },
+    "match_points": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 97
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Supported genres: football, basketball. Compiler enforces cross-field constraints."
+    }
+  }
+}

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct GameRules {
     /// Cross-genre difficulty preset (`"easy"`, `"normal"`, `"hard"`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -111,6 +111,35 @@ pub fn validate_rules(spec: &GameSpec) -> Result<(), String> {
             _ => return Err("rules.match_points requires basketball or football".into()),
         };
         check_range(r.match_points, 1, 100 - play, "match_points")?;
+    }
+    // An emitted constant is not a supported rule unless the selected engine reads it.
+    let action_genres = &["platformer", "top-down", "shmup"][..];
+    let platformer = &["platformer"][..];
+    let fighting = &["fighting"][..];
+    for (field, set, genres) in [
+        ("difficulty", r.difficulty.is_some(), &["platformer", "top-down", "shmup", "fighting"][..]),
+        ("lives", r.lives.is_some(), action_genres),
+        ("player_hp", r.player_hp.is_some(), platformer),
+        ("gravity", r.gravity.is_some(), platformer),
+        ("jump_power", r.jump_power.is_some(), platformer),
+        ("coyote_frames", r.coyote_frames.is_some(), platformer),
+        ("jump_buffer_frames", r.jump_buffer_frames.is_some(), platformer),
+        ("speed_preset", r.speed_preset.is_some(), &["top-down", "shmup"][..]),
+        ("fire_cooldown", r.fire_cooldown.is_some(), &["shmup"][..]),
+        ("total_laps", r.total_laps.is_some(), &["racing", "pseudo3d"][..]),
+        ("top_speed", r.top_speed.is_some(), &["racing"][..]),
+        ("fighter_hp", r.fighter_hp.is_some(), fighting),
+        ("round_seconds", r.round_seconds.is_some(), fighting),
+        ("ai_skill", r.ai_skill.is_some(), fighting),
+        ("shot_clock", r.shot_clock.is_some(), &["basketball"][..]),
+        ("td_points", r.td_points.is_some(), &["football"][..]),
+    ] {
+        if set && !genres.contains(&spec.genre.as_str()) {
+            return Err(format!(
+                "rules.{field} is not supported by genre '{}'; supported: {}",
+                spec.genre, genres.join(", ")
+            ));
+        }
     }
     if r.jump_power.as_deref() == Some("low") && r.gravity.unwrap_or(0x50) > 0x68 {
         return Err("rules combination jump_power='low' with gravity > 104 cannot clear standard 3-tile jumps".into());

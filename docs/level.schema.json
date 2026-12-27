@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "makeNES level v1",
+  "description": "One level or a campaign. Dimensions must match grid; coordinates are absolute padded 15-row coordinates. Metatile meaning and exit constraints depend on genre.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 128
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 15
+        },
+        "grid": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 12
+            },
+            "minItems": 16,
+            "maxItems": 128
+          },
+          "minItems": 1,
+          "maxItems": 15
+        },
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "col": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              },
+              "row": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 14
+              },
+              "kind": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4
+              }
+            },
+            "required": [
+              "col",
+              "row"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "start": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "col": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127
+            },
+            "row": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 14
+            },
+            "kind": {
+              "const": 0
+            }
+          },
+          "required": [
+            "col",
+            "row"
+          ]
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "grid",
+        "start"
+      ]
+    },
+    {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "width": {
+            "type": "integer",
+            "minimum": 16,
+            "maximum": 128
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15
+          },
+          "grid": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 12
+              },
+              "minItems": 16,
+              "maxItems": 128
+            },
+            "minItems": 1,
+            "maxItems": 15
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "col": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                },
+                "row": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 14
+                },
+                "kind": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "col",
+                "row"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 64
+          },
+          "start": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "col": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              },
+              "row": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 14
+              },
+              "kind": {
+                "const": 0
+              }
+            },
+            "required": [
+              "col",
+              "row"
+            ]
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "grid",
+          "start"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 16
+    }
+  ]
+}

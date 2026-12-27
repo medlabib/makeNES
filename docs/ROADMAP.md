@@ -41,6 +41,15 @@ See the [agent iteration workflow](wiki/MCP-Server.md#iterate-on-an-authored-gam
 
 P4 adds [UxROM](wiki/Engine-Architecture.md#mappers-and-memory-layout) as an explicit target for classic 128 KiB UNROM-style boards. It shares the stable CHR-RAM banking path and allows authored multi-stage campaigns on a simpler cartridge. Existing defaults and MMC3 features are preserved. The eight genre set remains unchanged until a distinct genre has a specific creative benefit and a representative full campaign. [Reproducible collections](wiki/Getting-Started.md#reproducible-showcase-collections) include the UxROM Starlight Paws variant and toolchain metadata. [Physical hardware evidence](HARDWARE.md#recording-a-physical-run) remains an independent manual gate.
 
+## P5 — Compiler contracts and diagnostics
+
+- Publish versioned JSON Schema contracts for [GameSpec](game-spec.schema.json), [rules](rules.schema.json), [levels](level.schema.json), [music](music.schema.json), and [replays](replay.schema.json), and expose GameSpec and replay definitions in MCP discovery.
+- Reject misspelled authoring fields and rules the selected engine does not consume. Preserve the planner, default templates, and existing valid ROM generation.
+- Check required level markers and whole top-down rooms in both ASCII and JSON. Model consumable keys, opened doors and two-dimensional room links in bounded static reachability; report uncertainty rather than falsely proving a level impossible.
+- Report effective stage count/widths, ignored authoring hints, structured lint diagnostics and debug-map write failures. Keep lint and emulator evidence separate.
+
+See the [GameSpec contract](wiki/GameSpec-Reference.md#machine-readable-contracts) and [regressions](../tests/support/contracts.rs). Static reachability is not a proof of actual controller timing or campaign completion.
+
 ## Evidence required for completion
 
 Every change must retain the project's existing test and coverage gates. A new engine capability needs a focused behavior test. A showcase is campaign-complete only with a repeatable controller replay reaching its actual victory ending, not merely a passed boot or movement check. Physical hardware claims require console evidence.

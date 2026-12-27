@@ -10,6 +10,12 @@ cargo run -- mcp --root /path/to/workspace
 
 All file arguments go through `resolve_in_root`: paths escaping `--root`, containing NUL bytes, or writing through symlinks are rejected. Input lines are capped at `1 MiB`.
 
+## Authoring contracts
+
+`tools/list` exposes the full [GameSpec v1](../game-spec.schema.json) wherever a GameSpec is accepted, and the [replay schema](../replay.schema.json) with a 7200-frame MCP cap. Use the compiler for contextual validation. Unknown authored JSON fields and unsupported rules are errors.
+
+`makenes_build` reports `level_source` (authored/generated), `level_widths`, `authoring_notes`, `level_diagnostics` (zero-based level/column/row, kind, message) and `story_diagnostics` (kind, message), in addition to the established human-readable issues. Notes are advisory; lint failures are distinct from runtime checks. ROM and debug map must both be written successfully; an unsafe or unwritable debug target returns an error, even if a ROM was already written.
+
 ## Protocol Compatibility
 
 - Modern (`2026-07-28`): stateless `server/discover` capability discovery, per-request `_meta["io.modelcontextprotocol/protocolVersion"]`, `resultType: "complete"`, `ttlMs`/`cacheScope` on `tools/list`, and JSON-RPC error `-32022` on unsupported versions.

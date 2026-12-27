@@ -1,0 +1,302 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "makeNES music v1",
+  "description": "Original authored tracker data. Compiler validates note/drum tokens and optional jingles.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "main": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tempo": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 24
+        },
+        "lead": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "oneOf": [
+            {
+              "minItems": 32,
+              "maxItems": 32
+            },
+            {
+              "minItems": 64,
+              "maxItems": 64
+            }
+          ]
+        },
+        "harm": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "oneOf": [
+            {
+              "minItems": 32,
+              "maxItems": 32
+            },
+            {
+              "minItems": 64,
+              "maxItems": 64
+            }
+          ]
+        },
+        "bass": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "oneOf": [
+            {
+              "minItems": 32,
+              "maxItems": 32
+            },
+            {
+              "minItems": 64,
+              "maxItems": 64
+            }
+          ]
+        },
+        "drum": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "oneOf": [
+            {
+              "minItems": 32,
+              "maxItems": 32
+            },
+            {
+              "minItems": 64,
+              "maxItems": 64
+            }
+          ]
+        }
+      },
+      "required": [
+        "tempo",
+        "lead",
+        "harm",
+        "bass",
+        "drum"
+      ]
+    },
+    "alt": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tempo": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 24
+            },
+            "lead": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "oneOf": [
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ]
+            },
+            "harm": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "oneOf": [
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ]
+            },
+            "bass": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "oneOf": [
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ]
+            },
+            "drum": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "oneOf": [
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ]
+            }
+          },
+          "required": [
+            "tempo",
+            "lead",
+            "harm",
+            "bass",
+            "drum"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "boss": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tempo": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 24
+            },
+            "lead": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "oneOf": [
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ]
+            },
+            "harm": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "oneOf": [
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ]
+            },
+            "bass": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "oneOf": [
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ]
+            },
+            "drum": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "oneOf": [
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ]
+            }
+          },
+          "required": [
+            "tempo",
+            "lead",
+            "harm",
+            "bass",
+            "drum"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "win_jingle": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "die_jingle": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "main"
+  ]
+}

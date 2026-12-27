@@ -27,6 +27,29 @@ A `GameSpec` JSON sets the title, genre, mapper, cast, palettes, and budgets for
 }
 ```
 
+## Machine-readable contracts
+
+Use [GameSpec v1](../game-spec.schema.json), [rules](../rules.schema.json), [mechanics](../mechanics.schema.json), [music](../music.schema.json), [levels](../level.schema.json), and [replays](../replay.schema.json) for editor and agent validation. GameSpec fields omitted in JSON use the compiler's existing defaults. Unknown property names (including nested story, rule and music properties) are errors. The Rust compiler is authoritative for genre/mapper compatibility, the NES font, cross-field constraints, physics, and resource budgets.
+
+Rule fields are accepted only for engines that consume them:
+
+| Rules | Engines |
+|---|---|
+| difficulty | platformer, top-down, shmup, fighting |
+| lives | platformer, top-down, shmup |
+| player_hp, gravity, jump_power, coyote_frames, jump_buffer_frames | platformer |
+| speed_preset | top-down, shmup |
+| fire_cooldown | shmup |
+| total_laps | racing, pseudo3d |
+| top_speed | racing |
+| fighter_hp, round_seconds, ai_skill | fighting |
+| shot_clock | basketball |
+| td_points | football |
+| match_points | football, basketball |
+| win_score_thousands | all |
+
+For example, `rules.jump_power` on a racing spec is now an error, not a no-op. Informational fields (such as `player.abilities`) are not generic scripting. The build reports compiled level widths/count and advisory notes when authored levels override the requested count, or when some hints are unused. Existing valid specs retain their ROM output.
+
 ## Field Summary
 
 | Field | Type | Constraints / Values |

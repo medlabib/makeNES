@@ -34,6 +34,11 @@ pub struct BuildOutput {
     pub palettes: [u8; 32],
     pub level_issues: Vec<String>,
     pub story_issues: Vec<String>,
+    pub level_diagnostics: Vec<crate::level::LevelIssue>,
+    pub story_diagnostics: Vec<crate::story::StoryIssue>,
+    pub authoring_notes: Vec<String>,
+    pub level_widths: Vec<usize>,
+    pub level_source: &'static str,
 }
 
 fn format_bytes(out: &mut String, label: &str, data: &[u8]) {
@@ -349,6 +354,7 @@ pub fn build_rom_with_tools(
 ) -> Result<BuildOutput, String> {
     spec.validate()?;
 
+    let level_source = if custom_levels.is_some() { "authored" } else { "generated" };
     let levels = match custom_levels {
         Some(ls) => {
             if ls.is_empty() || ls.len() > 16 {
@@ -383,12 +389,31 @@ pub fn build_rom_with_tools(
     if let Some(issue) = issues.iter().find(|issue| matches!(issue.kind, "entity_limit" | "mechanics")) {
         return Err(issue.format_issue());
     }
-    let level_issues = issues.into_iter().map(|issue| issue.format_issue()).collect();
+    let level_issues = issues.iter().map(|issue| issue.format_issue()).collect();
     let max_rooms = levels.iter().map(|l| (l.cols() / 16) as u8).max().unwrap_or(spec.screens);
-    let story_issues: Vec<String> = crate::story::analyze_story_graph_for_levels(spec, levels.len(), max_rooms)
-        .into_iter()
-        .map(|issue| issue.format_issue())
-        .collect();
+    let story_diagnostics = crate::story::analyze_story_graph_for_levels(spec, levels.len(), max_rooms);
+    let story_issues = story_diagnostics.iter().map(|issue| issue.format_issue()).collect();
+    let mut authoring_notes = Vec::new();
+    if level_source == "authored" && levels.len() != usize::from(spec.levels) {
+        authoring_notes.push(format!("authored level count {} overrides GameSpec.levels {}", levels.len(), spec.levels));
+    }
+    if spec.level_themes.len() > levels.len() {
+        authoring_notes.push("level_themes entries beyond the compiled level count are unused".into());
+    }
+    if spec.genre != "top-down" {
+        if spec.room_cols.is_some() {
+            authoring_notes.push("room_cols is only used by top-down rooms".into());
+        }
+        if spec.npc_text.is_some() {
+            authoring_notes.push("npc_text is only displayed by top-down NPCs".into());
+        }
+    }
+    if spec.collectibles.len() > 1 {
+        authoring_notes.push("only collectibles[0] supplies the item sprite".into());
+    }
+    if level_source == "authored" && spec.genre == "pseudo3d" {
+        authoring_notes.push("pseudo3d uses the engine's procedural road; authored grids do not define road geometry".into());
+    }
 
     let chr = chr::build_chr(spec, overrides)?;
     let level_palettes = chr::build_level_palettes(spec, overrides, levels.len())?;
@@ -506,6 +531,11 @@ pub fn build_rom_with_tools(
             palettes: level_palettes[0],
             level_issues,
             story_issues,
+            level_diagnostics: issues,
+            story_diagnostics,
+            authoring_notes,
+            level_widths: levels.iter().map(Level::cols).collect(),
+            level_source,
         })
     })();
 

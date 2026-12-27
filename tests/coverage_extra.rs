@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[path = "support/contracts.rs"]
+mod contracts;
+
 static EX_ID: AtomicU64 = AtomicU64::new(0);
 
 fn tmp_dir(tag: &str) -> PathBuf {
@@ -397,7 +400,7 @@ fn mcp_extra_branches_and_binary_stdio() {
         assert!(resp.contains("\"isError\":true"), "{tool} {args}");
     }
 
-    // Build with a symlinked sibling .dbg skips writing through the symlink.
+    // Build with a symlinked sibling .dbg fails rather than returning an incomplete build.
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink("/tmp/no_dbg_write", dir.join("sym.dbg")).unwrap();
@@ -406,7 +409,8 @@ fn mcp_extra_branches_and_binary_stdio() {
             &dir,
         )
         .unwrap();
-        assert!(resp.contains("\"isError\":false"));
+        assert!(resp.contains("\"isError\":true"));
+        assert!(!dir.join("sym.nes").exists());
     }
 
     // tools/call without arguments field + CWD wrappers.
@@ -1488,7 +1492,7 @@ fn engines_story_level_art_and_rules_coverage() {
         td_points: Some(6),
         match_points: None,
     });
-    assert!(sp.validate().is_ok());
+    assert!(sp.validate().unwrap_err().contains("speed_preset"));
     let cfg_easy = rules::emit_rules_config(&sp);
     assert!(cfg_easy.contains("START_LIVES = 5") && cfg_easy.contains("ROUND_TIME_BCD = $60"));
 
@@ -1545,6 +1549,7 @@ fn engines_story_level_art_and_rules_coverage() {
     });
 
     // 2. Story engine: intro cutscene (after_level 0) with flag_set, graph lint (all 7 issue kinds), templates.
+    sp.rules = None;
     sp.genre = "top-down".into();
     sp.screens = 2;
     sp.levels = 2;

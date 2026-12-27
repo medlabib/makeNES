@@ -1,0 +1,1120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "makeNES game-spec v1",
+  "description": "GameSpec with defaults for omitted fields. The compiler is authoritative for mapper/genre compatibility, text wrapping, physics, and cartridge capacity.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 28,
+      "description": "Must use glyphs supported by the NES font."
+    },
+    "genre": {
+      "type": "string",
+      "enum": [
+        "platformer",
+        "top-down",
+        "shmup",
+        "racing",
+        "fighting",
+        "pseudo3d",
+        "football",
+        "basketball"
+      ]
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "grass",
+        "cave",
+        "snow",
+        "night",
+        "space",
+        "castle",
+        "twilight",
+        "citadel"
+      ]
+    },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sprite": {
+          "type": "string",
+          "enum": [
+            "cat",
+            "robot",
+            "frog",
+            "knight",
+            "ship",
+            "car",
+            "fighter",
+            "footballer",
+            "hooper"
+          ]
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Descriptive metadata; use mechanics and rules for executable behavior."
+        }
+      }
+    },
+    "enemies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "slime",
+          "beetle",
+          "ghost",
+          "ufo"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 3
+    },
+    "collectibles": {
+      "type": "array",
+      "minItems": 1,
+      "prefixItems": [
+        {
+          "type": "string",
+          "enum": [
+            "fish",
+            "coin",
+            "gem",
+            "key"
+          ]
+        }
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "Only the first item is rendered."
+    },
+    "levels": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "screens": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 8
+    },
+    "mapper": {
+      "type": "string",
+      "enum": [
+        "nrom",
+        "uxrom",
+        "unrom512",
+        "mmc3"
+      ]
+    },
+    "mirroring": {
+      "type": "string",
+      "enum": [
+        "horizontal",
+        "vertical"
+      ]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tile_budget": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 256
+    },
+    "sprite_budget": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "level_themes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "grass",
+          "cave",
+          "snow",
+          "night",
+          "space",
+          "castle",
+          "twilight",
+          "citadel"
+        ]
+      }
+    },
+    "mt_palettes": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "minItems": 10,
+          "maxItems": 13
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "music": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "main": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "tempo": {
+                  "type": "integer",
+                  "minimum": 3,
+                  "maximum": 24
+                },
+                "lead": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "oneOf": [
+                    {
+                      "minItems": 32,
+                      "maxItems": 32
+                    },
+                    {
+                      "minItems": 64,
+                      "maxItems": 64
+                    }
+                  ]
+                },
+                "harm": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "oneOf": [
+                    {
+                      "minItems": 32,
+                      "maxItems": 32
+                    },
+                    {
+                      "minItems": 64,
+                      "maxItems": 64
+                    }
+                  ]
+                },
+                "bass": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "oneOf": [
+                    {
+                      "minItems": 32,
+                      "maxItems": 32
+                    },
+                    {
+                      "minItems": 64,
+                      "maxItems": 64
+                    }
+                  ]
+                },
+                "drum": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "oneOf": [
+                    {
+                      "minItems": 32,
+                      "maxItems": 32
+                    },
+                    {
+                      "minItems": 64,
+                      "maxItems": 64
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "tempo",
+                "lead",
+                "harm",
+                "bass",
+                "drum"
+              ]
+            },
+            "alt": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "tempo": {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 24
+                    },
+                    "lead": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "oneOf": [
+                        {
+                          "minItems": 32,
+                          "maxItems": 32
+                        },
+                        {
+                          "minItems": 64,
+                          "maxItems": 64
+                        }
+                      ]
+                    },
+                    "harm": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "oneOf": [
+                        {
+                          "minItems": 32,
+                          "maxItems": 32
+                        },
+                        {
+                          "minItems": 64,
+                          "maxItems": 64
+                        }
+                      ]
+                    },
+                    "bass": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "oneOf": [
+                        {
+                          "minItems": 32,
+                          "maxItems": 32
+                        },
+                        {
+                          "minItems": 64,
+                          "maxItems": 64
+                        }
+                      ]
+                    },
+                    "drum": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "oneOf": [
+                        {
+                          "minItems": 32,
+                          "maxItems": 32
+                        },
+                        {
+                          "minItems": 64,
+                          "maxItems": 64
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "tempo",
+                    "lead",
+                    "harm",
+                    "bass",
+                    "drum"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "boss": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "tempo": {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 24
+                    },
+                    "lead": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "oneOf": [
+                        {
+                          "minItems": 32,
+                          "maxItems": 32
+                        },
+                        {
+                          "minItems": 64,
+                          "maxItems": 64
+                        }
+                      ]
+                    },
+                    "harm": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "oneOf": [
+                        {
+                          "minItems": 32,
+                          "maxItems": 32
+                        },
+                        {
+                          "minItems": 64,
+                          "maxItems": 64
+                        }
+                      ]
+                    },
+                    "bass": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "oneOf": [
+                        {
+                          "minItems": 32,
+                          "maxItems": 32
+                        },
+                        {
+                          "minItems": 64,
+                          "maxItems": 64
+                        }
+                      ]
+                    },
+                    "drum": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "oneOf": [
+                        {
+                          "minItems": 32,
+                          "maxItems": 32
+                        },
+                        {
+                          "minItems": 64,
+                          "maxItems": 64
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "tempo",
+                    "lead",
+                    "harm",
+                    "bass",
+                    "drum"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "win_jingle": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "die_jingle": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "main"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "npc_text": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28,
+          "description": "Must use glyphs supported by the NES font."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "story_line": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28,
+          "description": "Must use glyphs supported by the NES font."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ending_text": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28,
+          "description": "Must use glyphs supported by the NES font."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "room_cols": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dialogues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              {
+                "const": 255
+              }
+            ]
+          },
+          "flag_req": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flag_set": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "NES font; wraps into the compiler's dialogue box."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 16
+    },
+    "cutscenes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "after_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 26
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "song": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flag_set": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "after_level",
+          "text"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 16
+    },
+    "endings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "min_score_thousands": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "flag_req": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 28,
+            "description": "Must use glyphs supported by the NES font."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 8
+    },
+    "rules": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "difficulty": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "easy",
+                    "normal",
+                    "hard"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: platformer, top-down, shmup, fighting. Compiler enforces cross-field constraints."
+            },
+            "lives": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: platformer, top-down, shmup. Compiler enforces cross-field constraints."
+            },
+            "player_hp": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+            },
+            "win_score_thousands": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball. Compiler enforces cross-field constraints."
+            },
+            "gravity": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 40,
+                  "maximum": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+            },
+            "jump_power": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high",
+                    "moon"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+            },
+            "coyote_frames": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 12
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+            },
+            "jump_buffer_frames": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 12
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: platformer. Compiler enforces cross-field constraints."
+            },
+            "speed_preset": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "slow",
+                    "normal",
+                    "fast"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: top-down, shmup. Compiler enforces cross-field constraints."
+            },
+            "fire_cooldown": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 4,
+                  "maximum": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: shmup. Compiler enforces cross-field constraints."
+            },
+            "total_laps": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: racing, pseudo3d. Compiler enforces cross-field constraints."
+            },
+            "top_speed": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 28,
+                  "maximum": 56
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: racing. Compiler enforces cross-field constraints."
+            },
+            "fighter_hp": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 8,
+                  "maximum": 24
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: fighting. Compiler enforces cross-field constraints."
+            },
+            "round_seconds": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 30,
+                  "maximum": 99
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: fighting. Compiler enforces cross-field constraints."
+            },
+            "ai_skill": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "calm",
+                    "normal",
+                    "fierce"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: fighting. Compiler enforces cross-field constraints."
+            },
+            "shot_clock": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 12,
+                  "maximum": 35
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: basketball. Compiler enforces cross-field constraints."
+            },
+            "td_points": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 3,
+                  "maximum": 9
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: football. Compiler enforces cross-field constraints."
+            },
+            "match_points": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 97
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Supported genres: football, basketball. Compiler enforces cross-field constraints."
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "mechanics": {
+      "anyOf": [
+        {
+          "description": "Optional mechanics object. The compiler checks genre, score rules, descending HP thresholds and stage contents.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ability": {
+              "enum": [
+                "air_jump",
+                "wide_slash",
+                "start_shield"
+              ]
+            },
+            "enemy_behavior": {
+              "enum": [
+                "flyer",
+                "jumper",
+                "wisp",
+                "guard",
+                "diver",
+                "cruiser"
+              ]
+            },
+            "interaction": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "heal_on_pickup",
+                    "drop_on_kill",
+                    "traffic_stop"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "boost_frames": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90
+                    }
+                  },
+                  "required": [
+                    "boost_frames"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tackle_radius": {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 20
+                    }
+                  },
+                  "required": [
+                    "tackle_radius"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "contest_radius": {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 32
+                    }
+                  },
+                  "required": [
+                    "contest_radius"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "objective": {
+              "oneOf": [
+                {
+                  "const": "defeat_boss"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "collect": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 99
+                    }
+                  },
+                  "required": [
+                    "collect"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "round_wins": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3
+                    }
+                  },
+                  "required": [
+                    "round_wins"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "animation": {
+              "type": "object",
+              "properties": {
+                "player_ticks": {
+                  "enum": [
+                    2,
+                    4,
+                    8,
+                    16,
+                    32
+                  ]
+                },
+                "enemy_ticks": {
+                  "enum": [
+                    2,
+                    4,
+                    8,
+                    16,
+                    32
+                  ]
+                }
+              },
+              "required": [
+                "player_ticks",
+                "enemy_ticks"
+              ],
+              "additionalProperties": false
+            },
+            "boss_phases": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hp": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
+                  "attack_ticks": {
+                    "type": "integer",
+                    "minimum": 12,
+                    "maximum": 120
+                  }
+                },
+                "required": [
+                  "hp",
+                  "attack_ticks"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

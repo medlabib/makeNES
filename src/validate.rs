@@ -1108,6 +1108,7 @@ pub fn validate_rom_with_mesen(
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ReplaySegment {
     pub from: u32,
     pub to: u32,
@@ -1115,6 +1116,7 @@ pub struct ReplaySegment {
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ReplayExpect {
     pub min_score: Option<u32>,
     pub level_at_least: Option<u8>,
@@ -1129,6 +1131,7 @@ pub struct ReplayExpect {
 
 /// Read-only assertion against a one-byte debug symbol in NES internal RAM.
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ReplayAssertion {
     pub frame: u32,
     pub symbol: String,
@@ -1162,6 +1165,7 @@ pub struct ReplayMetrics {
 
 /// A read-only byte request. Values come from the debug symbol map, never Lua source.
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ReplayWatch {
     pub frame: u32,
     pub symbol: String,
@@ -1175,6 +1179,7 @@ pub struct ReplaySample {
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ReplaySpec {
     pub frames: u32,
     #[serde(default)]

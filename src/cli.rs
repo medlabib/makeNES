@@ -298,6 +298,13 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 out.sha256
             );
 
+            println!("  level source: {}, widths: {:?}", out.level_source, out.level_widths);
+            for note in &out.authoring_notes {
+                eprintln!("note: {note}");
+            }
+            for issue in out.level_issues.iter().chain(&out.story_issues) {
+                eprintln!("warning: {issue}");
+            }
             if let Some(m) = &sp.mechanics {
                 println!("  mechanics_usage: {}", m.usage(&out.dbg));
             }

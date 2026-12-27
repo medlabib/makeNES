@@ -4,14 +4,14 @@ use crate::mechanics::{Ability, Mechanics};
 use crate::rules::{GameRules, platformer_physics};
 use serde::{Deserialize, Serialize};
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 pub const ROWS: usize = 15;
 pub const MAX_COLS: usize = 128;
 // The top-down engine keeps nine bytes of state per enemy across room changes.
 pub(crate) const TD_MAX_ENTITIES: usize = 8;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct LevelIssue {
     pub level: usize,
     pub kind: &'static str,
@@ -34,6 +34,7 @@ pub struct Level {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct EntityJson {
     pub col: u8,
     pub row: u8,
@@ -42,6 +43,7 @@ pub struct EntityJson {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct LevelJson {
     pub width: usize,
     pub height: usize,
@@ -90,14 +92,20 @@ impl Level {
         let trimmed = text.trim_start();
         if trimmed.starts_with('{') {
             let lj: LevelJson = serde_json::from_str(trimmed).map_err(|e| format!("invalid level JSON: {e}"))?;
-            return Ok(vec![Self::from_json(&lj)?]);
+            let lv = Self::from_json(&lj)?;
+            lv.validate_for_genre(genre)?;
+            return Ok(vec![lv]);
         }
         if trimmed.starts_with('[') {
             let list: Vec<LevelJson> = serde_json::from_str(trimmed).map_err(|e| format!("invalid level JSON array: {e}"))?;
             if list.is_empty() {
                 return Err("level JSON array is empty".into());
             }
-            return list.iter().map(Self::from_json).collect();
+            return list.iter().enumerate().map(|(i, lj)| {
+                let lv = Self::from_json(lj).map_err(|e| format!("L{}: {e}", i + 1))?;
+                lv.validate_for_genre(genre).map_err(|e| format!("L{}: {e}", i + 1))?;
+                Ok(lv)
+            }).collect();
         }
         let mut levels = Vec::new();
         let mut chunk = String::new();
@@ -172,6 +180,32 @@ impl Level {
         Ok(Level { grid, ents, start: (lj.start.col, lj.start.row) })
     }
 
+    /// Geometry and required markers shared by both authoring formats.
+    pub fn validate_for_genre(&self, genre: &str) -> Result<(), String> {
+        let exit = match genre {
+            "platformer" => Some(MT_EXIT),
+            "top-down" => {
+                if !self.cols().is_multiple_of(16) {
+                    return Err("top-down level width must be a multiple of 16 columns (whole rooms)".into());
+                }
+                Some(TD_EXIT)
+            }
+            "racing" | "pseudo3d" => Some(RC_FINISH),
+            "shmup" | "football" | "basketball" => {
+                if self.cols() < 32 {
+                    return Err(format!("{genre} levels must be at least 32 columns wide"));
+                }
+                None
+            }
+            "fighting" => None,
+            _ => return Err(format!("unknown genre '{genre}'")),
+        };
+        if exit.is_some_and(|tile| !self.grid.iter().any(|col| col.contains(&tile))) {
+            return Err("level needs an exit 'X' (or racing finish 'F')".into());
+        }
+        Ok(())
+    }
+
     /// Platformer ASCII legend parser (backward compatible).
     pub fn parse(text: &str) -> Result<Level, String> {
         Self::parse_for_genre(text, "platformer")
@@ -219,6 +253,9 @@ impl Level {
                 let mt = match (genre, ch) {
                     (_, '.' | ' ') => empty,
                     (_, 'P') => {
+                        if lv.start.0 != 255 {
+                            return Err(format!("multiple player starts 'P' at row {row}, col {c}"));
+                        }
                         lv.start = (c as u8, row as u8);
                         empty
                     }
@@ -336,6 +373,7 @@ impl Level {
             return Err(format!("level has {} enemies, max 64", lv.ents.len()));
         }
         lv.ents.sort();
+        lv.validate_for_genre(genre)?;
         Ok(lv)
     }
 
@@ -865,65 +903,122 @@ fn lint_platformer_with_rules(
     issues
 }
 
-fn topdown_bfs(lv: &Level, unlock_doors: bool, room_cols: Option<u8>) -> (Vec<[bool; ROWS]>, bool) {
+// Closed doors consume one key each. Search distinct opened-door sets rather than
+// assuming a single reachable key unlocks every door. The fixed budget bounds
+// pathological author input; an inconclusive search is not an impossibility proof.
+const TD_DOOR_LIMIT: usize = 64;
+const TD_SEARCH_LIMIT: usize = 1024;
+
+fn topdown_bfs(
+    lv: &Level, opened: u64, doors: &[[u8; ROWS]], room_cols: Option<u8>,
+) -> (Vec<[bool; ROWS]>, usize, u64) {
     let cols = lv.cols();
     let num_rooms = cols / 16;
+    let room_cols = room_cols.map(usize::from).filter(|&v| v > 0);
     let mut visited = vec![[false; ROWS]; cols];
-    let mut queue = VecDeque::new();
-    let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
-    let can_enter = |mt: u8| {
-        let cls = TD_COLLISION[mt as usize];
-        cls != 1 && cls != 8 && cls != 9 && (unlock_doors || cls != 6)
-    };
-    let mut saw_key = false;
-    if can_enter(lv.grid[sc][sr]) {
-        visited[sc][sr] = true;
-        queue.push_back((sc, sr));
-    }
+    let mut queue = VecDeque::from([(lv.start.0 as usize, lv.start.1 as usize)]);
+    let mut keys = 0;
+    let mut adjacent_doors = 0u64;
+    visited[lv.start.0 as usize][lv.start.1 as usize] = true;
     while let Some((c, r)) = queue.pop_front() {
-        if lv.grid[c][r] == TD_KEY {
-            saw_key = true;
-        }
+        keys += usize::from(lv.grid[c][r] == TD_KEY);
+        let mut visit = |nc: usize, nr: usize| {
+            if visited[nc][nr] {
+                return;
+            }
+            let cls = TD_COLLISION[lv.grid[nc][nr] as usize];
+            if cls == 6 {
+                let id = doors[nc][nr];
+                if id == u8::MAX {
+                    return;
+                }
+                let bit = 1u64 << id;
+                if opened & bit == 0 {
+                    adjacent_doors |= bit;
+                    return;
+                }
+            } else if cls == 1 || cls == 8 {
+                return;
+            }
+            // A chest can be opened without a key by interacting from an adjacent tile.
+            visited[nc][nr] = true;
+            queue.push_back((nc, nr));
+        };
         for (dc, dr) in [(-1isize, 0isize), (1, 0), (0, -1), (0, 1)] {
             let (nc, nr) = (c as isize + dc, r as isize + dr);
             if nc >= 0 && nc < cols as isize && nr >= 0 && nr < ROWS as isize {
                 let (nu, ru) = (nc as usize, nr as usize);
-                if let Some(rc) = room_cols.map(|v| v as usize).filter(|&v| v > 0) {
+                if let Some(rc) = room_cols {
                     let rm = c / 16;
-                    let nrm = nu / 16;
-                    if nrm != rm {
+                    if nu / 16 != rm {
                         let rx = rm % rc;
                         if (dc > 0 && rx + 1 >= rc) || (dc < 0 && rx == 0) {
                             continue;
                         }
                     }
                 }
-                if !visited[nu][ru] && can_enter(lv.grid[nu][ru]) {
-                    visited[nu][ru] = true;
-                    queue.push_back((nu, ru));
-                }
+                visit(nu, ru);
             }
         }
-        if let Some(rc) = room_cols.map(|v| v as usize).filter(|&v| v > 0) {
+        if let Some(rc) = room_cols {
             let rm = c / 16;
             let lc = c % 16;
             if r == 0 && rm >= rc {
-                let nc = (rm - rc) * 16 + lc;
-                if nc < cols && !visited[nc][ROWS - 1] && can_enter(lv.grid[nc][ROWS - 1]) {
-                    visited[nc][ROWS - 1] = true;
-                    queue.push_back((nc, ROWS - 1));
-                }
+                visit((rm - rc) * 16 + lc, ROWS - 1);
             }
             if r == ROWS - 1 && rm + rc < num_rooms {
-                let nc = (rm + rc) * 16 + lc;
-                if nc < cols && !visited[nc][0] && can_enter(lv.grid[nc][0]) {
-                    visited[nc][0] = true;
-                    queue.push_back((nc, 0));
+                visit((rm + rc) * 16 + lc, 0);
+            }
+        }
+    }
+    (visited, keys, adjacent_doors)
+}
+
+fn topdown_reachability(lv: &Level, room_cols: Option<u8>) -> (Vec<[bool; ROWS]>, bool) {
+    let mut doors = vec![[u8::MAX; ROWS]; lv.cols()];
+    let mut count = 0;
+    for (c, col) in lv.grid.iter().enumerate() {
+        for (r, &tile) in col.iter().enumerate() {
+            if tile == TD_DOOR {
+                if count < TD_DOOR_LIMIT {
+                    doors[c][r] = count as u8;
+                }
+                count += 1;
+            }
+        }
+    }
+    let mut exhaustive = count <= TD_DOOR_LIMIT;
+    let mut reachable = vec![[false; ROWS]; lv.cols()];
+    let mut seen = BTreeSet::from([0u64]);
+    let mut pending = VecDeque::from([0u64]);
+    while let Some(opened) = pending.pop_front() {
+        let (visited, keys, mut adjacent) = topdown_bfs(lv, opened, &doors, room_cols);
+        for (union, col) in reachable.iter_mut().zip(visited) {
+            for (cell, found) in union.iter_mut().zip(col) {
+                *cell |= found;
+            }
+        }
+        if lv.grid.iter().zip(&reachable).all(|(tiles, reached)| {
+            tiles.iter().zip(reached).all(|(&tile, &found)| tile != TD_EXIT || found)
+        }) {
+            break;
+        }
+        if keys > opened.count_ones() as usize {
+            while adjacent != 0 {
+                let bit = 1u64 << adjacent.trailing_zeros();
+                adjacent &= !bit;
+                let next = opened | bit;
+                if seen.len() >= TD_SEARCH_LIMIT {
+                    exhaustive = false;
+                    break;
+                }
+                if seen.insert(next) {
+                    pending.push_back(next);
                 }
             }
         }
     }
-    (visited, saw_key)
+    (reachable, exhaustive)
 }
 
 /// Statically check a top-down level for blocked spawns and unreachable exits or key-door softlocks.
@@ -944,8 +1039,9 @@ pub fn lint_topdown_with_rooms(lv: &Level, level_index: usize, room_cols: Option
             message: format!("top-down stage has {} entities, max {TD_MAX_ENTITIES} across all rooms", lv.ents.len()),
         });
     }
-    let (vis_locked, saw_key) = topdown_bfs(lv, false, room_cols);
-    if !vis_locked[sc][sr] {
+    let cls = TD_COLLISION[lv.grid[sc][sr] as usize];
+    let blocked = matches!(cls, 1 | 6 | 8 | 9);
+    if blocked {
         issues.push(LevelIssue {
             level: level_index,
             kind: "spawn_blocked",
@@ -954,16 +1050,24 @@ pub fn lint_topdown_with_rooms(lv: &Level, level_index: usize, room_cols: Option
             message: "player spawns on a solid or locked tile".into(),
         });
     }
-    let vis = if saw_key { topdown_bfs(lv, true, room_cols).0 } else { vis_locked };
+    let (vis, exhaustive) = if blocked {
+        (vec![[false; ROWS]; lv.cols()], true)
+    } else {
+        topdown_reachability(lv, room_cols)
+    };
     for (c, col_tiles) in lv.grid.iter().enumerate() {
         for (r, &mt) in col_tiles.iter().enumerate() {
             if mt == TD_EXIT && !vis[c][r] {
                 issues.push(LevelIssue {
                     level: level_index,
-                    kind: "unreachable_exit",
+                    kind: if exhaustive { "unreachable_exit" } else { "reachability_unknown" },
                     col: c,
                     row: r,
-                    message: "exit cannot be reached from start (check walls/water/key-door)".into(),
+                    message: if exhaustive {
+                        "exit cannot be reached from start (check walls/water and available keys)".into()
+                    } else {
+                        "key-door search budget exceeded; simplify the layout or verify with a replay".into()
+                    },
                 });
             }
         }

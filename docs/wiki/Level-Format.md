@@ -7,6 +7,12 @@ Supply levels as ASCII `.txt` files (separate multiple levels with a line contai
 - Entities: max `64` spawns per level; comment lines starting with `;` are ignored in `.txt` files.
 - `pseudo3d`: generates road curves procedurally; `parse_for_genre` accepts the `racing` legend if a level file is supplied.
 
+## Shared format checks
+
+The [level v1 schema](../level.schema.json) describes JSON objects or arrays. The compiler checks the actual row/column dimensions. ASCII permits a single explicit player start; platformer, top-down and racing/pseudo3d need an exit (or racing finish) in both formats. Top-down maps must contain whole 16-column rooms. Short ASCII stages are padded to the genre minimum; JSON must supply at least that minimum itself. JSON coordinates refer to the final 15-row padded map, not the unpadded input.
+
+Top-down reachability counts each key once and each opened door costs one key. The search considers alternate door choices and configured north/south room links. It is bounded to 64 modeled doors and 1024 distinct opened-door sets. An exit not established within the bound yields `reachability_unknown`; `unreachable_exit` is reserved for an exhausted static search. Chests can be opened without a key. This analysis does not model combat, exact controller inputs, or frame timing, and is not a substitute for a replay.
+
 ## ASCII Legends
 
 | Char | `platformer` | `top-down` | `shmup` | `racing` | `fighting` |

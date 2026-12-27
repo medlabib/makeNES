@@ -1,5 +1,7 @@
 # CLI Reference
 
+The compiler validates [authoring schemas](../game-spec.schema.json) and reports unsupported or misspelled fields. `build` prints the actual stage widths and source, authoring notes, and level/story warnings even without `--validate`. Strict validation still combines lint and emulator checks.
+
 The makeNES CLI binary is built as `makenes` (`cargo run -- <subcommand>`).
 
 ## `plan`

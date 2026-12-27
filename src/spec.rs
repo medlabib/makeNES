@@ -3,7 +3,7 @@ use crate::art;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Player {
     pub sprite: String,
     pub abilities: Vec<String>,
@@ -19,7 +19,7 @@ impl Default for Player {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct GameSpec {
     pub title: String,
     pub genre: String,

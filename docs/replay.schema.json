@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "makeNES replay v1",
+  "description": "Local campaign replays permit 10800 frames; MCP and preview permit 7200. Compiler checks segment ranges and combined observation count.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "frames": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10800
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10800
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10800
+          },
+          "buttons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^([Aa]|[Bb]|[Uu][Pp]|[Dd][Oo][Ww][Nn]|[Ll][Ee][Ff][Tt]|[Rr][Ii][Gg][Hh][Tt]|[Ss][Tt][Aa][Rr][Tt]|[Ss][Ee][Ll][Ee][Cc][Tt])$"
+            },
+            "minItems": 0,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "buttons"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 1024
+    },
+    "inputs_p2": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10800
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10800
+          },
+          "buttons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^([Aa]|[Bb]|[Uu][Pp]|[Dd][Oo][Ww][Nn]|[Ll][Ee][Ff][Tt]|[Rr][Ii][Gg][Hh][Tt]|[Ss][Tt][Aa][Rr][Tt]|[Ss][Ee][Ll][Ee][Cc][Tt])$"
+            },
+            "minItems": 0,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "buttons"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 1024
+    },
+    "assertions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "frame": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10800
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]{1,64}$"
+          },
+          "equals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "required": [
+          "frame",
+          "symbol",
+          "equals"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "watch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "frame": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10800
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]{1,64}$"
+          }
+        },
+        "required": [
+          "frame",
+          "symbol"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_score": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "level_at_least": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state_in": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_lag": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_sprites": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_apu_writes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "visual_change": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_unique_frames": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_distinct_colors": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "frames"
+  ]
+}

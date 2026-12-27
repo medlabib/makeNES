@@ -81,6 +81,9 @@ pub const MCP_SUPPORTED_VERSIONS: &[&str] = &[
 ];
 
 fn tool_definitions() -> Value {
+    let game_schema: Value = serde_json::from_str(include_str!("../docs/game-spec.schema.json")).unwrap();
+    let mut replay_schema: Value = serde_json::from_str(include_str!("../docs/replay.schema.json")).unwrap();
+    replay_schema["properties"]["frames"]["maximum"] = json!(7200);
     json!({
         "tools": [
             {
@@ -102,18 +105,14 @@ fn tool_definitions() -> Value {
                     "type": "object",
                     "properties": {
                         "idea": { "type": "string" },
-                        "spec": {
-                            "type": "object",
-                            "properties": {
-                                "mechanics": serde_json::from_str::<Value>(include_str!("../docs/mechanics.schema.json")).unwrap()
-                            }
-                        },
+                        "spec": game_schema,
                         "assets": { "type": "string" },
                         "levels": { "type": "string" },
                         "music": { "type": "string" },
                         "output": { "type": "string" }
                     },
                     "required": ["output"],
+                    "additionalProperties": false,
                     "oneOf": [
                         { "required": ["idea"] },
                         { "required": ["spec"] }
@@ -134,7 +133,7 @@ fn tool_definitions() -> Value {
                         },
                         "replay": { "oneOf": [
                             { "type": "string", "description": "Replay path under the MCP root" },
-                            { "type": "object", "required": ["frames"], "description": "Inline replay with frames, inputs, inputs_p2, assertions, watch and expect" }
+                            replay_schema
                         ] },
                         "strict": { "type": "boolean", "default": false },
                         "screenshot": { "type": "string" }
@@ -157,7 +156,7 @@ fn tool_definitions() -> Value {
                         },
                         "replay": { "oneOf": [
                             { "type": "string", "description": "Replay path under the MCP root" },
-                            { "type": "object", "required": ["frames"], "description": "Inline replay with frames, inputs, inputs_p2, assertions, watch and expect" }
+                            replay_schema
                         ] },
                         "frames": { "type": "integer" },
                         "inline_image": { "type": "boolean" }
@@ -171,7 +170,7 @@ fn tool_definitions() -> Value {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "spec": {"type":"object"},
+                        "spec": game_schema,
                         "assets": {"type":"string"},
                         "music": {"type":"string"}
                     },
@@ -205,7 +204,7 @@ fn tool_definitions() -> Value {
                         "dbg": {"type":"string"},
                         "expected_sha256": {"type":"string"},
                         "expected_dbg_sha256": {"type":"string"},
-                        "replay": {"oneOf":[{"type":"string"},{"type":"object","required":["frames"]}]},
+                        "replay": {"oneOf":[{"type":"string"},replay_schema]},
                         "snapshots": {"type":"array","maxItems":8,"items":{
                             "type":"object","properties":{"frame":{"type":"integer","minimum":1,"maximum":7200},"output":{"type":"string"}},
                             "required":["frame","output"],"additionalProperties":false
@@ -221,7 +220,7 @@ fn tool_definitions() -> Value {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "spec": { "type": "object" },
+                        "spec": game_schema,
                         "template": {
                             "type": "string",
                             "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"]
@@ -244,7 +243,7 @@ fn tool_definitions() -> Value {
                         "levels": { "type": "integer" },
                         "screens": { "type": "integer" },
                         "room_cols": { "type": "integer" },
-                        "spec": { "type": "object", "description": "GameSpec supplying genre, room layout and movement rules. Omit genre when using spec." },
+                        "spec": game_schema,
                         "seed": { "type": "integer" },
                         "format": { "type": "string", "enum": ["txt", "json"] },
                         "lint": { "type": "string" },
@@ -471,6 +470,25 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Ok(p) => p,
                 Err(e) => return err_text(e),
             };
+            let dbg_path = match resolve_in_root(root, &out_path.with_extension("dbg").to_string_lossy(), false) {
+                Ok(p) => p,
+                Err(e) => return err_text(e),
+            };
+            if dbg_path == out_path {
+                return err_text("ROM and debug output paths must differ".into());
+            }
+            if let Some(fields) = args.as_object() {
+                for key in fields.keys() {
+                    if !["output", "spec", "idea", "assets", "levels", "music"].contains(&key.as_str()) {
+                        return err_text(format!("unknown build field '{key}'"));
+                    }
+                }
+            }
+            for key in ["assets", "levels", "music"] {
+                if args.get(key).is_some_and(|v| !v.is_string()) {
+                    return err_text(format!("field '{key}' must be a string"));
+                }
+            }
             let mut sp = match (args.get("spec"), args.get("idea")) {
                 (Some(_), Some(_)) => return err_text("provide either 'spec' or 'idea', not both".into()),
                 (Some(sv), None) => match serde_json::from_value::<spec::GameSpec>(sv.clone()) {
@@ -505,8 +523,8 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                     if let Err(e) = crate::ensure_parent(&out_path).and_then(|()| fs::write(&out_path, &out.rom).map_err(crate::io_err)) {
                         return err_text(format!("write {output}: {e}"));
                     }
-                    if let Some(dbg_p) = crate::dbg_path_for(&out_path).and_then(|p| resolve_in_root(root, &p.to_string_lossy(), false).ok()) {
-                        let _ = fs::write(dbg_p, &out.dbg);
+                    if let Err(e) = fs::write(&dbg_path, &out.dbg) {
+                        return err_text(format!("write {}: {e}", dbg_path.display()));
                     }
                     let mut payload = json!({
                         "output": output,
@@ -516,7 +534,12 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                         "genre": out.genre,
                         "levels": out.levels,
                         "bg_tiles": out.bg_tiles,
-                        "spr_tiles": out.spr_tiles
+                        "spr_tiles": out.spr_tiles,
+                        "level_source": out.level_source,
+                        "level_widths": out.level_widths,
+                        "authoring_notes": out.authoring_notes,
+                        "level_diagnostics": out.level_diagnostics,
+                        "story_diagnostics": out.story_diagnostics
                     });
                     if let Some(m) = &sp.mechanics {
                         payload["mechanics_usage"] = m.usage(&out.dbg);
