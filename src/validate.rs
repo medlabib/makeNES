@@ -337,6 +337,17 @@ pub fn mesen_command_with_config(
     xdg_config_home: &Path,
     ld_preload_set: bool,
 ) -> Command {
+    mesen_runner(mesen, rom, lua, xdg_config_home, ld_preload_set, 30)
+}
+
+fn mesen_runner(
+    mesen: &Path,
+    rom: &Path,
+    lua: &Path,
+    xdg_config_home: &Path,
+    ld_preload_set: bool,
+    timeout_secs: u32,
+) -> Command {
     let cfg_dir = xdg_config_home.join("Mesen2");
     let cfg_file = cfg_dir.join("settings.json");
     if !cfg_file.exists() {
@@ -346,7 +357,7 @@ pub fn mesen_command_with_config(
     let mut cmd = Command::new(mesen);
     cmd.args([
         "--testrunner",
-        "--timeout=30",
+        &format!("--timeout={timeout_secs}"),
         "--debug.scriptWindow.allowIoOsAccess=true",
         "--nes.port1.type=NesController",
         "--nes.port2.type=NesController",
@@ -1382,7 +1393,10 @@ pub fn validate_replay_with_mesen(
     };
     fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
-    let out = mesen_command(mesen, &abs_rom, &lua_path, &xdg_dir)
+    // Long local campaigns can exceed 30 seconds on a shared CI runner.
+    let timeout = if replay.frames > 7200 { 90 } else { 30 };
+    let preload = std::env::var_os("LD_PRELOAD").is_some();
+    let out = mesen_runner(mesen, &abs_rom, &lua_path, &xdg_dir, preload, timeout)
         .output()
         .map_err(crate::io_err)?;
     let metrics_text = fs::read_to_string(&metrics_path).ok();

@@ -201,6 +201,7 @@ reset:
 @clr:
     sta $00,x
     sta $0100,x
+    sta $0200,x                 ; hide_sprites only writes Y, DMA reads all four bytes
     sta $0300,x
     sta $0400,x
     sta $0500,x
