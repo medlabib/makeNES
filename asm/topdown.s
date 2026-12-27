@@ -44,11 +44,6 @@ ST_CUTSCENE = 7
 
 ; MAX_ENT is emitted in config.inc from the compiler's stage limit.
 MAX_EB    = 2
-.ifdef WIDE_SLASH
-SLASH_RADIUS = 26
-.else
-SLASH_RADIUS = 18
-.endif
 MAX_VFX   = 2
 
 SPR_PLAYER     = $80
@@ -2479,18 +2474,36 @@ check_interact:
     lda e_xlo,x
     sec
     sbc atk_x
+.ifdef WIDE_SLASH
+    ; Compare absolute distance so a slash cannot wrap across a room edge.
+    bcs :+
+    eor #$FF
+    adc #1                      ; carry clear after borrow
+:
+    cmp #27
+.else
     clc
-    adc #SLASH_RADIUS
-    cmp #(SLASH_RADIUS * 2 + 1)
+    adc #18
+    cmp #37
+.endif
     bcc @e_yok
     jmp @en
 @e_yok:
     lda e_y,x
     sec
     sbc atk_y
+.ifdef WIDE_SLASH
+    ; Compare absolute distance so a slash cannot wrap across a room edge.
+    bcs :+
+    eor #$FF
+    adc #1                      ; carry clear after borrow
+:
+    cmp #27
+.else
     clc
-    adc #SLASH_RADIUS
-    cmp #(SLASH_RADIUS * 2 + 1)
+    adc #18
+    cmp #37
+.endif
     bcc @e_hit
     jmp @en
 @e_hit:

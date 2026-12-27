@@ -200,6 +200,9 @@ impl Mechanics {
                 if found < need as usize {
                     report(format!("mechanics.objective.collect needs {need} pickups, found {found}"));
                 }
+                if !lv.grid.iter().any(|column| column.contains(&crate::art::MT_EXIT)) {
+                    report("mechanics.objective.collect needs an X exit on every stage".into());
+                }
                 if bosses != 0 {
                     report("a boss would bypass mechanics.objective.collect, remove G or change the objective".into());
                 }

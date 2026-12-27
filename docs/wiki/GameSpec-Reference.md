@@ -85,7 +85,7 @@ cargo run -q -- build --spec examples/sky-steps.json --levels examples/sky-steps
 - Behavior choices map ordinary `E` spawns to the engine's flying or heavy enemy. Explicit `F`, `J`, `G` and `M` keep their original behavior.
 - An ordinary `o` pickup restores one HP up to initial HP in platformers or one life up to five in dungeons. `drop_on_kill` requests a power-up on every kill if the single drop slot is free.
 - Boost duration accepts 1–90 ticks. Traffic collisions set road speed to zero. Tackle and shot contest distances use inclusive pixels on both axes, 4–20 for tackles and 4–32 for contests. Fighting matches end at 1–3 round wins.
-- `collect` requires 1–99 ordinary pickups per stage attempt. The HUD shows the remaining count as C and two digits. Exits unlock at zero. The compiler checks the count on each map and rejects bosses, whose deaths would bypass the quota. Check playability with a replay since the count alone cannot prove reachability.
+- `collect` requires 1–99 ordinary pickups per stage attempt. The HUD shows the remaining count as C and two digits. Exits unlock at zero. The compiler requires an `X` and enough pickups on each map. It rejects bosses, whose deaths would bypass the quota. Check playability with a replay since the count alone cannot prove reachability.
 - `defeat_boss` requires a final-stage `G`. Final platformer and dungeon exits stay locked until the boss dies and clears the stage. Shooters already hold the camera for a boss. Explicit objectives conflict with `rules.win_score_thousands`.
 
 Platformer, top-down and shmup also support the following fields inside `mechanics`.

@@ -36,6 +36,15 @@ fn reject_unsupported_mechanics_and_impossible_campaigns() {
     for (genre, fields, message) in [
         ("shmup", json!({"ability":"air_jump"}), "ability"),
         ("platformer", json!({"enemy_behavior":"guard"}), "enemy_behavior"),
+        ("shmup", json!({"interaction":"heal_on_pickup"}), "heal_on_pickup"),
+        ("racing", json!({"interaction":"traffic_stop"}), "traffic_stop"),
+        ("pseudo3d", json!({"interaction":{"boost_frames":1}}), "boost_frames"),
+        ("basketball", json!({"interaction":{"tackle_radius":8}}), "tackle_radius"),
+        ("football", json!({"interaction":{"contest_radius":16}}), "contest_radius"),
+        ("shmup", json!({"objective":{"round_wins":1}}), "round_wins"),
+        ("fighting", json!({"objective":"defeat_boss"}), "defeat_boss"),
+        ("basketball", json!({"boss_phases":[phase]}), "boss_phases"),
+        ("shmup", json!({"boss_phases":[{"hp":0,"attack_ticks":40}]}), "positive"),
         ("topdown", json!({"interaction":"drop_on_kill"}), "drop_on_kill"),
         ("racing", json!({"interaction":{"boost_frames":91}}), "boost_frames"),
         ("football", json!({"interaction":{"tackle_radius":3}}), "tackle_radius"),
@@ -427,4 +436,62 @@ fn animation_changes_only_render_masks_on_each_mapper() {
             .filter(|(a, b)| a != b).map(|(&a, &b)| (a, b)).collect();
         assert_eq!(diffs, [(2, 8), (32, 16), (32, 8), (32, 8), (32, 8)], "{mapper}");
     }
+}
+
+#[test]
+fn a_quota_cannot_unlock_a_missing_exit() {
+    let sp = game("topdown", json!({"objective":{"collect":1}}));
+    // JSON maps can omit X even though the ASCII parser requires it.
+    let mut lv = level::Level { grid: vec![[0; level::ROWS]; 16], start: (2, 7), ents: vec![] };
+    lv.grid[4][7] = makenes::art::TD_ITEM;
+    let Err(err) = build::build_rom(&sp, Some(vec![lv]), None) else {
+        panic!("accepted a quota without a stage exit");
+    };
+    assert!(err.contains("needs an X exit"), "{err}");
+}
+
+#[test]
+fn wide_slash_cannot_wrap_to_the_other_side_of_the_room() {
+    let sp = game("topdown", json!({"ability":"wide_slash","enemy_behavior":"guard"}));
+    let mut stage = level::Level {
+        grid: vec![[0; level::ROWS]; 16], start: (14, 7), ents: vec![(0, 7)],
+    };
+    stage.grid[1][7] = makenes::art::TD_WALL;
+    let built = build::build_rom(&sp, Some(vec![stage]), None).unwrap();
+    play(&built, json!({
+        "frames":60,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":40,"to":42,"buttons":["a"]}],
+        "assertions":[
+            {"frame":45,"symbol":"atk_x","equals":240},
+            {"frame":45,"symbol":"e_hp","equals":3}
+        ],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+}
+
+#[test]
+fn mechanics_budget_uses_only_linked_sizes_and_the_first_hp_threshold() {
+    let sp = game("shmup", json!({"boss_phases":[
+        {"hp":8,"attack_ticks":120},{"hp":1,"attack_ticks":12}
+    ]}));
+    let dbg = "seg\tid=0,name=\"CODE\",size=0x1a2\n\
+               seg\tid=1,name=\"MISSING\"\n\
+               seg\tid=2,name=\"INVALID\",size=0xzz\n";
+    let usage = sp.mechanics.unwrap().usage(dbg);
+    assert_eq!(usage, json!({
+        "extra_zp_bytes":0,"phase_table_bytes":8,"linked_segment_bytes":{"CODE":418}
+    }));
+}
+
+#[test]
+fn ordinary_enemies_keep_their_behavior_when_only_timing_changes() {
+    let stage = level::Level::parse("..P.....E.............X.\n########################").unwrap();
+    let sp = game("platformer", json!({"animation":{"player_ticks":4,"enemy_ticks":8}}));
+    let built = build::build_rom(&sp, Some(vec![stage]), None).unwrap();
+    play(&built, json!({
+        "frames":60,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]}],
+        "assertions":[{"frame":45,"symbol":"e_type","equals":0}],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
 }
