@@ -37,7 +37,8 @@ def package(output, games, toolchain, commit, verified):
     (output / "SHA256SUMS.txt").write_text(
         "".join(f'{game["sha256"]}  {game["file"]}\n' for game in games), encoding="utf-8"
     )
-    names = sorted([game["file"] for game in games] + ["manifest.json", "SHA256SUMS.txt"])
+    reports = [game["verification_report"] for game in games if "verification_report" in game]
+    names = sorted([game["file"] for game in games] + reports + ["manifest.json", "SHA256SUMS.txt"])
     with zipfile.ZipFile(output / manifest["bundle"], "w") as archive:
         for name in names:
             info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
@@ -83,7 +84,8 @@ def main():
                 cmd += ["--mapper", mapper]
             validation = []
             if args.verify:
-                validation = ["--strict", "--replay", str(directory / "campaign.json"), "--commit", commit, "--report", str(output / "reports" / f"{name}.md")]
+                report_path = output / "reports" / f"{name}.json"
+                validation = ["--strict", "--replay", str(directory / "campaign.json"), "--commit", commit, "--report", str(report_path)]
             print(f"Building {name} ({mapper or spec['mapper']})", flush=True)
             subprocess.run(cmd + validation + ["-o", str(rom)], cwd=ROOT, check=True)
             if args.verify:
@@ -91,6 +93,29 @@ def main():
                 subprocess.run(cmd + ["-o", str(repeated)], cwd=ROOT, check=True)
                 if rom.read_bytes() != repeated.read_bytes():
                     raise RuntimeError(f"Non-reproducible ROM: {name}")
+            # Keep verified evidence tied to the exact published ROM and replay.
+            evidence = {}
+            if args.verify:
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                replay_check = next(check for check in report["checks"] if check["name"] == "emu_replay")
+                metrics = replay_check["replay_metrics"]
+                runtime = metrics["runtime"]
+                expected_mask = (1 << spec["levels"]) - 1
+                if runtime["played_levels_mask"] != expected_mask:
+                    raise RuntimeError(f"{name}: replay did not observe rendered play in every stage: {runtime['played_levels_mask']:#x} != {expected_mask:#x}")
+                if not report["passed"] or metrics["frames"] != metrics["requested_frames"]:
+                    raise RuntimeError(f"{name}: incomplete runtime evidence")
+                evidence = {
+                    "verification_report": report_path.relative_to(output).as_posix(),
+                    "report_sha256": sha256(report_path),
+                    "replay_sha256": sha256(directory / "campaign.json"),
+                    "runtime": {
+                        "frames": metrics["frames"],
+                        "lag": metrics["lag"],
+                        "max_scanline_sprites": metrics["max_scanline_sprites"],
+                        **runtime,
+                    },
+                }
             # Compiler emits debug symbols alongside the ROM. They are not part of the cartridge package.
             rom.with_suffix(".dbg").unlink(missing_ok=True)
             games.append({
@@ -100,6 +125,7 @@ def main():
                 "mapper": mapper or spec["mapper"],
                 "bytes": rom.stat().st_size,
                 "sha256": sha256(rom),
+                **evidence,
             })
     package(output, games, toolchain, commit, args.verify)
     print(json.dumps({"games": len(games), "output": str(output), "verified": args.verify}))

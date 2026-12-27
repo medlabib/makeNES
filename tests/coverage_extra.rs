@@ -9,6 +9,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 #[path = "support/contracts.rs"]
 mod contracts;
+#[path = "support/runtime.rs"]
+mod runtime;
 
 static EX_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -751,6 +753,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
             visual_change: Some(true),
             min_unique_frames: None,
             min_distinct_colors: None,
+            ..Default::default()
         },
     };
     let fail_chk = validate::validate_replay_with_mesen(&rom_path, Some(&built.dbg), &strict_rep, Some(&fake_fail)).unwrap();
@@ -784,7 +787,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     .is_err());
     assert!(cli::run_args(&os(&[
         "makenes", "build", "--idea", "cat platformer", "--music", music_path.to_str().unwrap(),
-        "--replay", pass_rp.to_str().unwrap(), "-o", cli_rom.to_str().unwrap(),
+        "--replay", pass_rp.to_str().unwrap(), "--strict", "-o", cli_rom.to_str().unwrap(),
     ]))
     .unwrap());
     assert!(!cli::run_args(&os(&[
@@ -794,7 +797,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     .unwrap());
     assert!(cli::run_args(&os(&[
         "makenes", "validate", cli_rom.to_str().unwrap(), "--genre", "platformer",
-        "--replay", pass_rp.to_str().unwrap(),
+        "--replay", pass_rp.to_str().unwrap(), "--strict",
     ]))
     .unwrap());
     assert!(!cli::run_args(&os(&[
@@ -823,7 +826,7 @@ fn phase6_music_story_rooms_replay_and_cli_mcp_coverage() {
     .unwrap();
     assert!(r_bm_err.contains("\"isError\":true"), "{r_bm_err}");
     let r_vr_ok = mcp::handle_line_in_root(
-        &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"mcp_m.nes","replay":"pass_replay.json"}}}).to_string(),
+        &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"makenes_validate","arguments":{"rom":"mcp_m.nes","replay":"pass_replay.json","strict":true}}}).to_string(),
         &dir,
     )
     .unwrap();

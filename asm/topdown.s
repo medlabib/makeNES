@@ -544,6 +544,7 @@ set_scroll:
 
 wait_frame:
     lda #1
+frame_wait_ready:
     sta frame_done
 @w:
     lda frame_done

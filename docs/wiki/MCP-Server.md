@@ -16,6 +16,8 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 
 `makenes_build` reports `level_source` (authored/generated), `level_widths`, `authoring_notes`, `level_diagnostics` (zero-based level/column/row, kind, message) and `story_diagnostics` (kind, message), in addition to the established human-readable issues. Notes are advisory; lint failures are distinct from runtime checks. ROM and debug map must both be written successfully; an unsafe or unwritable debug target returns an error, even if a ROM was already written.
 
+The `makenes_playtest` tool and strict `makenes_validate` replays apply the [whole-replay hardware ceilings](CLI-Reference.md#whole-replay-hardware-evidence). `check.replay_metrics.runtime` reports sample counts, peak cycles and frames, OAM, rendered-stage mask and first lag frame. Missing timing evidence or an incomplete replay fails the run; a raw wrapping lag byte alone is not accepted. A replay needs rendered gameplay to verify the logic budget. No ROM byte changes or injected instrumentation code are needed.
+
 ## Protocol Compatibility
 
 - Modern (`2026-07-28`): stateless `server/discover` capability discovery, per-request `_meta["io.modelcontextprotocol/protocolVersion"]`, `resultType: "complete"`, `ttlMs`/`cacheScope` on `tools/list`, and JSON-RPC error `-32022` on unsupported versions.

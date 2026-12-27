@@ -50,6 +50,15 @@ P4 adds [UxROM](wiki/Engine-Architecture.md#mappers-and-memory-layout) as an exp
 
 See the [GameSpec contract](wiki/GameSpec-Reference.md#machine-readable-contracts) and [regressions](../tests/support/contracts.rs). Static reachability is not a proof of actual controller timing or campaign completion.
 
+## P6 — Whole-campaign runtime evidence
+
+- Measure rendered gameplay from `main_loop` through `frame_wait_ready` (debug-only label after HUD preparation), and NMI service including entry, DMA and RTI throughout the actual controller replay.
+- Accumulate missed-update NMIs from the lag byte before/after each interrupt, including rollover. Sample initialized palette RAM and visible 8x8 OAM entries each replay frame; record maxima, their frame numbers, sample counts and rendered-stage coverage.
+- Require completed frame counts and zero cumulative lag, at most 8 sprites per scanline, the OAM budget, at most 29,780 elapsed logic cycles and at most 2,273 NMI cycles in strict replay validation. Tighter author expectations remain valid; missing evidence fails strict validation.
+- Include JSON replay reports, hashes and stage coverage in verified collection manifests and ZIPs. Keep physical hardware evidence separate. No instrumentation code executes on the cartridge.
+
+See [replay verification](wiki/CLI-Reference.md#whole-replay-hardware-evidence), the [replay schema](replay.schema.json), and [runtime regressions](../tests/support/runtime.rs). The observations are from the pinned Mesen emulator, not exhaustive instruction analysis or proof on a console.
+
 ## Evidence required for completion
 
 Every change must retain the project's existing test and coverage gates. A new engine capability needs a focused behavior test. A showcase is campaign-complete only with a repeatable controller replay reaching its actual victory ending, not merely a passed boot or movement check. Physical hardware claims require console evidence.

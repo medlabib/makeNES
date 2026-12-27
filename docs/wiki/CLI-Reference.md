@@ -2,6 +2,22 @@
 
 The compiler validates [authoring schemas](../game-spec.schema.json) and reports unsupported or misspelled fields. `build` prints the actual stage widths and source, authoring notes, and level/story warnings even without `--validate`. Strict validation still combines lint and emulator checks.
 
+## Whole-replay hardware evidence
+
+`build --strict --replay campaign.json --report evidence.json` and `validate --strict --replay campaign.json --report evidence.json` require successful completion of the specified replay and measured timing. The same metrics are included in Markdown reports.
+
+| Replay expectation | Strict ceiling |
+|---|---:|
+| `max_lag` (cumulative missed-update NMIs, not the final wrapping byte) | 0 |
+| `max_sprites` (8x8 OAM entries overlapping any visible scanline) | 8 |
+| `max_oam` (visible OAM entries) | GameSpec sprite_budget, otherwise 64 |
+| `max_logic_cycles` (elapsed main-loop to frame-ready handshake) | 29,780 |
+| `max_nmi_cycles` (NMI entry, service including DMA and RTI) | 2,273 |
+
+An author may request tighter limits in the [replay schema](../replay.schema.json). Strict mode never raises a hardware ceiling. Rebuild with the current compiler and keep the matching .dbg map: timing/lag limits fail if the observer cannot collect samples. A title-only replay with no active gameplay does not establish the logic budget.
+
+`replay_metrics.frames` is the number observed, not the requested count. `lag_counter` is the raw final byte for debugging; `lag` is the per-NMI cumulative observation. `runtime` contains sample counts, peak cycles and peak frame numbers, maximum visible OAM entries, first lag frame (if present), rendered gameplay frames and a zero-based `played_levels_mask`. Bit i indicates stage i was seen during rendered gameplay. Intentional rendering-off room/stage transitions are excluded from logic timing; NMI samples include all observed complete NMIs. Palette and OAM are end-frame samples, not exhaustive per-dot PPU traces. This measures the supplied replay in the pinned NTSC emulator; it is not physical-console verification.
+
 The makeNES CLI binary is built as `makenes` (`cargo run -- <subcommand>`).
 
 ## `plan`

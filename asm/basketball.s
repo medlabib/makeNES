@@ -355,6 +355,7 @@ wait_frame:
     sta hud_dirty
 @wf:
     lda #0
+frame_wait_ready:
     sta frame_done
 @w:
     lda frame_done

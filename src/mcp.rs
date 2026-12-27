@@ -196,7 +196,7 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "makenes_playtest",
-                "description": "Run a bounded deterministic two-controller replay with assertions, RAM watches, strict lag and scanline limits, structured metrics and exact-frame PNG snapshots from that run. Requires Mesen 2 and debug map.",
+                "description": "Run a bounded deterministic two-controller replay with assertions, RAM watches, strict cumulative lag, OAM, scanline, CPU and NMI limits, structured metrics and exact-frame PNG snapshots from that run. Requires Mesen 2 and debug map.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -418,8 +418,7 @@ fn playtest_tool(root: &Path, args: &Value) -> Result<Value, String> {
     }
     let mut replay = replay_argument(root, &json!({"replay":req.replay}))?.ok_or("replay is required")?;
     // The playtest tool always checks hardware limits, even without user expectations.
-    replay.expect.max_lag = Some(0);
-    replay.expect.max_sprites = Some(replay.expect.max_sprites.unwrap_or(8).min(8));
+    replay.expect.require_hardware(64);
     if req.snapshots.len() > 8 {
         return Err("playtest supports at most 8 snapshots".into());
     }
@@ -582,10 +581,16 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 },
                 None => None,
             };
-            let replay_spec = match replay_argument(root, args) {
+            let mut replay_spec = match replay_argument(root, args) {
                 Ok(r) => r,
                 Err(e) => return err_text(e),
             };
+            let strict = args.get("strict").and_then(Value::as_bool).unwrap_or(false);
+            if strict {
+                if let Some(ref mut replay) = replay_spec {
+                    replay.expect.require_hardware(64);
+                }
+            }
             match validate::validate_rom_with_mesen(
                 &rom_path,
                 dbg_text.as_deref(),
@@ -603,7 +608,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                     }
                     rep.checks.push(rchk);
                 }
-                if args.get("strict").and_then(Value::as_bool).unwrap_or(false) {
+                if strict {
                     validate::enforce_strict_validation(&mut rep);
                 }
                 Ok(rep)

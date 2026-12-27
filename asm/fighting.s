@@ -381,6 +381,7 @@ nmi_return:
 
 wait_frame:
     lda #0
+frame_wait_ready:
     sta frame_done
 @w:
     lda frame_done

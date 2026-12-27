@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Whole-campaign runtime evidence (P6)
+
+- Measure logic update and NMI CPU cycles, cumulative lag across counter wrap, palette samples and 8x8 OAM occupancy throughout controller replays. Expose sample counts, peak frame numbers and rendered stage coverage in CLI/MCP reports.
+- Enforce NTSC timing and sprite limits throughout strict replays and reject missing or incomplete evidence. The debug-only frame-ready labels do not add ROM instructions.
+- Include hash-linked JSON verification reports and full-stage runtime evidence in verified showcase collections. Keep build-only and physical-hardware labels separate.
+
 ### Compiler contracts (P5)
 
 - Publish GameSpec, rules, level, music and replay JSON schemas; use the GameSpec and replay schemas in MCP discovery.

@@ -182,12 +182,13 @@
             {
               "type": "integer",
               "minimum": 0,
-              "maximum": 255
+              "maximum": 4294967295
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Maximum cumulative missed-update NMIs, counted across wrapping engine counters; requires a current matching debug map."
         },
         "max_sprites": {
           "anyOf": [
@@ -246,6 +247,45 @@
               "type": "null"
             }
           ]
+        },
+        "max_oam": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Peak visible OAM entries. Strict validation enforces NTSC limits (or tighter author limits)."
+        },
+        "max_logic_cycles": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Peak elapsed CPU cycles in rendered play from main loop to frame-ready handshake. Strict validation enforces NTSC limits (or tighter author limits)."
+        },
+        "max_nmi_cycles": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Peak NMI service CPU cycles including interrupt entry, DMA and RTI. Strict validation enforces NTSC limits (or tighter author limits)."
         }
       }
     }

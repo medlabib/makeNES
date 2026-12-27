@@ -1049,8 +1049,8 @@ pub fn validate_rom_with_mesen(
         // NTSC frame and vblank ceilings, rounded down to whole CPU cycles.
         // https://www.nesdev.org/wiki/Cycle_reference_chart
         for (name, peak, limit) in [
-            ("emu_logic_cycles", m.max_logic_cycles, 29_780),
-            ("emu_nmi_cycles", m.max_nmi_cycles, 2_273),
+            ("emu_logic_cycles", m.max_logic_cycles, NTSC_FRAME_CYCLES),
+            ("emu_nmi_cycles", m.max_nmi_cycles, NTSC_VBLANK_CYCLES),
         ] {
             let measured = peak.unwrap_or(0);
             let status = if (1..=limit).contains(&measured) { "pass" } else { "warn" };
@@ -1121,8 +1121,12 @@ pub struct ReplayExpect {
     pub min_score: Option<u32>,
     pub level_at_least: Option<u8>,
     pub state_in: Option<Vec<u8>>,
-    pub max_lag: Option<u8>,
+    /// Cumulative lag NMIs, not the final wrapping engine byte.
+    pub max_lag: Option<u32>,
     pub max_sprites: Option<u8>,
+    pub max_oam: Option<u8>,
+    pub max_logic_cycles: Option<u32>,
+    pub max_nmi_cycles: Option<u32>,
     pub min_apu_writes: Option<u32>,
     pub visual_change: Option<bool>,
     pub min_unique_frames: Option<u32>,
@@ -1148,14 +1152,54 @@ pub struct AssertionResult {
     pub passed: bool,
 }
 
+/// NTSC whole-cycle ceilings. Rendering-off initialization is not gameplay.
+pub const NTSC_FRAME_CYCLES: u32 = 29_780;
+pub const NTSC_VBLANK_CYCLES: u32 = 2_273;
+
+impl ReplayExpect {
+    /// Strict CLI/MCP runs may tighten, but never relax, the hardware ceilings.
+    pub fn require_hardware(&mut self, sprite_budget: u8) {
+        self.max_lag = Some(0);
+        self.max_sprites = Some(self.max_sprites.unwrap_or(8).min(8));
+        self.max_oam = Some(self.max_oam.unwrap_or(sprite_budget).min(sprite_budget));
+        self.max_logic_cycles = Some(self.max_logic_cycles.unwrap_or(NTSC_FRAME_CYCLES).min(NTSC_FRAME_CYCLES));
+        self.max_nmi_cycles = Some(self.max_nmi_cycles.unwrap_or(NTSC_VBLANK_CYCLES).min(NTSC_VBLANK_CYCLES));
+    }
+}
+
+/// Runtime evidence from the same replay, never a separate smoke run.
+/// Missing peaks mean there were no samples; zero is not a measured pass.
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct ReplayRuntime {
+    pub ppu_samples: u32,
+    pub sprite_samples: u32,
+    pub max_visible_sprites: Option<u8>,
+    pub sprite_peak_frame: Option<u32>,
+    pub oam_peak_frame: Option<u32>,
+    pub play_frames: u32,
+    /// Bit i is set when stage i was observed in rendered gameplay (zero based).
+    pub played_levels_mask: u16,
+    pub logic_samples: u32,
+    pub max_logic_cycles: Option<u32>,
+    pub logic_peak_frame: Option<u32>,
+    pub nmi_samples: u32,
+    pub max_nmi_cycles: Option<u32>,
+    pub nmi_peak_frame: Option<u32>,
+    pub first_lag_frame: Option<u32>,
+}
+
 /// Structured observations from a completed deterministic replay.
 #[derive(Serialize, Clone, Debug)]
 pub struct ReplayMetrics {
     pub frames: u32,
+    pub requested_frames: u32,
     pub score: Option<u32>,
     pub level: Option<u8>,
     pub state: Option<u8>,
-    pub lag: Option<u8>,
+    /// Total lag NMIs observed, including wraps of the engine counter.
+    pub lag: Option<u32>,
+    pub lag_counter: Option<u8>,
+    pub runtime: ReplayRuntime,
     pub max_scanline_sprites: u8,
     pub bad_palette: bool,
     pub apu_writes: u32,
@@ -1315,6 +1359,60 @@ fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metric
         "emu.addMemoryCallback(function() apu_writes = apu_writes + 1 end, emu.callbackType.write, 0x4000, 0x400F)"
     );
     let _ = writeln!(lua, "local function rb(a) return emu.read(a, emu.memType.nesInternalRam) end");
+    lua.push_str(r#"local initialized = false
+local ppu_samples, sprite_samples, max_oam = 0, 0, 0
+local sprite_peak_frame, oam_peak_frame
+local play_frames, played_levels_mask = 0, 0
+local logic_start, nmi_start, lag_before
+local logic_samples, nmi_samples = 0, 0
+local logic_peak, logic_peak_frame, nmi_peak, nmi_peak_frame
+local lag_total, first_lag_frame = 0, nil
+local function clock() return emu.getState().masterClock end
+"#);
+    if let Some(main) = syms.get("main_loop") {
+        let _ = writeln!(lua, "emu.addMemoryCallback(function() initialized = true end, emu.callbackType.exec, {main})");
+    }
+    // Only complete, matching engine maps can provide timing evidence. The ready
+    // label is after any HUD preparation in wait_frame and before the handshake.
+    if let (Some(main), Some(ready), Some(off), Some(nmi), Some(ret), Some(state), Some(mask), Some(lag)) = (
+        syms.get("main_loop"), syms.get("frame_wait_ready"), syms.get("ppu_off"),
+        syms.get("nmi"), syms.get("nmi_return"), syms.get("state"),
+        syms.get("mask_sh"), syms.get("lag_count"),
+    ) {
+        let _ = writeln!(lua, r#"local function playing() return rb({state}) == 1 and (rb({mask}) & 0x18) ~= 0 end
+emu.addMemoryCallback(function()
+  logic_start = playing() and clock() or nil
+end, emu.callbackType.exec, {main})
+-- Deliberate rendering-off work (level/room loads, menus) is not per-frame logic.
+emu.addMemoryCallback(function() logic_start = nil end, emu.callbackType.exec, {off})
+emu.addMemoryCallback(function()
+  if logic_start and playing() then
+    local cycles = clock() - logic_start + 3
+    logic_samples = logic_samples + 1
+    if not logic_peak or cycles > logic_peak then
+      logic_peak = cycles; logic_peak_frame = f + 1
+    end
+  end
+  logic_start = nil
+end, emu.callbackType.exec, {ready})
+emu.addMemoryCallback(function()
+  nmi_start = clock(); lag_before = rb({lag})
+end, emu.callbackType.exec, {nmi})
+emu.addMemoryCallback(function()
+  if nmi_start then
+    local cycles = clock() - nmi_start + 7 + 6
+    nmi_samples = nmi_samples + 1
+    if not nmi_peak or cycles > nmi_peak then
+      nmi_peak = cycles; nmi_peak_frame = f + 1
+    end
+    -- Sample the byte around each NMI, so 255 -> 0 is one missed update.
+    local delta = (rb({lag}) - lag_before) % 256
+    if delta > 0 and not first_lag_frame then first_lag_frame = f + 1 end
+    lag_total = lag_total + delta
+    nmi_start = nil
+  end
+end, emu.callbackType.exec, {ret})"#);
+    }
     let _ = write!(
         lua,
         r#"local function frame_sig()
@@ -1335,9 +1433,16 @@ emu.addEventCallback(function()
 "#
     );
     lua.push_str(&replay_input_lua(replay));
-    let ppu_gate = match syms.get("frame") {
-        Some(&fa) => format!("rb({fa}) >= 1"),
-        None => format!("f >= {first_frame}"),
+    // Avoid using the wrapping engine frame byte as an initialization sentinel.
+    let ppu_gate = if syms.contains_key("main_loop") { "initialized".to_string() } else { format!("f >= {first_frame}") };
+    let sprite_gate = syms.get("mask_sh").map_or_else(|| "true".into(), |addr| format!("(rb({addr}) & 0x10) ~= 0"));
+    let play_gate = match (syms.get("state"), syms.get("mask_sh"), syms.get("level")) {
+        (Some(state), Some(mask), Some(level)) => format!(r#"  if initialized and rb({state}) == 1 and (rb({mask}) & 0x18) ~= 0 then
+    play_frames = play_frames + 1
+    local stage = rb({level})
+    if stage < 16 then played_levels_mask = played_levels_mask | (1 << stage) end
+  end"#),
+        _ => String::new(),
     };
     let _ = write!(
         lua,
@@ -1359,20 +1464,29 @@ emu.addEventCallback(function()
     if sf then sf:write(emu.takeScreenshot()); sf:close() end
   end"#, crate::lua_escape(&path.to_string_lossy()));
     }
-    let _ = write!(lua, r#"  if {ppu_gate} then
-    local line = {{}}
-    for i = 0, 63 do
-      local y = emu.read(i * 4, emu.memType.nesSpriteRam)
-      if y < 239 then
-        for dy = 1, 8 do
-          local sy = y + dy
-          if sy < 240 then
-            local c = (line[sy] or 0) + 1
-            line[sy] = c
-            if c > max_spr then max_spr = c end
+    let _ = write!(lua, r#"{play_gate}
+  if {ppu_gate} then
+    ppu_samples = ppu_samples + 1
+    if {sprite_gate} then
+      sprite_samples = sprite_samples + 1
+      local line = {{}}
+      local active, peak = 0, 0
+      for i = 0, 63 do
+        local y = emu.read(i * 4, emu.memType.nesSpriteRam)
+        if y < 239 then
+          active = active + 1
+          for dy = 1, 8 do
+            local sy = y + dy
+            if sy < 240 then
+              local c = (line[sy] or 0) + 1
+              line[sy] = c
+              if c > peak then peak = c end
+            end
           end
         end
       end
+      if not sprite_peak_frame or peak > max_spr then max_spr = peak; sprite_peak_frame = f end
+      if not oam_peak_frame or active > max_oam then max_oam = active; oam_peak_frame = f end
     end
     for i = 0, 31 do
       local v = emu.read(i, emu.memType.nesPaletteRam)
@@ -1392,7 +1506,29 @@ emu.addEventCallback(function()
     if not seen_sigs[sig] then seen_sigs[sig] = true; unique_frames = unique_frames + 1 end
     local out = io.open(metrics_file, "w")
     if out then
+      out:write("frames=" .. tostring(f) .. "\n")
       out:write("max_spr=" .. tostring(max_spr) .. "\n")
+      out:write("ppu_samples=" .. tostring(ppu_samples) .. "\n")
+      out:write("sprite_samples=" .. tostring(sprite_samples) .. "\n")
+      out:write("play_frames=" .. tostring(play_frames) .. "\n")
+      out:write("played_levels_mask=" .. tostring(played_levels_mask) .. "\n")
+      out:write("logic_samples=" .. tostring(logic_samples) .. "\n")
+      out:write("nmi_samples=" .. tostring(nmi_samples) .. "\n")
+      if sprite_samples > 0 then
+        out:write("max_oam=" .. tostring(max_oam) .. "\n")
+        out:write("sprite_peak_frame=" .. tostring(sprite_peak_frame) .. "\n")
+        out:write("oam_peak_frame=" .. tostring(oam_peak_frame) .. "\n")
+      end
+      if logic_peak then
+        out:write("logic_cycles=" .. tostring(logic_peak) .. "\n")
+        out:write("logic_peak_frame=" .. tostring(logic_peak_frame) .. "\n")
+      end
+      if nmi_peak then
+        out:write("nmi_cycles=" .. tostring(nmi_peak) .. "\n")
+        out:write("nmi_peak_frame=" .. tostring(nmi_peak_frame) .. "\n")
+        out:write("lag=" .. tostring(lag_total) .. "\n")
+      end
+      if first_lag_frame then out:write("first_lag_frame=" .. tostring(first_lag_frame) .. "\n") end
       out:write("bad_pal=" .. tostring(bad_pal) .. "\n")
       out:write("apu_writes=" .. tostring(apu_writes) .. "\n")
       out:write("unique_frames=" .. tostring(unique_frames) .. "\n")
@@ -1415,7 +1551,7 @@ emu.addEventCallback(function()
         let _ = writeln!(lua, "      out:write(\"state=\" .. tostring(rb({a})) .. \"\\n\")");
     }
     if let Some(&a) = syms.get("lag_count") {
-        let _ = writeln!(lua, "      out:write(\"lag=\" .. tostring(rb({a})) .. \"\\n\")");
+        let _ = writeln!(lua, "      out:write(\"lag_counter=\" .. tostring(rb({a})) .. \"\\n\")");
     }
     for i in 0..replay.assertions.len() + replay.watch.len() {
         let _ = writeln!(lua, "      if observations[{i}] ~= nil then out:write(\"assertion_{i}=\" .. tostring(observations[{i}]) .. \"\\n\") end");
@@ -1472,8 +1608,9 @@ pub fn run_replay_with_snapshots(
     };
     fs::write(&lua_path, lua_src).map_err(crate::io_err)?;
 
-    // Long local campaigns can exceed 30 seconds on a shared CI runner.
-    let timeout = if replay.frames > 7200 { 90 } else { 30 };
+    // Cycle callbacks add overhead. Scale the bounded wall-clock allowance with
+    // the replay length, including the longer local-only campaign budget.
+    let timeout = if replay.frames > 7200 { 150 } else if replay.frames > 1800 { 90 } else { 30 };
     let preload = std::env::var_os("LD_PRELOAD").is_some();
     let out = mesen_runner(mesen, &abs_rom, &lua_path, &xdg_dir, preload, timeout)
         .output()
@@ -1505,8 +1642,10 @@ pub fn run_replay_with_snapshots(
     };
 
     captured?;
-    let mut max_spr = 0u8;
-    let mut bad_pal = false;
+    let mut completed_frames = 0u32;
+    let mut runtime = ReplayRuntime::default();
+    let mut max_spr = None::<u8>;
+    let mut bad_pal = None::<bool>;
     let mut apu = 0u32;
     let mut unique_frames = 0u32;
     let mut max_colors = 0u32;
@@ -1515,12 +1654,28 @@ pub fn run_replay_with_snapshots(
     let mut score = None::<u32>;
     let mut level = None::<u8>;
     let mut state = None::<u8>;
-    let mut lag = None::<u8>;
+    let mut lag = None::<u32>;
+    let mut lag_counter = None::<u8>;
     for line in text.lines() {
         let Some((k, v)) = line.split_once('=') else { continue };
         match k {
-            "max_spr" => max_spr = v.parse().unwrap_or(0),
-            "bad_pal" => bad_pal = v == "true",
+            "frames" => completed_frames = v.parse().unwrap_or(0),
+            "max_spr" => max_spr = v.parse().ok(),
+            "bad_pal" => bad_pal = v.parse().ok(),
+            "ppu_samples" => runtime.ppu_samples = v.parse().unwrap_or(0),
+            "sprite_samples" => runtime.sprite_samples = v.parse().unwrap_or(0),
+            "max_oam" => runtime.max_visible_sprites = v.parse().ok(),
+            "sprite_peak_frame" => runtime.sprite_peak_frame = v.parse().ok(),
+            "oam_peak_frame" => runtime.oam_peak_frame = v.parse().ok(),
+            "play_frames" => runtime.play_frames = v.parse().unwrap_or(0),
+            "played_levels_mask" => runtime.played_levels_mask = v.parse().unwrap_or(0),
+            "logic_samples" => runtime.logic_samples = v.parse().unwrap_or(0),
+            "logic_cycles" => runtime.max_logic_cycles = v.parse().ok(),
+            "logic_peak_frame" => runtime.logic_peak_frame = v.parse().ok(),
+            "nmi_samples" => runtime.nmi_samples = v.parse().unwrap_or(0),
+            "nmi_cycles" => runtime.max_nmi_cycles = v.parse().ok(),
+            "nmi_peak_frame" => runtime.nmi_peak_frame = v.parse().ok(),
+            "first_lag_frame" => runtime.first_lag_frame = v.parse().ok(),
             "apu_writes" => apu = v.parse().unwrap_or(0),
             "unique_frames" => unique_frames = v.parse().unwrap_or(0),
             "max_colors" => max_colors = v.parse().unwrap_or(0),
@@ -1530,14 +1685,26 @@ pub fn run_replay_with_snapshots(
             "level" => level = v.parse().ok(),
             "state" => state = v.parse().ok(),
             "lag" => lag = v.parse().ok(),
+            "lag_counter" => lag_counter = v.parse().ok(),
             _ => {}
         }
     }
 
     let mut fails = Vec::new();
-    if bad_pal {
+    if !out.status.success() {
+        fails.push(format!("Mesen exited unsuccessfully ({:?})", out.status.code()));
+    }
+    if completed_frames != replay.frames {
+        fails.push(format!("incomplete replay: observed {completed_frames} of {} frames", replay.frames));
+    }
+    if bad_pal == Some(true) {
         fails.push("illegal palette byte detected".into());
     }
+    if max_spr.is_none() || bad_pal.is_none() {
+        fails.push("missing or malformed PPU metrics".into());
+    }
+    let max_spr = max_spr.unwrap_or(0);
+    let bad_pal = bad_pal.unwrap_or(false);
     let ex = &replay.expect;
     if let Some(min_sc) = ex.min_score {
         if score.is_none_or(|s| s < min_sc) {
@@ -1555,13 +1722,28 @@ pub fn run_replay_with_snapshots(
         }
     }
     if let Some(max_l) = ex.max_lag {
-        if lag.unwrap_or(u8::MAX) > max_l {
-            fails.push(format!("lag={lag:?} > max_lag={max_l}"));
+        if runtime.nmi_samples == 0 || lag.is_none_or(|n| n > max_l) {
+            fails.push(format!("lag={lag:?} > max_lag={max_l} or missing NMI samples (first lag frame {:?})", runtime.first_lag_frame));
         }
     }
     if let Some(max_s) = ex.max_sprites {
-        if max_spr > max_s {
-            fails.push(format!("max_spr={max_spr} > max_sprites={max_s}"));
+        if runtime.sprite_samples == 0 || max_spr > max_s {
+            fails.push(format!("max_spr={max_spr} > max_sprites={max_s} or missing sprite samples (peak frame {:?})", runtime.sprite_peak_frame));
+        }
+    }
+    if let Some(max_oam) = ex.max_oam {
+        if runtime.sprite_samples == 0 || runtime.max_visible_sprites.is_none_or(|n| n > max_oam) {
+            fails.push(format!("max_oam={:?} > max_oam={max_oam} or missing sprite samples (peak frame {:?})", runtime.max_visible_sprites, runtime.oam_peak_frame));
+        }
+    }
+    for (name, limit, measured, samples, frame) in [
+        ("logic_cycles", ex.max_logic_cycles, runtime.max_logic_cycles, runtime.logic_samples, runtime.logic_peak_frame),
+        ("nmi_cycles", ex.max_nmi_cycles, runtime.max_nmi_cycles, runtime.nmi_samples, runtime.nmi_peak_frame),
+    ] {
+        if let Some(limit) = limit {
+            if samples == 0 || measured.is_none_or(|cycles| cycles == 0 || cycles > limit) {
+                fails.push(format!("{name}={measured:?} exceeds {limit} or missing timing samples (peak frame {frame:?})"));
+            }
         }
     }
     if let Some(min_a) = ex.min_apu_writes {
@@ -1615,8 +1797,8 @@ pub fn run_replay_with_snapshots(
             "emu_replay",
             "pass",
             format!(
-                "frames={} score={score:?} level={level:?} state={state:?} lag={lag:?} max_spr={max_spr} apu={apu} unique_frames={unique_frames} colors={max_colors} assertions={}",
-                replay.frames, replay.assertions.len()
+                "frames={completed_frames} score={score:?} level={level:?} state={state:?} lag={lag:?} max_spr={max_spr} OAM={:?} logic={:?} NMI={:?} apu={apu} unique_frames={unique_frames} colors={max_colors} assertions={}",
+                runtime.max_visible_sprites, runtime.max_logic_cycles, runtime.max_nmi_cycles, replay.assertions.len()
             ),
         )
     } else {
@@ -1625,8 +1807,8 @@ pub fn run_replay_with_snapshots(
     result.samples = samples;
     result.assertion_results = assertion_results;
     result.replay_metrics = Some(ReplayMetrics {
-        frames: replay.frames, score, level, state, lag, max_scanline_sprites: max_spr,
-        bad_palette: bad_pal, apu_writes: apu, unique_frames, max_colors,
+        frames: completed_frames, requested_frames: replay.frames, score, level, state, lag, lag_counter, runtime,
+        max_scanline_sprites: max_spr, bad_palette: bad_pal, apu_writes: apu, unique_frames, max_colors,
     });
     Ok(result)
 }
@@ -1662,6 +1844,13 @@ pub fn format_markdown(report: &ValidationReport) -> String {
         let _ = writeln!(s, "| {} | {} | {} |", c.name, c.status.to_uppercase(), c.detail);
     }
     for c in &report.checks {
+        if let Some(m) = &c.replay_metrics {
+            let r = &m.runtime;
+            let _ = writeln!(s, "\n### Replay runtime evidence\n\nObserved {} / {} frames, {} PPU samples, {} sprite samples, {} rendered play frames (stage mask `0x{:04X}`).\n\n| Metric | Peak / total | Replay frame |\n|---|---:|---:|\n| Logic CPU cycles ({} samples) | {:?} | {:?} |\n| NMI CPU cycles ({} samples) | {:?} | {:?} |\n| Scanline sprites | {} | {:?} |\n| Visible OAM entries | {:?} | {:?} |\n| Cumulative lag NMIs | {:?} | {:?} (first) |",
+                m.frames, m.requested_frames, r.ppu_samples, r.sprite_samples, r.play_frames, r.played_levels_mask,
+                r.logic_samples, r.max_logic_cycles, r.logic_peak_frame, r.nmi_samples, r.max_nmi_cycles, r.nmi_peak_frame,
+                m.max_scanline_sprites, r.sprite_peak_frame, r.max_visible_sprites, r.oam_peak_frame, m.lag, r.first_lag_frame);
+        }
         if !c.samples.is_empty() {
             s.push_str("\n| Frame | RAM symbol | Value |\n|---:|---|---:|\n");
             for sample in &c.samples {
