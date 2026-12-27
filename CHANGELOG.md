@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Play all three Iron Fist Dojo matches against the CPU in Mesen and verify all six knockouts, both multi-page cutscenes and the tournament ending.
 - Verify all three Crypt of Embers stages, room transitions, the Crypt Lord fight and the victory ending using only controller input in Mesen.
 - Keep up to eight top-down enemies across rooms, including the final boss in Crypt of Embers. Lint and reject stages that exceed the runtime table.
 - Allow either team to win at a configured `rules.match_points` target and show the target and attacking side in the sports HUD.
