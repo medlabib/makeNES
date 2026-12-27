@@ -1359,7 +1359,7 @@ fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metric
         "emu.addMemoryCallback(function() apu_writes = apu_writes + 1 end, emu.callbackType.write, 0x4000, 0x400F)"
     );
     let _ = writeln!(lua, "local function rb(a) return emu.read(a, emu.memType.nesInternalRam) end");
-    lua.push_str(r#"local initialized = false
+    lua.push_str(r#"local initialized, oam_ready = false, false
 local ppu_samples, sprite_samples, max_oam = 0, 0, 0
 local sprite_peak_frame, oam_peak_frame
 local play_frames, played_levels_mask = 0, 0
@@ -1368,6 +1368,8 @@ local logic_samples, nmi_samples = 0, 0
 local logic_peak, logic_peak_frame, nmi_peak, nmi_peak_frame
 local lag_total, first_lag_frame = 0, nil
 local function clock() return emu.getState().masterClock end
+-- Power-on OAM is undefined until the engine publishes its first DMA.
+emu.addMemoryCallback(function() oam_ready = true end, emu.callbackType.write, 0x4014)
 "#);
     if let Some(main) = syms.get("main_loop") {
         let _ = writeln!(lua, "emu.addMemoryCallback(function() initialized = true end, emu.callbackType.exec, {main})");
@@ -1435,7 +1437,7 @@ emu.addEventCallback(function()
     lua.push_str(&replay_input_lua(replay));
     // Avoid using the wrapping engine frame byte as an initialization sentinel.
     let ppu_gate = if syms.contains_key("main_loop") { "initialized".to_string() } else { format!("f >= {first_frame}") };
-    let sprite_gate = syms.get("mask_sh").map_or_else(|| "true".into(), |addr| format!("(rb({addr}) & 0x10) ~= 0"));
+    let sprite_gate = syms.get("mask_sh").map_or_else(|| "oam_ready".into(), |addr| format!("oam_ready and (rb({addr}) & 0x10) ~= 0"));
     let play_gate = match (syms.get("state"), syms.get("mask_sh"), syms.get("level")) {
         (Some(state), Some(mask), Some(level)) => format!(r#"  if initialized and rb({state}) == 1 and (rb({mask}) & 0x18) ~= 0 then
     play_frames = play_frames + 1
@@ -1450,8 +1452,11 @@ emu.addEventCallback(function()
   emu.setInput(inp2, 0, 1)
 end, emu.eventType.inputPolled)
 emu.addEventCallback(function()
+  -- Mesen stop is asynchronous: never overwrite completed evidence.
+  if f >= {} then return end
   f = f + 1
-"#
+"#,
+        replay.frames
     );
     for (i, (frame, symbol)) in replay_requests(replay).enumerate() {
         let addr = syms.get(symbol).copied().filter(|&a| a < 0x800)
