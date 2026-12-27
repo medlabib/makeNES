@@ -1119,6 +1119,7 @@ fn showcase_games_regression() {
         ("gridiron_blitz", true),
         ("hoop_dynasty", true),
         ("moonbound", true),
+        ("metro_heat", true),
     ];
     for (name, has_levels) in games {
         let base = Path::new("games").join(name);

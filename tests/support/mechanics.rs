@@ -651,3 +651,35 @@ fn ending_screens_clear_pending_hud_and_cursor_and_avoid_score_overlap() {
     }));
 }
 
+#[test]
+fn topdown_vehicle_enter_drive_ram_and_exit() {
+    assert!(game("platformer", json!({"ability": "vehicle"})).validate().is_err());
+    let sp = game("topdown", json!({"ability": "vehicle"}));
+    assert_eq!(sp.mechanics.as_ref().unwrap().extra_zp_bytes(), 4);
+    let stage = level::Level {
+        grid: vec![[0; level::ROWS]; 16],
+        start: (3, 7),
+        ents: vec![(9, 7)],
+    };
+    let built = build::build_rom(&sp, Some(vec![stage]), None).unwrap();
+    play(&built, json!({
+        "frames": 150,
+        "inputs": [
+            {"from": 15, "to": 20, "buttons": ["start"]},
+            {"from": 35, "to": 38, "buttons": ["b"]},
+            {"from": 42, "to": 100, "buttons": ["right"]},
+            {"from": 110, "to": 113, "buttons": ["b"]},
+            {"from": 118, "to": 132, "buttons": ["left"]}
+        ],
+        "assertions": [
+            {"frame": 30, "symbol": "in_car", "equals": 0},
+            {"frame": 40, "symbol": "in_car", "equals": 1},
+            {"frame": 105, "symbol": "kill_cnt", "equals": 1},
+            {"frame": 105, "symbol": "lives", "equals": 3},
+            {"frame": 140, "symbol": "in_car", "equals": 0}
+        ],
+        "expect": {"min_score": 10, "state_in": [1], "max_lag": 0, "max_sprites": 8}
+    }));
+}
+
+

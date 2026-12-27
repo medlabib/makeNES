@@ -1,0 +1,37 @@
+{
+  "frames": 380,
+  "inputs": [
+    { "from": 15, "to": 20, "buttons": ["start"] },
+    { "from": 45, "to": 50, "buttons": ["start"] },
+    { "from": 70, "to": 76, "buttons": ["up"] },
+    { "from": 80, "to": 85, "buttons": ["a"] },
+    { "from": 115, "to": 120, "buttons": ["start"] },
+    { "from": 135, "to": 141, "buttons": ["down"] },
+    { "from": 146, "to": 151, "buttons": ["b"] },
+    { "from": 160, "to": 250, "buttons": ["right"] },
+    { "from": 260, "to": 265, "buttons": ["b"] },
+    { "from": 275, "to": 315, "buttons": ["up"] },
+    { "from": 325, "to": 345, "buttons": ["left"] }
+  ],
+  "assertions": [
+    { "frame": 35, "symbol": "state", "equals": 7 },
+    { "frame": 65, "symbol": "state", "equals": 1 },
+    { "frame": 100, "symbol": "state", "equals": 5 },
+    { "frame": 130, "symbol": "story_flags", "equals": 1 },
+    { "frame": 144, "symbol": "in_car", "equals": 0 },
+    { "frame": 156, "symbol": "in_car", "equals": 1 },
+    { "frame": 255, "symbol": "kill_cnt", "equals": 1 },
+    { "frame": 255, "symbol": "lives", "equals": 5 },
+    { "frame": 270, "symbol": "in_car", "equals": 0 }
+  ],
+  "expect": {
+    "min_score": 20,
+    "max_lag": 0,
+    "max_sprites": 8,
+    "min_apu_writes": 10,
+    "visual_change": true,
+    "min_unique_frames": 4,
+    "min_distinct_colors": 4,
+    "state_in": [1, 5]
+  }
+}

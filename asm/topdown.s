@@ -55,6 +55,7 @@ MAX_VFX   = 2
 
 SPR_PLAYER     = $80
 SPR_PLAYER_B   = $84
+SPR_VEHICLE    = $9C
 SPR_ENEMY      = $88
 SPR_ENEMY_B    = $8C
 SPR_HEART      = $90
@@ -160,6 +161,12 @@ score:        .res 4
 
 .ifdef COLLECT_GOAL
 items_left: .res 1
+.endif
+.ifdef VEHICLE
+in_car:   .res 1
+car_room: .res 1
+car_x:    .res 1
+car_y:    .res 1
 .endif
 
 .segment "OAM"
@@ -1482,6 +1489,24 @@ start_level:
     asl
     asl
     sta py
+.ifdef VEHICLE
+    lda #0
+    sta in_car
+    lda room
+    sta car_room
+    lda py
+    sta car_y
+    lda px_lo
+    clc
+    adc #16
+    cmp #224
+    bcc @car_x_ok
+    lda px_lo
+    sec
+    sbc #16
+@car_x_ok:
+    sta car_x
+.endif
     lda #0
     sta px_hi
     sta px_sub
@@ -2067,6 +2092,12 @@ play_frame:
     lda #TD_DIAG_SUB
     sta spd_sub
 @spd_ok:
+.ifdef VEHICLE
+    lda in_car
+    beq @car_spd_ok
+    inc spd_int
+@car_spd_ok:
+.endif
     ; Save old coords for revert on solid hit.
     lda px_lo
     sta tmp+2
@@ -2353,18 +2384,72 @@ play_frame:
     lda #SFX_COLLECT
     jsr play_sfx
 @interact:
+.ifdef VEHICLE
+    lda pad_new
+    and #PAD_B
+    beq @no_veh_btn
+    jsr toggle_vehicle
+@no_veh_btn:
+.endif
     lda pad_new
     and #PAD_A
     beq @ents
     jsr check_interact
     lda state
     cmp #ST_PLAY
-    bne @dlg_out
+    beq @ents
+    cmp #ST_DIALOG
+    beq @dlg_out
+    rts
 @ents:
     jsr update_entities
     jsr update_fireballs
 @dlg_out:
     jmp draw_sprites
+
+.ifdef VEHICLE
+toggle_vehicle:
+    lda in_car
+    beq @try_enter
+    lda #0
+    sta in_car
+    lda room
+    sta car_room
+    lda px_lo
+    sta car_x
+    lda py
+    sta car_y
+    lda #SFX_TALK
+    jmp play_sfx
+@try_enter:
+    lda car_room
+    cmp room
+    bne @tv_done
+    lda car_x
+    sec
+    sbc px_lo
+    clc
+    adc #24
+    cmp #49
+    bcs @tv_done
+    lda car_y
+    sec
+    sbc py
+    clc
+    adc #24
+    cmp #49
+    bcs @tv_done
+    lda #1
+    sta in_car
+    lda car_x
+    sta px_lo
+    lda car_y
+    sta py
+    lda #SFX_COLLECT
+    jmp play_sfx
+@tv_done:
+    rts
+.endif
 
 check_interact:
     lda #0
@@ -3065,6 +3150,17 @@ update_entities:
     adc #10
     cmp #21
     bcs @next
+.ifdef VEHICLE
+    lda in_car
+    beq @hurt_p
+    lda e_type,x
+    cmp #$20
+    beq @hurt_p
+    jsr vehicle_ram_enemy
+    ldx ent_i
+    jmp @next
+@hurt_p:
+.endif
     jmp hurt_player
 @next:
     inx
@@ -3073,6 +3169,50 @@ update_entities:
     jmp @l
 @r:
     rts
+
+.ifdef VEHICLE
+vehicle_ram_enemy:
+    stx ent_i
+    lda #20
+    sta invuln
+    lda #SFX_ATTACK
+    jsr play_sfx
+    ldx ent_i
+    dec e_hp,x
+    bne @ram_hurt
+    lda #0
+    sta e_alive,x
+    lda e_xlo,x
+    sta tmp
+    lda e_y,x
+    sta tmp+1
+    jsr spawn_vfx
+    inc kill_cnt
+    ldx #2
+    jsr add_score
+    rts
+@ram_hurt:
+    lda #10
+    sta e_flash,x
+    lda e_xlo,x
+    cmp px_lo
+    bcc @rkb_l
+    clc
+    adc #6
+    cmp #224
+    bcs @rkb_sc
+    sta e_xlo,x
+    jmp @rkb_sc
+@rkb_l:
+    sec
+    sbc #6
+    cmp #16
+    bcc @rkb_sc
+    sta e_xlo,x
+@rkb_sc:
+    ldx #2
+    jmp add_score
+.endif
 
 hurt_player:
     dec lives
@@ -3409,6 +3549,13 @@ draw_sprites:
     sta tmp
     lda py
     sta tmp+1
+.ifdef VEHICLE
+    lda in_car
+    beq @foot_spr
+    ldy #SPR_VEHICLE
+    jmp @sel
+@foot_spr:
+.endif
     ldy #SPR_PLAYER
     lda moving
     beq @sel
@@ -3466,6 +3613,23 @@ draw_sprites:
     adc #4
     sta oam_i
 @drop:
+.ifdef VEHICLE
+    lda in_car
+    bne @real_drop
+    lda car_room
+    cmp room
+    bne @real_drop
+    lda car_x
+    sta tmp
+    lda car_y
+    sta tmp+1
+    lda #SPR_VEHICLE
+    sta tmp+2
+    lda #0
+    sta tmp+3
+    jsr draw16
+@real_drop:
+.endif
     lda drop_alive
     beq @fireballs
     lda drop_room

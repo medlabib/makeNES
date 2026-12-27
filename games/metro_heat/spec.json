@@ -1,0 +1,182 @@
+{
+  "title": "METRO HEAT",
+  "genre": "top-down",
+  "theme": "citadel",
+  "room_cols": 2,
+  "story_line": "JACK CARS. DODGE THE HEAT.",
+  "npc_text": "PAYPHONE: GRAB KEY. DRIVE!",
+  "ending_text": "ESCAPED INTO THE NIGHT!",
+  "player": {
+    "sprite": "knight",
+    "abilities": [
+      "move4",
+      "attack",
+      "interact"
+    ]
+  },
+  "enemies": [
+    "slime",
+    "ghost"
+  ],
+  "collectibles": [
+    "coin"
+  ],
+  "levels": 3,
+  "screens": 4,
+  "mapper": "mmc3",
+  "mirroring": "horizontal",
+  "seed": 1997,
+  "tile_budget": 256,
+  "sprite_budget": 64,
+  "mt_palettes": [
+    0,
+    1,
+    3,
+    2,
+    3,
+    2,
+    2,
+    2,
+    2,
+    0,
+    2,
+    0,
+    2
+  ],
+  "rules": {
+    "difficulty": "normal",
+    "lives": 5,
+    "speed_preset": "normal"
+  },
+  "mechanics": {
+    "ability": "vehicle",
+    "interaction": "heal_on_pickup",
+    "objective": "defeat_boss",
+    "animation": {
+      "player_ticks": 4,
+      "enemy_ticks": 8
+    },
+    "boss_phases": [
+      {
+        "hp": 6,
+        "attack_ticks": 56
+      },
+      {
+        "hp": 4,
+        "attack_ticks": 28
+      },
+      {
+        "hp": 2,
+        "attack_ticks": 14
+      }
+    ]
+  },
+  "stage_overrides": [
+    {
+      "song": "main",
+      "palette": {
+        "backdrop": 15,
+        "bg": [
+          [48, 16, 0],
+          [39, 23, 7],
+          [48, 40, 22],
+          [48, 44, 17]
+        ],
+        "sprites": [
+          [48, 22, 6],
+          [48, 33, 17],
+          [48, 22, 15],
+          [48, 39, 18]
+        ]
+      }
+    },
+    {
+      "song": "alt",
+      "enemy_behavior": "wisp",
+      "palette": {
+        "backdrop": 15,
+        "bg": [
+          [48, 0, 12],
+          [36, 20, 4],
+          [56, 39, 22],
+          [48, 43, 27]
+        ],
+        "sprites": [
+          [48, 22, 6],
+          [48, 33, 17],
+          [48, 22, 15],
+          [48, 44, 18]
+        ]
+      }
+    },
+    {
+      "song": "boss",
+      "enemy_behavior": "guard",
+      "palette": {
+        "backdrop": 15,
+        "bg": [
+          [48, 16, 7],
+          [38, 22, 6],
+          [48, 40, 23],
+          [48, 34, 18]
+        ],
+        "sprites": [
+          [48, 22, 6],
+          [48, 44, 17],
+          [48, 22, 15],
+          [48, 33, 21]
+        ]
+      }
+    }
+  ],
+  "dialogues": [
+    {
+      "room": 0,
+      "flag_set": 0,
+      "text": "RING! FIXER: PRESS B BY THE RED CAR TO DRIVE. RAM COPS!"
+    },
+    {
+      "room": 0,
+      "flag_req": 0,
+      "text": "FIXER: GRAB THE KEYCARD, BUST THE ROADBLOCK, HIT THE H!"
+    }
+  ],
+  "cutscenes": [
+    {
+      "after_level": 0,
+      "speaker": "DISPATCH",
+      "song": 0,
+      "text": "ALL UNITS! RUNNER SPOTTED IN HARBOR CITY. HOLD THE LINE!"
+    },
+    {
+      "after_level": 1,
+      "speaker": "FIXER",
+      "song": 1,
+      "text": "HEAT LEVEL 3! CHOPPERS OVER NEON CHINATOWN. KEEP MOVING!"
+    },
+    {
+      "after_level": 2,
+      "speaker": "DISPATCH",
+      "song": 2,
+      "flag_set": 1,
+      "text": "HEAT LEVEL 5! PORT LOCKDOWN! DEPLOY THE SWAT APC NOW!"
+    },
+    {
+      "after_level": 3,
+      "speaker": "FIXER",
+      "song": 0,
+      "text": "SWAT APC WRECKED! CHOPPER IS AIRBORNE. METRO IS YOURS!"
+    }
+  ],
+  "endings": [
+    {
+      "min_score_thousands": 3,
+      "flag_req": 1,
+      "text": "KINGPIN OF METRO CITY!"
+    },
+    {
+      "min_score_thousands": 0,
+      "text": "ESCAPED INTO THE NIGHT!"
+    }
+  ]
+}

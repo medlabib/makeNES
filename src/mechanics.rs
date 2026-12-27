@@ -9,6 +9,7 @@ pub enum Ability {
     AirJump,
     WideSlash,
     StartShield,
+    Vehicle,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,7 +98,7 @@ impl Mechanics {
         if let Some(a) = self.ability {
             let expected = match a {
                 AirJump => "platformer",
-                WideSlash => "top-down",
+                WideSlash | Vehicle => "top-down",
                 StartShield => "shmup",
             };
             require(genre == expected, "ability", genre)?;
@@ -233,8 +234,12 @@ impl Mechanics {
     }
 
     pub fn extra_zp_bytes(&self) -> u8 {
-        u8::from(self.ability == Some(Ability::AirJump))
-            + u8::from(matches!(self.objective, Some(Objective::Collect(_))))
+        let ability_zp = match self.ability {
+            Some(Ability::AirJump) => 1,
+            Some(Ability::Vehicle) => 4,
+            _ => 0,
+        };
+        ability_zp + u8::from(matches!(self.objective, Some(Objective::Collect(_))))
     }
 
     /// Segment totals include all linked engine code and tables, including mechanics.
@@ -253,6 +258,7 @@ impl Mechanics {
             Some(Ability::AirJump) => out.push_str("AIR_JUMP = 1\n"),
             Some(Ability::WideSlash) => out.push_str("WIDE_SLASH = 1\n"),
             Some(Ability::StartShield) => out.push_str("START_SHIELD = 1\n"),
+            Some(Ability::Vehicle) => out.push_str("VEHICLE = 1\n"),
             None => {}
         }
         match self.interaction {

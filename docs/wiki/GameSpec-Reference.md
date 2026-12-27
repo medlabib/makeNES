@@ -124,7 +124,7 @@ cargo run -q -- build --spec examples/sky-steps.json --levels examples/sky-steps
 | Genre | `ability` | `enemy_behavior` | `interaction` | `objective` |
 |---|---|---|---|---|
 | platformer | `"air_jump"` | `"flyer"`, `"jumper"` | `"heal_on_pickup"` | `{"collect":2}`, `"defeat_boss"` |
-| top-down | `"wide_slash"` | `"wisp"`, `"guard"` | `"heal_on_pickup"` | `{"collect":2}`, `"defeat_boss"` |
+| top-down | `"wide_slash"`, `"vehicle"` | `"wisp"`, `"guard"` | `"heal_on_pickup"` | `{"collect":2}`, `"defeat_boss"` |
 | shmup | `"start_shield"` | `"diver"`, `"cruiser"` | `"drop_on_kill"` | `"defeat_boss"` |
 | racing | — | — | `{"boost_frames":50}` | — |
 | pseudo3d | — | — | `"traffic_stop"` | — |
@@ -132,7 +132,7 @@ cargo run -q -- build --spec examples/sky-steps.json --levels examples/sky-steps
 | basketball | — | — | `{"contest_radius":24}` | — |
 | fighting | — | — | — | `{"round_wins":3}` |
 
-- `air_jump` grants one extra jump per landing on a fresh A press. The platformer linter estimates reach with the extra jump. `wide_slash` expands the hit test around the slash from 18 to 26 pixels on each axis. `start_shield` grants one shield at stage start.
+- `air_jump` grants one extra jump per landing on a fresh A press. The platformer linter estimates reach with the extra jump. `wide_slash` expands the hit test around the slash from 18 to 26 pixels on each axis. `vehicle` spawns a parked getaway car (drawn from frame 3 of `player.png` at `$9C`) in `top-down`: press B near the car to enter (faster speed, ram non-boss enemies) and B again to exit on foot, leaving the car parked in that room. `start_shield` grants one shield at stage start.
 - Behavior choices map ordinary `E` spawns to the engine's flying or heavy enemy. Explicit `F`, `J`, `G` and `M` keep their original behavior.
 - An ordinary `o` pickup restores one HP up to initial HP in platformers or one life up to five (or initial lives when higher) in dungeons. `drop_on_kill` requests a power-up on every kill if the single drop slot is free.
 - Boost duration accepts 1–90 ticks. Traffic collisions set road speed to zero. Tackle and shot contest distances use inclusive pixels on both axes, 4–20 for tackles and 4–32 for contests. Fighting matches end at 1–3 round wins.

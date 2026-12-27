@@ -1046,7 +1046,8 @@
               "enum": [
                 "air_jump",
                 "wide_slash",
-                "start_shield"
+                "start_shield",
+                "vehicle"
               ]
             },
             "enemy_behavior": {
