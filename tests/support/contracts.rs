@@ -152,6 +152,19 @@ fn build_contract_reports_inspectable_diagnostics_and_debug_failures() {
     assert_eq!(payload["level_source"], "authored");
     assert_eq!(payload["level_widths"],json!([16]));
     assert_eq!(payload["authoring_notes"].as_array().unwrap().len(),5);
+    // Even without --validate the CLI must surface lint warnings.
+    let mut blocked = "P.....#.......X.\n".to_string();
+    for _ in 0..13 {
+        blocked.push_str("......#.........\n");
+    }
+    blocked.push_str("################\n");
+    let level_path = dir.join("blocked.txt");
+    let rom_path = dir.join("cli.nes");
+    fs::write(&level_path,blocked).unwrap();
+    assert!(cli::run_args(&os(&[
+        "makenes","build","--idea","cat","--levels",level_path.to_str().unwrap(),
+        "-o",rom_path.to_str().unwrap(),
+    ])).unwrap());
     let mut road = spec::plan("pseudo3d racing",Some(1));
     road.genre = "pseudo3d".into();
     road.mapper = "mmc3".into();

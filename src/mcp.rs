@@ -477,11 +477,10 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
             if dbg_path == out_path {
                 return err_text("ROM and debug output paths must differ".into());
             }
-            if let Some(fields) = args.as_object() {
-                for key in fields.keys() {
-                    if !["output", "spec", "idea", "assets", "levels", "music"].contains(&key.as_str()) {
-                        return err_text(format!("unknown build field '{key}'"));
-                    }
+            // The required string-valued output above guarantees an object.
+            for key in args.as_object().unwrap().keys() {
+                if !["output", "spec", "idea", "assets", "levels", "music"].contains(&key.as_str()) {
+                    return err_text(format!("unknown build field '{key}'"));
                 }
             }
             for key in ["assets", "levels", "music"] {
