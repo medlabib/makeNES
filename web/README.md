@@ -23,6 +23,10 @@ The bundled `tetanes-core` 1.0.0 WebAssembly core (`nes-emulator.js` + `nes-emul
 
 [`showcase.html`](showcase.html) is a static companion to the playable cartridge shelf. Pages copies the existing game screenshots into `showcase/`, builds the ROM collection from source, then renders the static gallery from that exact manifest using `scripts/build_showcase_page.py`. New cartridges appear automatically; a missing screenshot has a text fallback. The gallery links each game to the native player, its source and the downloadable ROM; it does not claim that the live Pages build is campaign-verified.
 
+## Gemini prompt launcher
+
+[`gemini.html`](gemini.html) is a static helper linked from the **Try it on Gemini** badges in `README.md` and `docs/wiki/AI-Agents.md`. Because `gemini.google.com/app` ignores URL prompt parameters, the launcher pre-loads the makeNES starter prompt (with optional genre presets and `?q=`/`?prompt=` query overrides), lets users copy and open Gemini in one click, or opens Google AI Studio with the prompt pre-filled via URL.
+
 ## Local Preview
 
 ```bash

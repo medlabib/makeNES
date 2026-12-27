@@ -14,7 +14,7 @@ Open the repository in your coding agent to use its instructions and MCP configu
   <a href="https://grok.com/?q=Help%20me%20design%20and%20build%20a%20playable%20NES%20game%20using%20https%3A%2F%2Fgithub.com%2Fmedlabib%2FmakeNES%20%28Rust%20CLI%3A%20makenes%2C%20MCP%20server%20%2B%206502%20engines%20for%20platformer%2C%20top-down%2C%20shmup%2C%20racing%2C%20fighting%2C%20pseudo3d%2C%20football%2C%20and%20basketball%29.%20Ask%20me%20for%20a%20genre%2C%20theme%2C%20and%20hero%20idea%2C%20then%20generate%20the%20GameSpec%20JSON%2C%20ASCII%20levels%2C%20and%20custom%20NES%20pixel%20art.%20If%20I%20want%20to%20play%20directly%20in%20the%20browser%2C%20load%20the%20ROM%20in%20web%2F%20%28or%20https%3A%2F%2Fmedlabib.github.io%2FmakeNES%2F%3From%3D%3Curl%3E%29%20%E2%80%94%20nrom%2C%20uxrom%2C%20mmc3%2C%20and%20unrom512%20%28Mapper%2030%20%2F%20NES%202.0%29%20are%20all%20supported.">
     <img src="https://img.shields.io/badge/Try%20it%20on-Grok-000000?style=for-the-badge&logo=x&logoColor=white" alt="Try it on Grok" />
   </a>
-  <a href="https://gemini.google.com/app">
+  <a href="https://medlabib.github.io/makeNES/gemini.html">
     <img src="https://img.shields.io/badge/Try%20it%20on-Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Try it on Gemini" />
   </a>
 </p>
