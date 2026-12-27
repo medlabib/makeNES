@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Verify all three Crypt of Embers stages, room transitions, the Crypt Lord fight and the victory ending using only controller input in Mesen.
 - Keep up to eight top-down enemies across rooms, including the final boss in Crypt of Embers. Lint and reject stages that exceed the runtime table.
 - Allow either team to win at a configured `rules.match_points` target and show the target and attacking side in the sports HUD.
 - Accept inline replays for MCP validation and preview. Expose read-only frame samples in the CLI, Markdown reports and MCP validation results.

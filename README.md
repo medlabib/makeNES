@@ -66,7 +66,7 @@ In basketball and football, press **Select** on the title screen to choose 1P or
 - **Basketball** — Move with the D-pad, pass with B, and hold then release A to shoot. On defense, switch guards with B and stay within 16 pixels of the shooter on both axes to contest a jump shot. Dunks bypass the contest. Possession changes after a shot or shot-clock violation. First to 10 wins by default.
 - **Football** — Snap with A or B, run with the D-pad, hold A to sprint, and tap B as quarterback to pass. On defense, steer the lead defender into the carrier. Touchdowns and turnovers on downs switch possession. First to 14 wins by default.
 
-Each sports showcase includes a short `replay.json` for previews and a `campaign.json` for verifying all three stages, cutscenes and the ending in Mesen.
+Crypt of Embers, Gridiron Blitz and Hoop Dynasty each include a short `replay.json` for previews and a controller-only `campaign.json` for verifying all three stages and the ending in Mesen. The dungeon replay takes the south and east passages, then defeats the Crypt Lord with the sword. The sports replays check both inter-stage cutscenes.
 
 <table>
   <tr>
