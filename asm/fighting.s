@@ -945,8 +945,13 @@ start_round:
     sta inp_buf_p2,x
     dex
     bpl @ci
+.ifdef STAGE_SONGS
+    ldx level
+    lda LVL_SONG,x
+.else
     lda level
     and #$01
+.endif
     sta cur_song
     lda #0
     sta mus_idx
@@ -2323,3 +2328,4 @@ CHR_DATA:
 .segment "CHARS"
     .incbin "chr.bin"
 .endif
+

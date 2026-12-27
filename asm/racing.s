@@ -831,8 +831,13 @@ start_level:
     lda #0
     sta race_spd
     ; Alternate between songs 0 and 1 per track
+.ifdef STAGE_SONGS
+    ldx level
+    lda LVL_SONG,x
+.else
     lda level
     and #$01
+.endif
     sta cur_song
     lda #0
     sta mus_idx
@@ -1794,3 +1799,4 @@ CHR_DATA:
 .segment "CHARS"
     .incbin "chr.bin"
 .endif
+

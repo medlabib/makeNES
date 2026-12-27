@@ -720,6 +720,10 @@ start_level:
     sta mus_idx
     sta mus_t
     sta jingle_mode
+.ifdef STAGE_SONGS
+    ldx level
+    lda LVL_SONG,x
+.else
     lda level
     cmp #2
     bcc @s0
@@ -728,6 +732,7 @@ start_level:
 @s0:
     lda #0
 @ss:
+.endif
     sta cur_song
     lda #ST_PLAY
     sta state
@@ -2043,3 +2048,4 @@ CHR_DATA:
 .segment "CHARS"
     .incbin "chr.bin"
 .endif
+

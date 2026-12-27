@@ -53,7 +53,7 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 | `--idea <TEXT>` / `--spec <PATH>` | Mutually exclusive game source |
 | `--assets <PATH>` | Single PNG or directory (`player.png`, `enemy.png`, `flyer.png`, `boss.png`, `item.png`, `tiles.png`, `title.png`, `ending.png`) |
 | `--levels <PATH>` | ASCII `.txt` or `.json` levels file |
-| `--music <PATH>` | Optional `MusicSpec` JSON soundtrack (3 songs x 64 steps + jingles) |
+| `--music <PATH>` | Optional `MusicSpec` JSON soundtrack (3 songs x 64 compiled steps + jingles; input tracks may contain 8, 16, 32 or 64 steps) |
 | `--replay <PATH>` | Optional deterministic Mesen 2 input replay JSON (`emu_replay`) |
 | `-o, --output <PATH>` | Output ROM path (default: `out.nes`) |
 | `--dbg <PATH>` | Custom `.dbg` output path |
@@ -211,3 +211,4 @@ cargo run -- level --spec game.json --lint levels.txt
 ## `mcp`
 
 Run the sandboxed JSON-RPC 2.0 MCP server over stdio. See [MCP Server](MCP-Server.md).
+

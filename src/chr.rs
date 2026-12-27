@@ -152,7 +152,7 @@ pub fn build_level_palettes(
         let theme = art::find(art::THEMES, t_name, |t| t.name)
             .ok_or_else(|| format!("unknown theme '{t_name}'"))?;
         let b = theme.backdrop;
-        let pal: [u8; 32] = [
+        let mut pal: [u8; 32] = [
             // BG0..BG3
             b, theme.terrain[0], theme.terrain[1], theme.terrain[2],
             b, theme.brick[0], theme.brick[1], theme.brick[2],
@@ -164,6 +164,9 @@ pub fn build_level_palettes(
             b, 0x30, 0x16, 0x0F,
             b, f_col[0], f_col[1], f_col[2],
         ];
+        if let Some(custom) = spec.stage_overrides.get(i).and_then(|stage| stage.palette.as_ref()) {
+            pal = custom.bytes();
+        }
         check_palette(&pal)?;
         out.push(pal);
     }
@@ -638,3 +641,4 @@ pub fn build_mmc3_chr_rom(base: &ChrData) -> Result<Vec<u8>, String> {
     out.extend_from_slice(&bank1);
     Ok(out)
 }
+

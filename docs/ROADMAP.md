@@ -59,6 +59,16 @@ See the [GameSpec contract](wiki/GameSpec-Reference.md#machine-readable-contract
 
 See [replay verification](wiki/CLI-Reference.md#whole-replay-hardware-evidence), the [replay schema](replay.schema.json), and [runtime regressions](../tests/support/runtime.rs). The observations are from the pinned Mesen emulator, not exhaustive instruction analysis or proof on a console.
 
+## P7 — Stage-level creative direction
+
+- Introduce opt-in [stage overrides](wiki/GameSpec-Reference.md#stage-level-creative-direction) for native NES palette banks, soundtrack selection and ordinary enemy behavior. Missing entries retain the existing theme, genre soundtrack policy and global mechanics. Explicit enemy markers and boss music keep precedence.
+- Compile 8-, 16-, 32- and 64-step authored music tracks to the same 64-byte native tables. Permit independently repeating patterns per channel without a larger music driver or new playback costs.
+- Validate stage bounds against the actual built campaign, enforce legal palette bytes and genre compatibility, and use the same resolved spawns for CLI/MCP level lint. Audit reports stage palette and soundtrack data costs.
+- Preserve the existing ROMs and resource limits. Verify optional configuration in all engine templates and a real two-stage controller replay, including selected palette tables, song cues, enemy types and P6 hardware budgets.
+
+See the [GameSpec schema](game-spec.schema.json), [music schema](music.schema.json) and [creative regressions](../tests/support/creative.rs). No new genre, arbitrary scripting, third-party model, or runtime asset loading is required.
+
 ## Evidence required for completion
 
 Every change must retain the project's existing test and coverage gates. A new engine capability needs a focused behavior test. A showcase is campaign-complete only with a repeatable controller replay reaching its actual victory ending, not merely a passed boot or movement check. Physical hardware claims require console evidence.
+

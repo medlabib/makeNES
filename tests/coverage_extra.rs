@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod contracts;
 #[path = "support/runtime.rs"]
 mod runtime;
+#[path = "support/creative.rs"]
+mod creative;
 
 static EX_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -2543,3 +2545,4 @@ mod iteration;
 
 #[path = "support/expansion.rs"]
 mod expansion;
+

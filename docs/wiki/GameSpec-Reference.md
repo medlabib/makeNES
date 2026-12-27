@@ -58,6 +58,7 @@ For example, `rules.jump_power` on a racing spec is now an error, not a no-op. I
 | `genre` | `string` | `"platformer"`, `"top-down"`, `"shmup"`, `"racing"`, `"fighting"`, `"pseudo3d"`, `"football"`, `"basketball"` |
 | `theme` | `string` | `"grass"`, `"cave"`, `"snow"`, `"night"`, `"space"`, `"castle"`, `"twilight"`, `"citadel"` |
 | `level_themes` | `string[]` | Optional per-level theme overrides across all engines via `LVL_PAL_LO/HI` |
+| `stage_overrides` | `StageOverride[]` (0..=16) | Optional [stage-level creative direction](#stage-level-creative-direction): palette, song and enemy behavior |
 | `mt_palettes` | `u8[]` (10..=13) | Optional BG palette bank (`0..=3`) per metatile slot `0..=12` |
 | `story_line` | `string` | Optional 1..=28 char font-safe hook shown on title screen |
 | `npc_text` | `string` | Optional 1..=28 char fallback line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
@@ -81,6 +82,33 @@ For example, `rules.jump_power` on a racing spec is now an error, not a no-op. I
 | `sprite_budget` | `u8` | Peak visible OAM entries measured during emulator validation (`1..=64`, default `64`) |
 
 `player.abilities` is descriptive metadata for the agent. The selected engine, `rules` and `mechanics` determine the actual moves. The first `enemies` entry selects basic enemy artwork and the first `collectibles` entry selects item artwork. Level symbols place enemies. An optional behavior changes ordinary `E` spawns.
+
+## Stage-level creative direction
+
+Use the optional ordered `stage_overrides` array to make stages feel distinct without changing the engine, art slots or mapper. Index 0 is the first stage; `{}` inherits everything. Omitted trailing entries inherit too. The array must fit the actual compiled campaign (including authored level files), and has at most 16 entries. Audit without a level file uses `GameSpec.levels`.
+
+```json
+{
+  "stage_overrides": [
+    {},
+    {
+      "palette": {
+        "backdrop": 15,
+        "bg": [[9,25,41], [6,22,38], [8,24,40], [1,17,33]],
+        "sprites": [[16,32,48], [6,22,38], [48,22,15], [2,18,34]]
+      },
+      "song": "alt",
+      "enemy_behavior": "flyer"
+    }
+  ]
+}
+```
+
+- **Palette:** each of the four background and four sprite banks has exactly three NES color indices (decimal 0–63 except 13 / `$0D`). The shared backdrop fills the mirrored universal-color slots. Bank order is BG0–BG3 and SPR0–SPR3. This replaces the selected stage's theme and PNG-derived palette colors, not the CHR pixels or metatile attributes. Maintain the intended color-index roles, including HUD, title and ending artwork. The first stage's palette is also used at boot.
+- **Song:** select `main`, `alt`, or `boss` from the embedded or default MusicSpec. If omitted, the genre's original stage song selection is unchanged. Automatic boss encounters override this cue; top-down room changes return to the stage cue outside the boss room. The optional lookup table adds one ROM byte per compiled stage and no RAM or NMI work.
+- **Enemy behavior:** replace the global ordinary `E` spawn behavior for that stage. Platformer: `flyer` or `jumper`; top-down: `wisp` or `guard`; shmup: `diver` or `cruiser`. Other genres reject this field. Explicit `F`, `J`, `G`, `M` tags retain their native meaning where supported. Leave the global behavior unset to keep ordinary E spawns on stages with no override. No new entity slots are allocated. Lint with the same spec as build.
+
+The music compiler also accepts independent 8-, 16-, 32- and 64-step `lead`, `harm`, `bass` and `drum` arrays. It repeats shorter patterns up to exactly 64 steps; the tempo, note and drum token rules and native APU driver are unchanged. This is source-level reuse, not an increase in song memory or a new music format. See the [music schema](../music.schema.json).
 
 ## Native mechanics
 
@@ -135,3 +163,4 @@ For a short football game decided by two six-point touchdowns, use `"rules": {"t
 ### UxROM cartridge choice
 
 Select `mapper: "uxrom"` or pass `--mapper uxrom` for an explicit classic UNROM-style board target. It holds up to 16 stages with fixed 128 KiB PRG, 8 KiB CHR-RAM and header-selected mirroring. It supports seven genres including sports (without MMC3-only DMC samples, CHR swaps or battery saves). Pseudo3d still requires MMC3. The planner recognizes `uxrom`, `mapper2` and `mapper 2`; existing automatic mapper selection is unchanged.
+

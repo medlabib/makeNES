@@ -1507,8 +1507,13 @@ start_level:
     sta sfx_noise_t
     sta p1_env
     sta p2_env
+.ifdef STAGE_SONGS
+    ldx level
+    lda LVL_SONG,x
+.else
     lda level
     and #1
+.endif
     sta cur_song
     lda #1
     sta mus_t
@@ -1980,8 +1985,13 @@ enter_room:
     lda #0
     sta eb_alive
     sta eb_alive+1
+.ifdef STAGE_SONGS
+    ldx level
+    lda LVL_SONG,x
+.else
     lda level
     and #1
+.endif
     sta cur_song
     ldx boss_idx
     cpx #$FF
@@ -3679,3 +3689,4 @@ CHR_DATA:
 .segment "CHARS"
     .incbin "chr.bin"
 .endif
+

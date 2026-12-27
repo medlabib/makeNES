@@ -14,6 +14,7 @@ pub mod png_import;
 pub mod preview;
 pub mod rules;
 pub mod spec;
+pub mod stage;
 pub mod story;
 pub mod validate;
 
@@ -119,3 +120,4 @@ pub fn read_bytes_bounded(path: &std::path::Path, max_bytes: u64) -> Result<Vec<
     }
     Ok(buf)
 }
+

@@ -1,4 +1,4 @@
-//! Data-driven NES 2A03 APU music compiler: 64-step A/B songs, drum patterns, and jingles.
+//! Data-driven NES 2A03 APU music compiler: 8/16/32/64-step patterns, 64-step songs and jingles.
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 
@@ -97,15 +97,14 @@ pub fn parse_drum(tok: &str) -> Result<u8, String> {
 }
 
 fn compile_track(tokens: &[String], label: &str, parse_fn: fn(&str) -> Result<u8, String>) -> Result<[u8; 64], String> {
-    if tokens.len() != 32 && tokens.len() != 64 {
-        return Err(format!("music track '{label}' must have 32 or 64 steps, got {}", tokens.len()));
+    if !matches!(tokens.len(), 8 | 16 | 32 | 64) {
+        return Err(format!("music track '{label}' must have 8, 16, 32 or 64 steps, got {}", tokens.len()));
     }
     let mut out = [0u8; 64];
     for (i, tok) in tokens.iter().enumerate() {
         let v = parse_fn(tok).map_err(|e| format!("music track '{label}' step {}: {e}", i + 1))?;
-        out[i] = v;
-        if tokens.len() == 32 {
-            out[i + 32] = v;
+        for step in (i..64).step_by(tokens.len()) {
+            out[step] = v;
         }
     }
     Ok(out)
@@ -478,3 +477,4 @@ pub fn emit_music_inc(spec: &MusicSpec, genre: &str) -> Result<String, String> {
     fmt_bytes(&mut s, "JINGLE_1UP", &cm.oneup_jingle);
     Ok(s)
 }
+

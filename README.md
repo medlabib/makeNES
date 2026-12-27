@@ -152,6 +152,7 @@ These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for c
 
 ## What's Included
 
+- [Stage-level creative direction](docs/wiki/GameSpec-Reference.md#stage-level-creative-direction): independently author native palettes, soundtrack cues and ordinary enemy behaviors per stage; use compact repeating track patterns without changing native music playback.
 - [Agent iteration tools](docs/wiki/MCP-Server.md#iterate-on-an-authored-game) preflight assets and music, inspect linked resources and symbols, and run deterministic replays with exact-frame screenshots and structured observations.
 
 - [GameSpec mechanics](docs/wiki/GameSpec-Reference.md#native-mechanics) compile optional abilities, behaviors, interactions, objectives, animation timing and boss phases into the existing engines. Try [Sky Steps](examples/sky-steps.json) with [its map](examples/sky-steps.txt).
@@ -275,3 +276,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT
 ## License
 
 Licensed under the [MIT License](LICENSE) © 2026 [medlabib](https://github.com/medlabib).
+

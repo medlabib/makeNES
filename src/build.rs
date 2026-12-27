@@ -275,6 +275,9 @@ fn emit_data_inc(
         }
     }
     let n = levels.len();
+    if let Some(songs) = crate::stage::song_table(&spec.stage_overrides, &spec.genre, n) {
+        format_u8_table(&mut s, "LVL_SONG", &songs);
+    }
     let cols: Vec<u8> = levels.iter().map(|l| l.cols() as u8).collect();
     let maxcam_lo: Vec<u8> = levels.iter().map(|l| (((l.cols().saturating_sub(16)) * 16) & 0xFF) as u8).collect();
     let maxcam_hi: Vec<u8> = levels.iter().map(|l| ((((l.cols().saturating_sub(16)) * 16) >> 8) & 0xFF) as u8).collect();
@@ -355,7 +358,7 @@ pub fn build_rom_with_tools(
     spec.validate()?;
 
     let level_source = if custom_levels.is_some() { "authored" } else { "generated" };
-    let levels = match custom_levels {
+    let mut levels = match custom_levels {
         Some(ls) => {
             if ls.is_empty() || ls.len() > 16 {
                 return Err(format!("custom levels count must be 1..=16, got {}", ls.len()));
@@ -382,6 +385,7 @@ pub fn build_rom_with_tools(
             .collect(),
     };
 
+    crate::stage::apply_enemy_overrides(&spec.stage_overrides, &mut levels)?;
     let issues = crate::level::lint_campaign(
         &levels, &spec.genre, spec.room_cols, spec.rules.as_ref(), spec.mechanics.as_ref(),
     );
@@ -484,6 +488,9 @@ pub fn build_rom_with_tools(
         }
         if spec.genre == "top-down" {
             let _ = writeln!(config_inc, "MAX_ENT = {}", crate::level::TD_MAX_ENTITIES);
+        }
+        if spec.stage_overrides.iter().any(|stage| stage.song.is_some()) {
+            config_inc.push_str("STAGE_SONGS = 1\n");
         }
         config_inc.push_str(&crate::rules::emit_rules_config(spec));
         if let Some(m) = &spec.mechanics {
@@ -606,3 +613,4 @@ pub fn sha256_hex(data: &[u8]) -> String {
     }
     out
 }
+

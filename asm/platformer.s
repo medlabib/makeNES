@@ -1796,8 +1796,13 @@ start_level:
     sta fade_dirty
     lda #$FF
     sta boss_idx
+.ifdef STAGE_SONGS
+    ldx level
+    lda LVL_SONG,x
+.else
     lda level
     and #1
+.endif
     sta cur_song
     lda #0
     sta px_sub
@@ -4555,3 +4560,4 @@ CHR_DATA:
 .segment "CHARS"
     .incbin "chr.bin"
 .endif
+

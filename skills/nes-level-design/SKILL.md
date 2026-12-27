@@ -35,6 +35,7 @@ Keep `"mt_palettes"[0] = 3` in custom `spec.json` files so backdrop tiles use th
 - Campaign pacing: `generate_campaign_level` upgrades an overhead brick to a `?` reward block, places a mid-stage checkpoint (`C`) on supported ground (`cols >= 48`), adds flyers (`F`), and spawns a boss (`G`) near the end of the final stage.
 - Enemy placement: ground walkers (`E`) need solid or platform support below (they reverse at ledges and walls). Place flyers (`F`) in mid-air bands (`row 5..=10`) with headroom to stomp or duck under.
 - Sightlines and reward arcs: trace jump arcs over pits with collectibles (`o`) and mark optional bonus ledges (`=`). Only place `b` ground decor over solid support.
+- Stage enemy defaults: `stage_overrides[i].enemy_behavior` changes ordinary `E` spawns only; explicit enemy and boss tags keep their behavior. Lint with `makenes level --spec spec.json --lint levels.txt` to check the same resolved spawns as build.
 - Biome progression: pair growing level widths (`64 -> 80 -> 96` cols) with `level_themes` (`castle`, `twilight`, `cave`, `snow`, `citadel`).
 
 ## 4. Top-Down Dungeon Rules (`lint_topdown_with_rooms` Checked)
@@ -52,3 +53,4 @@ Keep `"mt_palettes"[0] = 3` in custom `spec.json` files so backdrop tiles use th
 - `football`: linter checks `missing_endzone` (`Z`/`X`).
 - `basketball`: linter checks `missing_hoop` (`H`/`X`).
 - Run `makenes build ... --validate` so reachability, CRT checks, scanline sprite limits (`<= 8`), and black-box visual checks pass.
+

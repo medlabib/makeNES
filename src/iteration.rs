@@ -27,11 +27,14 @@ pub fn segment_sizes(dbg: &str) -> BTreeMap<String, usize> {
 /// Validate exactly the CHR and music compiler inputs without invoking an assembler.
 pub fn audit(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<Value, String> {
     spec.validate()?;
+    crate::stage::validate_count(&spec.stage_overrides, usize::from(spec.levels))?;
     let chr = chr::build_chr(spec, overrides)?;
     let palettes = chr::build_level_palettes(spec, overrides, spec.levels as usize)?;
     let music = spec.music.clone().unwrap_or_else(|| music::default_music_for_genre(&spec.genre));
     let compiled = music::compile_music(&music, &spec.genre)?;
-    let music_bytes = 2 * music::NOTE_NAMES.len() + 2 + 3 + 24 + 3 * 4 * 64
+    let stage_songs = crate::stage::song_table(&spec.stage_overrides, &spec.genre, usize::from(spec.levels));
+    let stage_song_bytes = stage_songs.as_ref().map_or(0, Vec::len);
+    let music_bytes = stage_song_bytes + 2 * music::NOTE_NAMES.len() + 2 + 3 + 24 + 3 * 4 * 64
         + compiled.win_jingle.len() + compiled.die_jingle.len() + compiled.oneup_jingle.len();
     Ok(json!({
         "passed": true,
@@ -46,7 +49,9 @@ pub fn audit(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<Valu
             "songs": compiled.songs.len(),
             "steps_per_track": 64,
             "tempos": compiled.songs.map(|song| song.tempo),
-            "table_bytes": music_bytes
+            "table_bytes": music_bytes,
+            "stage_song_table_bytes": stage_song_bytes,
+            "stage_songs": stage_songs
         }
     }))
 }
@@ -84,3 +89,4 @@ pub fn inspect(rom: &[u8], dbg: &str, prefix: &str, offset: usize, limit: usize)
         "next_offset": (next_offset < matching.len()).then_some(next_offset)
     }))
 }
+

@@ -41,7 +41,9 @@ python3 skills/nes-music/scripts/compose_nes.py --json --preset top-down --tempo
 
 ## 3. Data-Driven `MusicSpec` JSON (`--music`)
 
-All 8 engines support 3 songs x 64 steps (`main`, optional `alt`, optional `boss` with A/B sections; 32-step tracks auto-tile to 64 steps), `tempo` (`3..=24` frames/step), `win_jingle`/`die_jingle` (`1..=16` notes), software decay envelopes (`ENV_LEAD`/`ENV_HARM`), and a built-in `JINGLE_1UP`. Pass `--music music.json` on the CLI, `"music": "music.json"` over MCP, or embed `"music": { ... }` inside `spec.json`.
+All 8 engines support 3 songs x 64 steps (`main`, optional `alt`, optional `boss` with A/B sections; 8-, 16- and 32-step tracks auto-tile independently to 64 steps), `tempo` (`3..=24` frames/step), `win_jingle`/`die_jingle` (`1..=16` notes), software decay envelopes (`ENV_LEAD`/`ENV_HARM`), and a built-in `JINGLE_1UP`. Pass `--music music.json` on the CLI, `"music": "music.json"` over MCP, or embed `"music": { ... }` inside `spec.json`.
+
+In GameSpec, use `stage_overrides[i].song` to choose main, alt or boss for individual stages; omitted cues preserve the existing genre selection and automatic boss encounters still override the cue. Compact patterns are expanded by the Rust compiler; when using the standalone helper, keep its documented 32/64-step workflow. Check both the cue and the APU activity in a replay.
 
 ## 4. Genre Composition Recipes
 
@@ -56,3 +58,4 @@ All 8 engines support 3 songs x 64 steps (`main`, optional `alt`, optional `boss
 3. Duck instead of clobbering: skip BGM writes to Pulse 1/2 or Noise while its `sfx_*_t > 0`; decrement all duck timers once per frame inside `update_audio`.
 4. Loop length: keep compiled `SONG_*_LEAD`, `HARM`, `BASS`, and `DRUM` tables 64 bytes each (masked with `and #$3F`). Terminate jingles with `$FF`.
 5. Check in Mesen 2: after editing `asm/*.s` or `music.json`, confirm `emu_audio` passes (`apu_writes > 0`) and `emu_lag_frames == 0`.
+

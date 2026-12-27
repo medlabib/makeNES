@@ -62,4 +62,7 @@ Ask for these constraints explicitly:
 
 Set per-level palettes with `level_themes` (e.g. `["castle", "twilight", "cave", "snow", "citadel"]`) and per-metatile palette banks with `mt_palettes` (10 to 13 entries, `0..=3`) in `spec.json`. Keep `mt_palettes[0] = 3` so reserved backdrop tiles (`$E0..=$EF` in Pattern Table 0) render in the muted `BG3` sky palette.
 
+For authored stage color ramps use `stage_overrides[i].palette` (one backdrop, four BG and four sprite subpalettes, each with three NES color indices). This overrides theme/PNG-derived colors for the selected stage, not pixel indices. Audit and preview each stage to check color-index roles and contrast. See the GameSpec reference.
+
 Screen art (`title.png` and `ending.png`) is quantized into 3 brightness indices on the `BG2` subpalette (`1=bright`, `2=mid`, `3=dark`) plus transparent blank tile `$00` (which skips writing so backdrops stay intact), deduplicated up to `48` unique 8x8 tiles, and packed into Pattern Table 0 free slots (keeping `$C0..=$C7` last so MMC3 Bank 1 pseudo-3D road tiles stay clear). The `32` px height cap leaves breathing room above `TITLE_STR`, `STORY_STR`, and HUD rows.
+

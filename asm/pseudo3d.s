@@ -789,8 +789,13 @@ start_level:
     sta riv_lane
     lda #$14                    ; +20 lane offset
     sta riv_lane+1
+.ifdef STAGE_SONGS
+    ldx level
+    lda LVL_SONG,x
+.else
     lda level
     and #$01
+.endif
     sta cur_song
     lda #0
     sta mus_idx
@@ -1505,3 +1510,4 @@ META_CAR_NEAR:
 
 .segment "CHARS"
     .incbin "chr.bin"
+

@@ -1315,6 +1315,17 @@ pub fn lint_levels_with_rules(levels: &[Level], genre: &str, room_cols: Option<u
     lint_campaign(levels, genre, room_cols, rules, None)
 }
 
+/// Lint the same stage-specific enemy spawns as the compiler without changing
+/// the source maps returned by a level generator.
+pub fn lint_campaign_with_stages(
+    levels: &[Level], genre: &str, room_cols: Option<u8>, rules: Option<&GameRules>,
+    mechanics: Option<&Mechanics>, stages: &[crate::stage::StageOverride],
+) -> Result<Vec<LevelIssue>, String> {
+    let mut compiled = levels.to_vec();
+    crate::stage::apply_enemy_overrides(stages, &mut compiled)?;
+    Ok(lint_campaign(&compiled, genre, room_cols, rules, mechanics))
+}
+
 pub fn lint_campaign(
     levels: &[Level], genre: &str, room_cols: Option<u8>, rules: Option<&GameRules>, mechanics: Option<&Mechanics>,
 ) -> Vec<LevelIssue> {
@@ -1393,3 +1404,4 @@ pub fn lint_campaign(
     }
     issues
 }
+

@@ -36,6 +36,8 @@ pub struct GameSpec {
     pub sprite_budget: u8,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub level_themes: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stage_overrides: Vec<crate::stage::StageOverride>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mt_palettes: Option<Vec<u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -79,6 +81,7 @@ impl Default for GameSpec {
             tile_budget: 256,
             sprite_budget: 64,
             level_themes: vec![],
+            stage_overrides: vec![],
             mt_palettes: None,
             music: None,
             npc_text: None,
@@ -183,6 +186,7 @@ impl GameSpec {
                 return Err("room_cols must be 1..=4".into());
             }
         }
+        crate::stage::validate(&self.stage_overrides, &self.genre)?;
         crate::story::validate_story_spec(self)?;
         crate::rules::validate_rules(self)?;
         if let Some(m) = &self.mechanics {
@@ -378,3 +382,4 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
     }
     s
 }
+

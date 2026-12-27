@@ -32,9 +32,14 @@ Pass `--assets <dir>` (or a single PNG file) to `makenes build`:
    cargo run -- art assets/player.png --audit-only --frames 3 --anchor bottom
    ```
 
+## Per-stage palette direction
+
+For fully authored palettes rather than preset themes, use `stage_overrides[i].palette` as described in the [GameSpec reference](GameSpec-Reference.md#stage-level-creative-direction). The compiler writes the same native 32-byte palette table for each stage, with one shared backdrop and four three-color banks each for backgrounds and sprites. Palette overrides recolor existing indices; PNGs are still quantized once with the existing asset pipeline. Preview every stage to confirm the index assignments and sprite/background contrast, especially the HUD and the title/ending art.
+
 ## Color Quantization Details (`src/palette.rs`)
 
 - Matches sRGB pixels to the 52 legal canonical NTSC 2C02 colors using OKLab squared Euclidean distance.
 - Excludes illegal `$0D` ("blacker than black") and duplicate grays/blacks.
 - When an image has `> 3` NES colors, selects the dominant color first, then chooses the remaining two colors maximizing `sqrt(count) * min_oklab_dist_sq` so small high-contrast eyes and `$0F` outlines survive quantization.
 - Optional `--dither` applies 2x2 Bayer threshold offsets during palette mapping.
+
