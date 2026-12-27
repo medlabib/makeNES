@@ -166,6 +166,56 @@ fn tool_definitions() -> Value {
                 }
             },
             {
+                "name": "makenes_audit",
+                "description": "Preflight an authored GameSpec with the same CHR and music compilers as build, without assembling a ROM. Reports tile counts, palettes and music table bytes.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "spec": {"type":"object"},
+                        "assets": {"type":"string"},
+                        "music": {"type":"string"}
+                    },
+                    "required": ["spec"],
+                    "additionalProperties": false
+                }
+            },
+            {
+                "name": "makenes_inspect",
+                "description": "Inspect a linked ROM and matching debug map. Report static checks, hashes, segment sizes, mapper and a page of internal RAM symbol candidates for replay watches.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "rom": {"type":"string"},
+                        "dbg": {"type":"string"},
+                        "prefix": {"type":"string","maxLength":64},
+                        "offset": {"type":"integer","minimum":0},
+                        "limit": {"type":"integer","minimum":1,"maximum":128}
+                    },
+                    "required":["rom"],
+                    "additionalProperties": false
+                }
+            },
+            {
+                "name": "makenes_playtest",
+                "description": "Run a bounded deterministic two-controller replay with assertions, RAM watches, strict lag and scanline limits, structured metrics and exact-frame PNG snapshots from that run. Requires Mesen 2 and debug map.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "rom": {"type":"string"},
+                        "dbg": {"type":"string"},
+                        "expected_sha256": {"type":"string"},
+                        "expected_dbg_sha256": {"type":"string"},
+                        "replay": {"oneOf":[{"type":"string"},{"type":"object","required":["frames"]}]},
+                        "snapshots": {"type":"array","maxItems":8,"items":{
+                            "type":"object","properties":{"frame":{"type":"integer","minimum":1,"maximum":7200},"output":{"type":"string"}},
+                            "required":["frame","output"],"additionalProperties":false
+                        }}
+                    },
+                    "required":["rom","replay"],
+                    "additionalProperties": false
+                }
+            },
+            {
                 "name": "makenes_story",
                 "description": "Lint a GameSpec story graph, wrap 26x3 NES dialog text, or emit a starter StoryTemplate JSON.",
                 "inputSchema": {
@@ -250,8 +300,162 @@ fn replay_argument(root: &Path, args: &Value) -> Result<Option<validate::ReplayS
     validate::parse_replay(&raw).map(Some)
 }
 
+fn load_music_override(root: &Path, path: Option<&str>, sp: &mut spec::GameSpec) -> Result<(), String> {
+    if let Some(p) = path {
+        let path = resolve_in_root(root, p, true)?;
+        let raw = crate::read_text_bounded(&path, crate::MAX_TEXT_FILE_BYTES)?;
+        sp.music = Some(serde_json::from_str(&raw).map_err(|e| format!("invalid music: {e}"))?);
+    }
+    Ok(())
+}
+
+fn load_asset_overrides(root: &Path, path: Option<&str>, sp: &spec::GameSpec) -> Result<Option<png_import::AssetOverrides>, String> {
+    let Some(path) = path else { return Ok(None) };
+    let theme_bg = crate::art::find(crate::art::THEMES, &sp.theme, |t| t.name)
+        .map(|t| t.backdrop).unwrap_or(0x0F);
+    let rp = resolve_in_root(root, path, true)?;
+    if rp.is_dir() {
+        for name in [
+            "player.png", "enemy.png", "flyer.png", "boss.png",
+            "item.png", "tiles.png", "title.png", "ending.png",
+        ] {
+            let child = rp.join(name);
+            if fs::symlink_metadata(&child).is_ok() {
+                resolve_in_root(root, &child.to_string_lossy(), true)?;
+            }
+        }
+    }
+    png_import::load_assets(&rp, theme_bg).map(Some)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuditArgs {
+    spec: spec::GameSpec,
+    assets: Option<String>,
+    music: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InspectArgs {
+    rom: String,
+    dbg: Option<String>,
+    #[serde(default)]
+    prefix: String,
+    #[serde(default)]
+    offset: usize,
+    limit: Option<usize>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnapshotArg {
+    frame: u32,
+    output: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlaytestArgs {
+    rom: String,
+    dbg: Option<String>,
+    replay: Value,
+    #[serde(default)]
+    snapshots: Vec<SnapshotArg>,
+    expected_sha256: Option<String>,
+    expected_dbg_sha256: Option<String>,
+}
+
+struct LinkedInputs {
+    rom_path: PathBuf,
+    dbg_path: PathBuf,
+    rom: Vec<u8>,
+    dbg: String,
+}
+
+fn load_rom_and_dbg(root: &Path, rom: &str, dbg: Option<&str>) -> Result<LinkedInputs, String> {
+    let rom_path = resolve_in_root(root, rom, true)?;
+    let dbg_path = if let Some(path) = dbg {
+        resolve_in_root(root, path, true)?
+    } else {
+        let path = crate::dbg_path_for(&rom_path).ok_or("cannot derive debug path")?;
+        resolve_in_root(root, &path.to_string_lossy(), true)?
+    };
+    let bytes = crate::read_bytes_bounded(&rom_path, crate::MAX_ROM_FILE_BYTES)?;
+    let debug = crate::read_text_bounded(&dbg_path, crate::MAX_TEXT_FILE_BYTES)?;
+    Ok(LinkedInputs { rom_path, dbg_path, rom: bytes, dbg: debug })
+}
+
+fn audit_tool(root: &Path, args: &Value) -> Result<Value, String> {
+    let mut req: AuditArgs = serde_json::from_value(args.clone()).map_err(|e| format!("invalid arguments: {e}"))?;
+    load_music_override(root, req.music.as_deref(), &mut req.spec)?;
+    let assets = load_asset_overrides(root, req.assets.as_deref(), &req.spec)?;
+    crate::iteration::audit(&req.spec, assets.as_ref())
+}
+
+fn inspect_tool(root: &Path, args: &Value) -> Result<Value, String> {
+    let req: InspectArgs = serde_json::from_value(args.clone()).map_err(|e| format!("invalid arguments: {e}"))?;
+    let limit = req.limit.unwrap_or(64);
+    if !(1..=128).contains(&limit) || req.prefix.len() > 64 {
+        return Err("inspect limit must be 1..=128 and prefix at most 64 bytes".into());
+    }
+    let LinkedInputs { rom, dbg, .. } = load_rom_and_dbg(root, &req.rom, req.dbg.as_deref())?;
+    crate::iteration::inspect(&rom, &dbg, &req.prefix, req.offset, limit)
+}
+
+fn playtest_tool(root: &Path, args: &Value) -> Result<Value, String> {
+    let req: PlaytestArgs = serde_json::from_value(args.clone()).map_err(|e| format!("invalid arguments: {e}"))?;
+    let LinkedInputs { rom_path, dbg_path, rom, dbg } = load_rom_and_dbg(root, &req.rom, req.dbg.as_deref())?;
+    let sha = build::sha256_hex(&rom);
+    let dbg_sha = build::sha256_hex(dbg.as_bytes());
+    if req.expected_sha256.as_ref().is_some_and(|expected| *expected != sha)
+        || req.expected_dbg_sha256.as_ref().is_some_and(|expected| *expected != dbg_sha) {
+        return Err("ROM or debug SHA-256 changed since inspection".into());
+    }
+    let checks = validate::validate_static(&rom, Some(&dbg), None, None);
+    if let Some(failed) = checks.iter().find(|check| check.status == "fail") {
+        return Err(format!("static validation failed: {}", failed.detail));
+    }
+    let mut replay = replay_argument(root, &json!({"replay":req.replay}))?.ok_or("replay is required")?;
+    // The playtest tool always checks hardware limits, even without user expectations.
+    replay.expect.max_lag = Some(0);
+    replay.expect.max_sprites = Some(replay.expect.max_sprites.unwrap_or(8).min(8));
+    if req.snapshots.len() > 8 {
+        return Err("playtest supports at most 8 snapshots".into());
+    }
+    let mut snapshots = Vec::with_capacity(req.snapshots.len());
+    for snap in &req.snapshots {
+        let path = resolve_in_root(root, &snap.output, false)?;
+        if path == rom_path || path == dbg_path || snapshots.iter().any(|(_, p)| *p == path) {
+            return Err("snapshot outputs must be distinct and cannot replace the ROM or debug map".into());
+        }
+        snapshots.push((snap.frame, path));
+    }
+    let mesen = validate::find_mesen().ok_or("Mesen 2 is required for playtest")?;
+    // Run the exact bytes we hashed, in a fresh location without prior battery saves.
+    let run_dir = crate::make_private_temp_dir("makenes_playtest")?;
+    let run_rom = run_dir.join("game.nes");
+    let result = fs::write(&run_rom, &rom).map_err(crate::io_err)
+        .and_then(|()| validate::run_replay_with_snapshots(&run_rom, Some(&dbg), &replay, Some(&mesen), &snapshots));
+    let _ = fs::remove_dir_all(run_dir);
+    let result = result?;
+    let mut captures = Vec::new();
+    if result.replay_metrics.is_some() {
+        for (snap, (_, path)) in req.snapshots.iter().zip(&snapshots) {
+            let bytes = crate::read_bytes_bounded(path, 1024 * 1024)?;
+            captures.push(json!({"frame":snap.frame,"output":snap.output,"bytes":bytes.len(),"sha256":build::sha256_hex(&bytes)}));
+        }
+    }
+    Ok(json!({"passed":result.status == "pass","sha256":sha,"dbg_sha256":dbg_sha,
+        "check":result,"snapshots":captures}))
+}
+
 fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
     match name {
+        "makenes_audit" => audit_tool(root, args).map_or_else(err_text, ok_text),
+        "makenes_inspect" => inspect_tool(root, args).map_or_else(err_text, ok_text),
+        "makenes_playtest" => playtest_tool(root, args).map_or_else(err_text, ok_text),
         "makenes_plan" => {
             let Some(idea) = args.get("idea").and_then(|v| v.as_str()) else {
                 return err_text("missing required string field 'idea'".into());
@@ -279,37 +483,12 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 },
                 (None, None) => return err_text("provide either 'spec' or 'idea'".into()),
             };
-            if let Some(mp) = args.get("music").and_then(|v| v.as_str()) {
-                match resolve_in_root(root, mp, true)
-                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
-                    .and_then(|raw| serde_json::from_str::<crate::music::MusicSpec>(&raw).map_err(|e| format!("invalid music: {e}")))
-                {
-                    Ok(m) => sp.music = Some(m),
-                    Err(e) => return err_text(e),
-                }
+            if let Err(e) = load_music_override(root, args.get("music").and_then(Value::as_str), &mut sp) {
+                return err_text(e);
             }
-            let theme_bg = crate::art::find(crate::art::THEMES, &sp.theme, |t| t.name)
-                .map(|t| t.backdrop)
-                .unwrap_or(0x0F);
-            let ov = match args.get("assets").and_then(|v| v.as_str()) {
-                Some(p) => match resolve_in_root(root, p, true).and_then(|rp| {
-                    if rp.is_dir() {
-                        for name in [
-                            "player.png", "enemy.png", "flyer.png", "boss.png",
-                            "item.png", "tiles.png", "title.png", "ending.png",
-                        ] {
-                            let child = rp.join(name);
-                            if fs::symlink_metadata(&child).is_ok() {
-                                resolve_in_root(root, &child.to_string_lossy(), true)?;
-                            }
-                        }
-                    }
-                    png_import::load_assets(&rp, theme_bg)
-                }) {
-                    Ok(a) => Some(a),
-                    Err(e) => return err_text(e),
-                },
-                None => None,
+            let ov = match load_asset_overrides(root, args.get("assets").and_then(Value::as_str), &sp) {
+                Ok(ov) => ov,
+                Err(e) => return err_text(e),
             };
             let custom_levels = match args.get("levels").and_then(|v| v.as_str()) {
                 Some(p) => match resolve_in_root(root, p, true)

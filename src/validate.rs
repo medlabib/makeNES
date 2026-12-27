@@ -16,6 +16,10 @@ pub struct CheckResult {
     pub detail: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub samples: Vec<ReplaySample>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replay_metrics: Option<ReplayMetrics>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assertion_results: Vec<AssertionResult>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -101,7 +105,7 @@ pub struct ValidationReport {
 }
 
 pub(crate) fn check(name: &str, status: &str, detail: impl Into<String>) -> CheckResult {
-    CheckResult { name: name.into(), status: status.into(), detail: detail.into(), samples: Vec::new() }
+    CheckResult { name: name.into(), status: status.into(), detail: detail.into(), samples: Vec::new(), replay_metrics: None, assertion_results: Vec::new() }
 }
 
 /// Parse ld65 `.dbg` symbols into a name -> address map.
@@ -1119,6 +1123,31 @@ pub struct ReplayAssertion {
     pub equals: u8,
 }
 
+/// Expected and observed RAM byte at a particular end-frame boundary.
+#[derive(Serialize, Clone, Debug)]
+pub struct AssertionResult {
+    pub frame: u32,
+    pub symbol: String,
+    pub expected: u8,
+    pub actual: Option<u8>,
+    pub passed: bool,
+}
+
+/// Structured observations from a completed deterministic replay.
+#[derive(Serialize, Clone, Debug)]
+pub struct ReplayMetrics {
+    pub frames: u32,
+    pub score: Option<u32>,
+    pub level: Option<u8>,
+    pub state: Option<u8>,
+    pub lag: Option<u8>,
+    pub max_scanline_sprites: u8,
+    pub bad_palette: bool,
+    pub apu_writes: u32,
+    pub unique_frames: u32,
+    pub max_colors: u32,
+}
+
 /// A read-only byte request. Values come from the debug symbol map, never Lua source.
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ReplayWatch {
@@ -1155,7 +1184,13 @@ const VALID_BUTTONS: &[&str] = &["a", "b", "select", "start", "up", "down", "lef
 /// Verify that every replay button name is an allowed NES button before Lua code generation.
 pub fn validate_replay_buttons(replay: &ReplaySpec) -> Result<(), String> {
     for (port, segments) in [(1, &replay.inputs), (2, &replay.inputs_p2)] {
+        if segments.len() > 1024 {
+            return Err(format!("replay port {port} supports at most 1024 input segments"));
+        }
         for (i, seg) in segments.iter().enumerate() {
+            if seg.buttons.len() > 8 {
+                return Err(format!("replay port {port} segment {i} supports at most 8 buttons"));
+            }
             for b in &seg.buttons {
                 if !VALID_BUTTONS.contains(&b.as_str()) {
                     return Err(format!("invalid replay button '{b}' in port {port} segment {i}"));
@@ -1220,11 +1255,15 @@ fn validate_replay_assertions(replay: &ReplaySpec) -> Result<(), String> {
         if frame == 0 || frame > replay.frames {
             return Err(format!("observation frame {frame} is outside 1..={}", replay.frames));
         }
-        if symbol.is_empty() || symbol.len() > 64 || !symbol.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        if !valid_watch_symbol(symbol) {
             return Err("expected a 1..=64 byte ASCII symbol using letters, digits or underscores".into());
         }
     }
     Ok(())
+}
+
+pub(crate) fn valid_watch_symbol(symbol: &str) -> bool {
+    !symbol.is_empty() && symbol.len() <= 64 && symbol.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 /// Generate input-poll code shared by replay validation and preview capture.
@@ -1239,7 +1278,7 @@ pub(crate) fn replay_input_lua(replay: &ReplaySpec) -> String {
     lua
 }
 
-fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metrics_path: &Path) -> Result<String, String> {
+fn generate_replay_lua(syms: &BTreeMap<String, u32>, replay: &ReplaySpec, metrics_path: &Path, snapshots: &[(u32, PathBuf)]) -> Result<String, String> {
     validate_replay_buttons(replay)?;
     validate_replay_assertions(replay)?;
     let first_frame = replay.frames.min(10);
@@ -1296,6 +1335,12 @@ emu.addEventCallback(function()
         let addr = syms.get(symbol).copied().filter(|&a| a < 0x800)
             .ok_or_else(|| format!("replay requires a matching internal RAM symbol '{symbol}'"))?;
         let _ = writeln!(lua, "  if f == {frame} then observations[{i}] = rb({addr}) end");
+    }
+    for (frame, path) in snapshots {
+        let _ = writeln!(lua, r#"  if f == {frame} then
+    local sf = io.open("{}", "wb")
+    if sf then sf:write(emu.takeScreenshot()); sf:close() end
+  end"#, crate::lua_escape(&path.to_string_lossy()));
     }
     let _ = write!(lua, r#"  if {ppu_gate} then
     local line = {{}}
@@ -1374,9 +1419,24 @@ pub fn validate_replay_with_mesen(
     replay: &ReplaySpec,
     mesen_opt: Option<&Path>,
 ) -> Result<CheckResult, String> {
+    run_replay_with_snapshots(rom_path, dbg, replay, mesen_opt, &[])
+}
+
+/// Snapshots and observations are taken in the same end-frame callback.
+/// Paths refer to a trusted local caller's output destinations; MCP resolves them before calling.
+pub fn run_replay_with_snapshots(
+    rom_path: &Path,
+    dbg: Option<&str>,
+    replay: &ReplaySpec,
+    mesen_opt: Option<&Path>,
+    snapshots: &[(u32, PathBuf)],
+) -> Result<CheckResult, String> {
     let Some(mesen) = mesen_opt else {
         return Ok(check("emu_replay", "warn", "Mesen 2 not found; skipped replay check"));
     };
+    if snapshots.len() > 8 || snapshots.iter().any(|(frame, _)| !(1..=replay.frames).contains(frame)) {
+        return Err("snapshots require at most 8 frames within the replay".into());
+    }
     check_rom_magic(rom_path)?;
     let syms = dbg.map(parse_dbg_symbols).unwrap_or_default();
     let abs_rom = fs::canonicalize(rom_path).map_err(crate::io_err)?;
@@ -1384,7 +1444,9 @@ pub fn validate_replay_with_mesen(
     let xdg_dir = tmpdir.join("xdg");
     let metrics_path = tmpdir.join("replay_metrics.txt");
     let lua_path = tmpdir.join("replay.lua");
-    let lua_src = match generate_replay_lua(&syms, replay, &metrics_path) {
+    let temporary_snapshots: Vec<_> = snapshots.iter().enumerate()
+        .map(|(i, (frame, _))| (*frame, tmpdir.join(format!("snapshot-{i}.png")))).collect();
+    let lua_src = match generate_replay_lua(&syms, replay, &metrics_path, &temporary_snapshots) {
         Ok(lua) => lua,
         Err(error) => {
             let _ = fs::remove_dir_all(&tmpdir);
@@ -1400,6 +1462,19 @@ pub fn validate_replay_with_mesen(
         .output()
         .map_err(crate::io_err)?;
     let metrics_text = fs::read_to_string(&metrics_path).ok();
+    // Capture into private files first; a stale output from an earlier run is never evidence.
+    let captured = (|| -> Result<(), String> {
+        if metrics_text.is_none() {
+            return Ok(());
+        }
+        for ((frame, output), (_, source)) in snapshots.iter().zip(&temporary_snapshots) {
+            let png = crate::read_bytes_bounded(source, 1024 * 1024)
+                .map_err(|err| format!("snapshot frame {frame}: {err}"))?;
+            crate::ensure_parent(output)?;
+            fs::write(output, png).map_err(crate::io_err)?;
+        }
+        Ok(())
+    })();
     let _ = fs::remove_dir_all(&tmpdir);
 
     let Some(text) = metrics_text else {
@@ -1412,6 +1487,7 @@ pub fn validate_replay_with_mesen(
         ));
     };
 
+    captured?;
     let mut max_spr = 0u8;
     let mut bad_pal = false;
     let mut apu = 0u32;
@@ -1494,12 +1570,18 @@ pub fn validate_replay_with_mesen(
     }
 
     let observed: BTreeMap<_, _> = text.lines().filter_map(|line| line.split_once('=')).collect();
+    let mut assertion_results = Vec::with_capacity(replay.assertions.len());
     for (i, assertion) in replay.assertions.iter().enumerate() {
         let key = format!("assertion_{i}");
         let actual = observed.get(key.as_str()).and_then(|v| v.parse::<u8>().ok());
-        if actual != Some(assertion.equals) {
+        let passed = actual == Some(assertion.equals);
+        if !passed {
             fails.push(format!("frame {}: {}={actual:?}, expected {}", assertion.frame, assertion.symbol, assertion.equals));
         }
+        assertion_results.push(AssertionResult {
+            frame: assertion.frame, symbol: assertion.symbol.clone(),
+            expected: assertion.equals, actual, passed,
+        });
     }
 
     let mut samples = Vec::with_capacity(replay.watch.len());
@@ -1524,6 +1606,11 @@ pub fn validate_replay_with_mesen(
         check("emu_replay", "fail", fails.join("; "))
     };
     result.samples = samples;
+    result.assertion_results = assertion_results;
+    result.replay_metrics = Some(ReplayMetrics {
+        frames: replay.frames, score, level, state, lag, max_scanline_sprites: max_spr,
+        bad_palette: bad_pal, apu_writes: apu, unique_frames, max_colors,
+    });
     Ok(result)
 }
 

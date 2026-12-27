@@ -152,6 +152,8 @@ These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for c
 
 ## What's Included
 
+- [Agent iteration tools](docs/wiki/MCP-Server.md#iterate-on-an-authored-game) preflight assets and music, inspect linked resources and symbols, and run deterministic replays with exact-frame screenshots and structured observations.
+
 - [GameSpec mechanics](docs/wiki/GameSpec-Reference.md#native-mechanics) compile optional abilities, behaviors, interactions, objectives, animation timing and boss phases into the existing engines. Try [Sky Steps](examples/sky-steps.json) with [its map](examples/sky-steps.txt).
 
 - Eight 6502 engines (`asm/`):

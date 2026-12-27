@@ -23,6 +23,9 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 | `makenes_build` | `output` + (`idea` xor `spec`) | Build a deterministic `.nes` ROM (and sibling `.dbg`) from authored `spec` JSON or a starter-planner `idea` (optional `assets`, `levels`, `music`); includes `level_issues`/`story_issues` when present |
 | `makenes_validate` | `rom` (plus `genre` when no `.dbg` allows inference) | Run static, CRT, visual, `emu_audio`, and headless Mesen 2 checks (optional `dbg`, `genre` enum, `replay`, `screenshot`, `strict` boolean) |
 | `makenes_preview` | `rom`, `output` (plus `genre` when no `.dbg` allows inference) | Capture PNG screenshot, animated GIF, or contact-sheet `strip` preview via Mesen 2 (optional `replay`) and return base64 image data. Optional `inline_image` (boolean) forces or suppresses the image. By default the image is omitted when it is larger than 32 KB, and the reply carries `image_omitted: true` plus the output path |
+| `makenes_audit` | `spec` | Preflight the CHR and music compiler without assembly (optional `assets`, `music` override paths). Returns tile counts, per-stage palettes, tempos and music table bytes. |
+| `makenes_inspect` | `rom` | Linked ROM and debug map inspection (optional `dbg`, `prefix`, `offset`, `limit`). Returns hashes, segment sizes, static checks and a paginated RAM symbol list. |
+| `makenes_playtest` | `rom`, `replay` | Run a deterministic replay with mandatory hardware limits, structured assertion results and exact-frame PNG snapshots (optional `dbg`, expected hashes and `snapshots`). Requires Mesen and a debug map. |
 | `makenes_story` | `spec`, `template`, or `wrap` | Lint a `GameSpec` story graph (`spec`), generate a multi-act starter template (`template`), or preview `26x3` word wrapping (`wrap`) |
 | `makenes_level` | Optional `spec` object or `genre`, plus `lint` for an existing file | Generate ASCII/JSON levels for any of the 8 genres or lint an existing level file inside `--root` (optional `output` writes inside `--root`) |
 
@@ -47,3 +50,38 @@ Tool results are compact JSON to keep token use low. Use `strict: true` to requi
 ```
 
 Find the `emu_replay` check in the validation result. Each requested `samples` entry contains `frame`, `symbol` and `value`. Missing samples fail the check. Use the same replay for preview to see the controller timeline. Preview only captures images. Watches and assertions together are limited to 128 reads of one byte each in internal RAM and require matching debug symbols.
+
+## Iterate on an authored game
+
+1. Call `makenes_audit` with the authored `spec` and any asset or music paths. It uses the same PNG importer, CHR compiler, level palette compiler and music compiler as build. A successful audit means those inputs compile, including the BG tile budget. Linker fit, map reachability, visual quality and runtime budgets still need build and validation. Music table bytes include the compiled note tables, track pointers, tempos, tracks and jingles.
+2. Call `makenes_build` with that spec and the level file. Keep both the ROM and sibling debug file. Inspect build issues before accepting the ROM.
+3. Call `makenes_inspect` to find scene or gameplay variables in the debug map. For example, `{"rom":"sky.nes","prefix":"items_","limit":32}`. It reports mapper, ROM and CHR-ROM sizes, linked segment allocations, static checks and SHA-256 of both inputs. Symbols are sorted by name and restricted to the existing watch syntax and addresses below $0800. Some entries may be assembler constants with small values. Select known engine RAM labels. Page with `next_offset` until it is null. Limit is 1–128 (default 64). A debug hash identifies the supplied map and does not independently establish its correspondence to the ROM.
+4. Run `makenes_playtest` with explicit controller input and assertions. Use snapshots for exact visual context and observations to diagnose unexpected state. For [Sky Steps](../../examples/sky-steps.json), build with [its map](../../examples/sky-steps.txt), then try:
+
+```json
+{
+  "rom": "sky.nes",
+  "replay": {
+    "frames": 240,
+    "inputs": [
+      {"from": 15, "to": 20, "buttons": ["start"]},
+      {"from": 35, "to": 225, "buttons": ["right"]}
+    ],
+    "assertions": [{"frame": 80, "symbol": "items_left", "equals": 2}],
+    "watch": [{"frame": 155, "symbol": "items_left"}],
+    "expect": {"state_in": [5], "level_at_least": 1}
+  },
+  "snapshots": [
+    {"frame": 80, "output": "shots/locked.png"},
+    {"frame": 240, "output": "shots/end.png"}
+  ]
+}
+```
+
+Pass the inspector's `sha256` and `dbg_sha256` as `expected_sha256` and `expected_dbg_sha256` to detect stale artifacts. Each replay uses a fresh copy of the hashed ROM with an isolated emulator configuration. Both controller ports are set at every poll; no prior save state is loaded. Frames are emulator end-frame numbers, starting at 1. RAM reads and screenshot captures use the same end-frame callback. Up to 8 snapshots may be written within the workspace; each has a frame number, path, byte count and SHA-256. The tool returns paths and hashes instead of embedding large image data in JSON. Inspect those PNGs using the agent's image viewer.
+
+The result contains `passed`, `check.replay_metrics`, `check.samples` (watches), `check.assertion_results` (actual, expected and pass/fail for each assertion), and `snapshots`. Missing Mesen, invalid paths or malformed inputs are tool errors. A completed replay that fails expectations returns `passed: false` with its observations and images, so the agent can diagnose the failure. Playtest requires zero lag and at most eight sprites per scanline, and rejects illegal palette values. It does not replace the complete strict smoke test performed by `makenes_validate`.
+
+5. Change the authored inputs, rebuild, inspect the new hashes and repeat the same replay. Run `makenes_validate` with `strict: true` for final verification. Keep the replay alongside the spec and level.
+
+Sandboxed replays have a 7200-frame limit, 1024 input segments per controller, at most 8 buttons per segment and 128 byte observations combined. Snapshot files are individually bounded to 1 MiB. The agent supplies JSON only. The emulator script is generated by the compiler; no arbitrary Lua, shell commands, CPU memory writes or user-supplied executable code are accepted.

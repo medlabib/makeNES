@@ -239,22 +239,7 @@ impl Mechanics {
 
     /// Segment totals include all linked engine code and tables, including mechanics.
     pub fn usage(&self, dbg: &str) -> serde_json::Value {
-        let mut segments = std::collections::BTreeMap::new();
-        for line in dbg.lines().filter(|l| l.starts_with("seg\t")) {
-            let mut name = "";
-            let mut size = None;
-            for field in line.split(',') {
-                if let Some(n) = field.strip_prefix("name=") {
-                    name = n.trim_matches('"');
-                }
-                if let Some(n) = field.strip_prefix("size=0x") {
-                    size = usize::from_str_radix(n, 16).ok();
-                }
-            }
-            if let Some(bytes) = size {
-                segments.insert(name, bytes);
-            }
-        }
+        let segments = crate::iteration::segment_sizes(dbg);
         serde_json::json!({
             "extra_zp_bytes": self.extra_zp_bytes(),
             "phase_table_bytes": self.phase_table().len(),

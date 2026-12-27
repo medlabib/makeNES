@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Agent iteration
+
+- Add sandboxed `makenes_audit`, `makenes_inspect` and `makenes_playtest` tools. Report actual compiled resource usage, page debug symbol candidates and capture exact-frame PNG snapshots with structured replay assertions. Guard against stale ROM/debug hashes and bound controller timelines. Replay checks now include structured final metrics and assertion results.
+
 ### GameSpec mechanics
 
 - Add optional genre-specific mechanics, a JSON Schema for agents, campaign diagnostics, and linked resource totals in CLI and MCP builds. Existing JSON specs can omit the field. Rust callers using exhaustive `GameSpec` literals should add `mechanics: None`.

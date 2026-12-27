@@ -27,6 +27,8 @@ See the [supported choices and limits](wiki/GameSpec-Reference.md#native-mechani
 
 ## P3 — Agent iteration
 
+See the [agent iteration workflow](wiki/MCP-Server.md#iterate-on-an-authored-game) and [end-to-end tests](../tests/support/iteration.rs).
+
 - Extend the sandboxed MCP tools for resource inspection, art/music validation, deterministic input, emulator snapshots, and debugging.
 - Support agent-driven playtest, diagnose, rebuild, and verify workflows via bounded inputs and outputs.
 - Preserve provider independence and byte-identical outputs for identical specs, assets, seed, and pinned tools.
