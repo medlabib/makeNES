@@ -27,6 +27,7 @@ check_story_flag:
     lda story_flags,x
     and STORY_BIT_MASK,y
     ldx tmp+3
+    ora #0                      ; restore Z from A after ldx clobbered it
     rts
 @yes:
     lda #1

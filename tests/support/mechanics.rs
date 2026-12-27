@@ -124,6 +124,7 @@ fn sky_steps_matches_cli_and_mcp_and_counts_linked_bytes() {
     assert_eq!(usage["extra_zp_bytes"], 2);
     assert_eq!(usage["phase_table_bytes"], 0);
     assert!(usage["linked_segment_bytes"]["CODE"].as_u64().unwrap() > 0, "{usage}");
+    assert_eq!(Mechanics::default().usage("seg\tname=\"EMPTY\"\n")["linked_segment_bytes"], json!({}));
 
     let dir = tmp_dir("sky");
     let spec_path = dir.join("spec.json");
@@ -493,5 +494,113 @@ fn ordinary_enemies_keep_their_behavior_when_only_timing_changes() {
         "inputs":[{"from":15,"to":20,"buttons":["start"]}],
         "assertions":[{"frame":45,"symbol":"e_type","equals":0}],
         "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+}
+
+#[test]
+fn topdown_heal_on_pickup_respects_rules_lives_above_five() {
+    let mut sp = game("topdown", json!({"interaction":"heal_on_pickup"}));
+    sp.rules = Some(makenes::rules::GameRules { lives: Some(7), ..Default::default() });
+    let mut stage = level::Level {
+        grid: vec![[0; level::ROWS]; 16],
+        start: (4, 7),
+        ents: vec![(4, 7)],
+    };
+    stage.grid[3][7] = makenes::art::TD_ITEM;
+    stage.grid[2][7] = makenes::art::TD_ITEM;
+    let built = build::build_rom(&sp, Some(vec![stage]), None).unwrap();
+    play(&built, json!({
+        "frames":105,
+        "inputs":[
+            {"from":15,"to":20,"buttons":["start"]},
+            {"from":42,"to":88,"buttons":["left"]}
+        ],
+        "assertions":[
+            {"frame":35,"symbol":"state","equals":1},
+            {"frame":35,"symbol":"lives","equals":6},
+            {"frame":100,"symbol":"lives","equals":7}
+        ],
+        "expect":{"min_score":20,"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+}
+
+#[test]
+fn platformer_boss_eviction_preserves_moving_platform_in_last_slot() {
+    let sp = game("platformer", json!({"objective":"defeat_boss"}));
+    let mut grid = vec![[0; level::ROWS]; 24];
+    for col in &mut grid {
+        col[12] = 1;
+    }
+    grid[22][11] = makenes::art::MT_EXIT;
+    let stage = level::Level {
+        grid,
+        start: (2, 11),
+        ents: vec![
+            (8, 0x80 | 2),
+            (9, 0x80 | 4),
+            (10, 0x80 | 6),
+            (11, 0x80 | 7),
+            (12, 0x80 | 8),
+            (13, 0x60 | 9),
+            (14, 0x20 | 11),
+        ],
+    };
+    let built = build::build_rom(&sp, Some(vec![stage]), None).unwrap();
+    play(&built, json!({
+        "frames":55,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]}],
+        "assertions":[
+            {"frame":40,"symbol":"state","equals":1},
+            {"frame":40,"symbol":"boss_idx","equals":4}
+        ],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+}
+
+#[test]
+fn check_story_flag_preserves_zero_flag_for_index_zero_and_nonzero() {
+    let mut sp = game("topdown", json!({}));
+    sp.cutscenes = vec![makenes::story::CutsceneBeat {
+        after_level: 0,
+        speaker: None,
+        song: None,
+        flag_set: Some(0),
+        text: "GO".into(),
+    }];
+    sp.dialogues = vec![
+        makenes::story::DialogueEntry {
+            room: 0,
+            flag_req: Some(0),
+            flag_set: Some(2),
+            text: "ZERO OK".into(),
+        },
+        makenes::story::DialogueEntry {
+            room: 0,
+            flag_req: Some(3),
+            flag_set: Some(4),
+            text: "NEVER".into(),
+        },
+    ];
+    let mut stage = level::Level {
+        grid: vec![[0; level::ROWS]; 16],
+        start: (4, 7),
+        ents: vec![],
+    };
+    stage.grid[5][7] = makenes::art::TD_NPC;
+    let built = build::build_rom(&sp, Some(vec![stage]), None).unwrap();
+    play(&built, json!({
+        "frames": 60,
+        "inputs": [
+            {"from": 15, "to": 20, "buttons": ["start"]},
+            {"from": 28, "to": 31, "buttons": ["a"]},
+            {"from": 44, "to": 47, "buttons": ["a"]}
+        ],
+        "assertions": [
+            {"frame": 24, "symbol": "state", "equals": 7},
+            {"frame": 38, "symbol": "state", "equals": 1},
+            {"frame": 55, "symbol": "state", "equals": 5},
+            {"frame": 55, "symbol": "story_flags", "equals": 5}
+        ],
+        "expect": {"state_in": [5], "max_lag": 0, "max_sprites": 8}
     }));
 }

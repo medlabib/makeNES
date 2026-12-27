@@ -154,7 +154,7 @@ f_vy:       .res 2              ; signed vertical velocity
 f_facing:   .res 2              ; 0 = right, 1 = left
 f_act:      .res 2              ; ACT_*
 f_hp:       .res 2              ; 0..MAX_HP
-f_wins:     .res 2              ; 0..2 round wins
+f_wins:     .res 2              ; 0..3 round wins
 f_move:     .res 2              ; 0..3 current move id
 f_mframe:   .res 2              ; frame counter inside move
 f_mhit:     .res 2              ; 1 if move already connected
@@ -1826,7 +1826,7 @@ ko_frame:
     jsr draw_sprites
     dec state_t
     bne @wait
-    ; Best-of-3 check
+    ; Match victory check (first to ROUND_WINS)
     lda f_wins
     cmp #ROUND_WINS
     bcs @go_fin

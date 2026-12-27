@@ -2145,13 +2145,22 @@ spawn_check_col:
     cpx #MAX_ENT
     bne @f
 .if .defined(DEFEAT_BOSS) .or .defined(BOSS_HP)
-    ; A required boss takes the last occupied slot if the pool is full.
+    ; A required boss evicts the last non-platform slot (falling back to MAX_ENT-1).
     iny
     lda (ent_ptr),y
     dey
     and #$E0
     cmp #$20
-    bne @skip
+    beq @find_evict
+    jmp @skip
+@find_evict:
+    ldx #MAX_ENT-1
+@evict:
+    lda e_type,x
+    cmp #$60
+    bne @got
+    dex
+    bpl @evict
     ldx #MAX_ENT-1
 .else
     jmp @skip

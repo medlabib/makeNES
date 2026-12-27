@@ -779,6 +779,7 @@
 
     // Track active press sources (keyboard codes / pointer IDs) per button.
     const pressedSources = new Map(Object.keys(BTN_ID).map((name) => [name, new Set()]));
+    const activeBtnPointers = new Map();
 
     function setStatus(text, kind = 'ok') {
       statusEl.textContent = text;
@@ -970,6 +971,7 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
     function showPendingOverlay(name, label) {
       playTitle.textContent = name;
       playDesc.textContent = `Ready (${label}). Click Play to unlock audio and start at 60 fps.`;
+      playBtn.textContent = '▶ Click to Play';
       playBtn.hidden = false;
       playOverlay.hidden = false;
       setStatus(`Ready: ${name} (${label}) — click Play`, 'warn');
@@ -989,6 +991,12 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
 
     function releaseAllButtons() {
       for (const set of pressedSources.values()) set.clear();
+      for (const [btn, pid] of activeBtnPointers) {
+        try {
+          if (btn.hasPointerCapture?.(pid)) btn.releasePointerCapture(pid);
+        } catch { /* ignore */ }
+      }
+      activeBtnPointers.clear();
       document.querySelectorAll('[data-btn].active').forEach((el) => el.classList.remove('active'));
       emu?.clear_buttons();
     }
@@ -996,10 +1004,20 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
     function mountRom(bytes, name, fromUserGesture, fileKey = '') {
       const info = parseRomHeader(bytes);
       if (!info.ok) {
+        releaseAllButtons();
+        clearAudioBuffer();
+        if (romLoaded) {
+          paused = true;
+          pauseBtn.setAttribute('aria-pressed', 'true');
+          pauseBtn.textContent = 'Resume';
+          playBtn.textContent = '▶ Resume Current ROM';
+          playBtn.hidden = false;
+        } else {
+          playBtn.hidden = true;
+        }
         setStatus(info.error, 'error');
         playTitle.textContent = 'Cannot Play ROM';
         playDesc.textContent = info.error;
-        playBtn.hidden = true;
         playOverlay.hidden = false;
         pendingRom = null;
         return false;
@@ -1017,11 +1035,21 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
 
       try {
         emu.load_rom(name, bytes);
-        emu.clear_buttons();
+        releaseAllButtons();
         emu.step_frame();
         emu.drain_audio();
         renderFrame();
       } catch (err) {
+        romLoaded = false;
+        paused = false;
+        activeRomName = '';
+        activeRomFile = '';
+        activeMapperLabel = '';
+        updateInsertedCart();
+        releaseAllButtons();
+        clearAudioBuffer();
+        pauseBtn.setAttribute('aria-pressed', 'false');
+        pauseBtn.textContent = 'Pause';
         const msg = `Failed to start ${name} (${info.label}): ${err}`;
         setStatus(msg, 'error');
         playTitle.textContent = 'Unsupported ROM';
@@ -1063,6 +1091,7 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         clearAudioBuffer();
         setStatus(`Paused: ${activeRomName}`, 'warn');
       } else {
+        playOverlay.hidden = true;
         lastTs = 0;
         accMs = 0;
         ensureAudio();
@@ -1125,7 +1154,8 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         mountRom(bytes, name, true, fileKey);
       } else if (romLoaded) {
         playOverlay.hidden = true;
-        canvas.focus();
+        if (paused) togglePause();
+        else canvas.focus();
       }
     });
     const openPicker = () => fileInput.click();
@@ -1195,26 +1225,28 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       if (active) canvas.focus();
     }
 
-    function toggleFullscreen() {
+    function exitFullscreenMode() {
+      nativeFsEnteredAt = 0;
+      playDeck.classList.remove('is-fullscreen');
       const nativeFs = document.fullscreenElement || document.webkitFullscreenElement;
       if (nativeFs) {
-        nativeFsEnteredAt = 0;
-        playDeck.classList.remove('is-fullscreen');
         try {
           const p = (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
           if (p && typeof p.catch === 'function') p.catch(() => {});
         } catch { /* ignore */ }
-        syncFullscreenButton();
-        return;
       }
-      if (playDeck.classList.contains('is-fullscreen')) {
-        nativeFsEnteredAt = 0;
-        playDeck.classList.remove('is-fullscreen');
-        syncFullscreenButton();
+      syncFullscreenButton();
+    }
+
+    function toggleFullscreen() {
+      const nativeFs = document.fullscreenElement || document.webkitFullscreenElement;
+      if (nativeFs || playDeck.classList.contains('is-fullscreen')) {
+        exitFullscreenMode();
         return;
       }
       // Enter viewport fullscreen immediately (works on iOS Safari, iframes, and headless browsers)
       // and upgrade to native OS fullscreen when available without blocking on a pending promise.
+      nativeFsEnteredAt = 0;
       playDeck.classList.add('is-fullscreen');
       syncFullscreenButton();
       const req = playDeck.requestFullscreen || playDeck.webkitRequestFullscreen;
@@ -1230,9 +1262,12 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       const nativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
       if (nativeFs) {
         nativeFsEnteredAt = performance.now();
-      } else if (nativeFsEnteredAt > 0 && performance.now() - nativeFsEnteredAt > 400) {
+      } else if (nativeFsEnteredAt > 0) {
+        const elapsed = performance.now() - nativeFsEnteredAt;
         nativeFsEnteredAt = 0;
-        playDeck.classList.remove('is-fullscreen');
+        if (elapsed > 400) {
+          playDeck.classList.remove('is-fullscreen');
+        }
       }
       syncFullscreenButton();
     }
@@ -1265,9 +1300,11 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
 
     // Keyboard controls
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' && playDeck.classList.contains('is-fullscreen')) {
-        playDeck.classList.remove('is-fullscreen');
-        syncFullscreenButton();
+      if (
+        e.code === 'Escape' &&
+        (playDeck.classList.contains('is-fullscreen') || document.fullscreenElement || document.webkitFullscreenElement)
+      ) {
+        exitFullscreenMode();
         return;
       }
       if (!romLoaded) return;
@@ -1301,27 +1338,29 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
     // On-screen controller buttons with multi-touch pointer capture
     document.querySelectorAll('[data-btn]').forEach((btn) => {
       const name = btn.dataset.btn;
-      let pointerId = null;
       const press = (e) => {
         if (!romLoaded) return;
         e.preventDefault();
-        if (pointerId !== null) return;
-        pointerId = e.pointerId;
-        btn.setPointerCapture?.(e.pointerId);
+        if (activeBtnPointers.has(btn)) return;
+        activeBtnPointers.set(btn, e.pointerId);
+        try {
+          btn.setPointerCapture?.(e.pointerId);
+        } catch { /* ignore */ }
         btn.classList.add('active');
         ensureAudio();
-        setButtonState(name, `ptr:${pointerId}`, true);
+        setButtonState(name, `ptr:${e.pointerId}`, true);
       };
       const release = (e) => {
-        if (pointerId === null || (e.pointerId !== undefined && e.pointerId !== pointerId)) return;
-        const pid = pointerId;
-        pointerId = null;
+        const pid = activeBtnPointers.get(btn);
+        if (pid === undefined || (e.pointerId !== undefined && e.pointerId !== pid)) return;
+        activeBtnPointers.delete(btn);
         btn.classList.remove('active');
         setButtonState(name, `ptr:${pid}`, false);
       };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
     });
 
     function buildCartridgeButton(game, index) {

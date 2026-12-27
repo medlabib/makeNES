@@ -46,6 +46,11 @@ ST_CUTSCENE = 7
 
 ; MAX_ENT is emitted in config.inc from the compiler's stage limit.
 MAX_EB    = 2
+.if START_LIVES > 5
+HEAL_LIFE_CAP = START_LIVES
+.else
+HEAL_LIFE_CAP = 5
+.endif
 MAX_VFX   = 2
 
 SPR_PLAYER     = $80
@@ -2272,7 +2277,7 @@ play_frame:
 .endif
 .ifdef HEAL_PICKUP
     lda lives
-    cmp #5
+    cmp #HEAL_LIFE_CAP
     bcs @healthy
     inc lives
 @healthy:
@@ -2324,7 +2329,7 @@ play_frame:
     lda #0
     sta drop_alive
     lda lives
-    cmp #5
+    cmp #HEAL_LIFE_CAP
     bcs @drop_sfx
     inc lives
 @drop_sfx:
