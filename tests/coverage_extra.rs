@@ -1143,13 +1143,11 @@ fn showcase_games_regression() {
 
         // Run the longer campaign on the actual showcase ROM, including its assets,
         // level data and dialogue. Keep the existing short replay for previews.
-        if name != "solar_drift" {
-            let raw = fs::read_to_string(base.join("campaign.json")).unwrap();
-            let campaign = validate::parse_campaign_replay(&raw).unwrap();
-            let dbg = fs::read_to_string(rom_out.with_extension("dbg")).unwrap();
-            let result = validate::validate_replay(&rom_out, Some(&dbg), &campaign).unwrap();
-            assert_eq!(result.status, "pass", "{name} campaign: {result:?}");
-        }
+        let raw = fs::read_to_string(base.join("campaign.json")).unwrap();
+        let campaign = validate::parse_campaign_replay(&raw).unwrap();
+        let dbg = fs::read_to_string(rom_out.with_extension("dbg")).unwrap();
+        let result = validate::validate_replay(&rom_out, Some(&dbg), &campaign).unwrap();
+        assert_eq!(result.status, "pass", "{name} campaign: {result:?}");
     }
     let _ = fs::remove_dir_all(&dir);
 }

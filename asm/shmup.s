@@ -144,6 +144,9 @@ hiscore:     .res 4
 dlg_ptr:     .res 2
 dlg_more:    .res 1
 cut_idx:     .res 1
+; Two scanline counters per byte. Include the tail of a sprite at OAM Y=238.
+line_counts: .res 123
+sprite_drops: .res 1
 
 .segment "OAM"
 oam: .res 256
@@ -1550,6 +1553,7 @@ start_level:
     sta cam_hi
     sta spawn_idx
     sta boss_pending
+    sta sprite_drops
     sta fire_cd
     sta invuln
     sta col_flag
@@ -3024,7 +3028,7 @@ draw_sprites:
     sta oam_i
 @pwr:
     lda pwr_alive
-    beq @pb
+    beq @enemy_shots
     ldy oam_i
     lda pwr_y
     sec
@@ -3040,30 +3044,7 @@ draw_sprites:
     clc
     adc #4
     sta oam_i
-@pb:
-    ldx #0
-@pbl:
-    lda pb_alive,x
-    beq @pbn
-    ldy oam_i
-    lda pb_y,x
-    sec
-    sbc #1
-    sta oam,y
-    lda #SPR_BP
-    sta oam+1,y
-    lda #2
-    sta oam+2,y
-    lda pb_x,x
-    sta oam+3,y
-    tya
-    clc
-    adc #4
-    sta oam_i
-@pbn:
-    inx
-    cpx #MAX_PB
-    bne @pbl
+@enemy_shots:
     ldx #0
 @ebl:
     lda eb_alive,x
@@ -3087,33 +3068,6 @@ draw_sprites:
     inx
     cpx #MAX_EB
     bne @ebl
-    ; VFX explosion pool
-    ldx #0
-@vl:
-    lda vfx_t,x
-    beq @vn
-    lda vfx_x,x
-    sta tmp
-    lda vfx_y,x
-    sta tmp+1
-    lda vfx_t,x
-    cmp #7
-    bcc @vf1
-    lda #SPR_BOOM0
-    jmp @vd
-@vf1:
-    lda #SPR_BOOM1
-@vd:
-    sta tmp+2
-    lda #2
-    sta tmp+3
-    stx ent_i
-    jsr draw16
-    ldx ent_i
-@vn:
-    inx
-    cpx #MAX_VFX
-    bne @vl
     inc ent_rot
     lda ent_rot
     cmp #MAX_ENT
@@ -3197,6 +3151,130 @@ draw_sprites:
     beq @edone
     jmp @el
 @edone:
+    ; Preserve threats ahead of friendly shots and cosmetic explosions.
+    ldx #0
+@pbl:
+    lda pb_alive,x
+    beq @pbn
+    ldy oam_i
+    lda pb_y,x
+    sec
+    sbc #1
+    sta oam,y
+    lda #SPR_BP
+    sta oam+1,y
+    lda #2
+    sta oam+2,y
+    lda pb_x,x
+    sta oam+3,y
+    tya
+    clc
+    adc #4
+    sta oam_i
+@pbn:
+    inx
+    cpx #MAX_PB
+    bne @pbl
+    ; VFX explosion pool
+    ldx #0
+@vl:
+    lda vfx_t,x
+    beq @vn
+    lda vfx_x,x
+    sta tmp
+    lda vfx_y,x
+    sta tmp+1
+    lda vfx_t,x
+    cmp #7
+    bcc @vf1
+    lda #SPR_BOOM0
+    jmp @vd
+@vf1:
+    lda #SPR_BOOM1
+@vd:
+    sta tmp+2
+    lda #2
+    sta tmp+3
+    stx ent_i
+    jsr draw16
+    ldx ent_i
+@vn:
+    inx
+    cpx #MAX_VFX
+    bne @vl
+
+; Schedule visible tiles in OAM priority order. A tile must fit on all eight
+; scanlines. Use the stored Y values (all sprites have the same +1 offset).
+; Even Y occupies four whole bytes. Odd Y touches two half bytes at the ends.
+limit_shooter_sprites:
+    lda #0
+    ldx #122
+@clear:
+    sta line_counts,x
+    dex
+    bpl @clear
+    ldy #0
+@tile:
+    lda oam,y
+    cmp #239
+    bcc @visible
+    jmp @next
+@visible:
+    lsr
+    tax
+    ; The middle three bytes always cover six complete scanlines.
+    lda line_counts+1,x
+    ora line_counts+2,x
+    ora line_counts+3,x
+    and #$88
+    bne @full
+    bcs @odd
+    lda line_counts,x
+    and #$88
+    bne @full
+    lda line_counts,x
+    clc
+    adc #$11
+    sta line_counts,x
+    jmp @middle
+@odd:
+    lda line_counts,x
+    bmi @full
+    lda line_counts+4,x
+    and #$08
+    bne @full
+    inc line_counts+4,x
+    lda line_counts,x
+    clc
+    adc #$10
+    sta line_counts,x
+@middle:
+    ; No byte can carry because both counters were below eight.
+    clc
+    lda line_counts+1,x
+    adc #$11
+    sta line_counts+1,x
+    lda line_counts+2,x
+    adc #$11
+    sta line_counts+2,x
+    lda line_counts+3,x
+    adc #$11
+    sta line_counts+3,x
+    jmp @next
+@full:
+    lda #$FF
+    sta oam,y
+    lda #1
+    sta sprite_drops
+@next:
+    tya
+    clc
+    adc #4
+    tay
+    cpy oam_i
+    bcs @done
+    jmp @tile
+@done:
     rts
 
 .include "story_runtime.inc"

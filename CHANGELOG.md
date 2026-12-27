@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 ## [Unreleased]
 
 ### Reliability and verification
+- Verify every showcase campaign in Mesen, including Solar Drift through the Dreadnought fight. The shooter reserves scanline capacity for enemies and incoming shots ahead of friendly fire and effects. A tile that would overflow a line is hidden for that frame.
 - Verify five Starlight Paws stages in Mesen, including a final boss win with star bolts.
 - Initialize all sprite DMA bytes at reset in the five engines that hide sprites by Y coordinate. Give local campaigns longer than 7,200 frames a 90-second Mesen timeout.
 - Race all four Turbo Drift circuits against the CPU and verify checkpoint order, laps, story transitions and the championship ending.

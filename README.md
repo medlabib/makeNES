@@ -70,7 +70,7 @@ In basketball and football, press **Select** on the title screen to choose 1P or
 
 [CI](https://github.com/medlabib/makeNES/actions/workflows/ci.yml) rebuilds all eight games with their own assets and runs strict checks and a short controller replay in Mesen. The reports linked below are snapshots of earlier builds. To check your current checkout with cc65 and Mesen installed, run `cargo test --locked --test coverage_extra showcase_games_regression -- --exact`.
 
-Seven games also have controller replays that reach the victory ending on the same ROM. Each replay enforces zero lag and at most eight sprites per scanline.
+All eight showcases have a second, controller-only replay that reaches the victory ending on the same ROM. Each replay enforces zero lag and at most eight sprites per scanline.
 
 | Campaign replay | What it checks |
 | --- | --- |
@@ -79,10 +79,11 @@ Seven games also have controller replays that reach the victory ending on the sa
 | [Neon Horizon](games/neon_horizon/campaign.json) | Three laps on each of three highways, both cutscenes and the championship ending |
 | [Turbo Drift](games/turbo_drift/campaign.json) | Twelve laps against the CPU, all ordered checkpoints, both cutscenes and the cup ending |
 | [Starlight Paws](games/starlight_paws/campaign.json) | Five stages, four transitions, the Citadel boss fight and the ending |
+| [Solar Drift](games/solar_drift/campaign.json) | Three stages, a scrolling stop at the Dreadnought, its defeat and the ending |
 | [Gridiron Blitz](games/gridiron_blitz/campaign.json) | Three football matches, changes of possession and both cutscenes |
 | [Hoop Dynasty](games/hoop_dynasty/campaign.json) | Scoring by both teams, three basketball wins and both cutscenes |
 
-Solar Drift still needs a full campaign replay. These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for console testing.
+These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for console testing.
 
 ### Play the showcases
 
