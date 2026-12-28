@@ -553,10 +553,33 @@ impl Level {
         // Populate subsequent rooms.
         for r in 1..rooms {
             let base = r * 16;
-            g[base + 6][5] = TD_ITEM;
-            g[base + 9][9] = TD_WATER;
-            g[base + 10][9] = TD_WATER;
-            g[base + 4][11] = TD_TREE;
+            // Rotate open rooms, pools and gardens. Every pattern leaves
+            // the door corridor and the native enemy spawn positions clear.
+            match (idx + r - 1) % 3 {
+                0 => {
+                    g[base + 6][5] = TD_ITEM;
+                    g[base + 9][9] = TD_WATER;
+                    g[base + 10][9] = TD_WATER;
+                    g[base + 4][11] = TD_TREE;
+                }
+                1 => {
+                    g[base + 12][4] = TD_ITEM;
+                    for tile in &mut g[base + 10][3..=6] {
+                        *tile = TD_WATER;
+                    }
+                    g[base + 4][9] = TD_TREE;
+                }
+                _ => {
+                    g[base + 4][12] = TD_ITEM;
+                    for column in &mut g[base + 5..=base + 6] {
+                        for tile in &mut column[9..=11] {
+                            *tile = TD_TREE;
+                        }
+                    }
+                    g[base + 10][4] = TD_WATER;
+                    g[base + 11][4] = TD_WATER;
+                }
+            }
         }
         g[cols - 3][7] = TD_EXIT;
 
@@ -605,13 +628,18 @@ impl Level {
         let mut h = vec![12u8; cols]; // ground top row, 15 = pit
         let mut segs: Vec<(usize, usize, u8)> = vec![];
         let end_flat = cols - 10;
+        // Beyond the fifth increase, retain safe terrain for combat,
+        // exploration, and recovery. Never replace the initial/final flats.
+        let pit_chance = 15 + 6 * idx.min(5) as u64;
+        let mut pit_budget = if idx <= 5 { end_flat - 8 } else { (end_flat - 8) / 3 };
         let (mut c, mut cur, mut last_pit) = (8usize, 12u8, false);
         while c < end_flat {
             let r = rng.below(100);
-            if !last_pit && r < 15 + 6 * idx as u64 {
-                let w = (2 + rng.below(2) as usize).min(end_flat - c);
+            if !last_pit && r < pit_chance && pit_budget >= 2 {
+                let w = (2 + rng.below(2) as usize).min(end_flat - c).min(pit_budget);
                 h[c..c + w].iter_mut().for_each(|x| *x = 15);
                 c += w;
+                pit_budget -= w;
                 last_pit = true;
                 continue;
             }

@@ -299,3 +299,33 @@ fn topdown_stage_quota_locks_first_exit_then_allows_an_ordinary_stage() {
     assert_eq!(result.replay_metrics.unwrap().runtime.played_levels_mask & 3, 3);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn late_platformer_stages_keep_recovery_ground_and_room_patterns_vary() {
+    use makenes::art::{MT_EMPTY, TD_ITEM, TD_FLOOR};
+    for seed in 0..16 {
+        for index in 6..16 {
+            for screens in [2, 8] {
+                let lv = level::Level::generate(seed,index,screens,true);
+                let again = level::Level::generate(seed,index,screens,true);
+                assert_eq!(lv.encode(),again.encode());
+                assert_eq!(lv.ents,again.ents);
+                let holes: Vec<bool> = lv.grid.iter().map(|c| c[level::ROWS-1] == MT_EMPTY).collect();
+                assert!(holes[..8].iter().chain(&holes[holes.len()-10..]).all(|&pit| !pit));
+                assert!(holes.iter().filter(|&&pit| pit).count() <= (lv.cols()-18)/3);
+                assert!(holes.windows(4).all(|window| window.iter().any(|&pit| !pit)));
+            }
+        }
+    }
+    for seed in 0..6 {
+        let layouts: Vec<_> = (0..3).map(|index| level::Level::generate_topdown(seed,index,4,true)).collect();
+        for (index, lv) in layouts.iter().enumerate() {
+            assert!(level::lint_topdown(lv,index).is_empty());
+            assert!(lv.grid[16..32].iter().any(|column| column.contains(&TD_ITEM)));
+            assert!(lv.grid[16..32].iter().all(|column| column[7] == TD_FLOOR));
+            assert_eq!(lv.encode(),level::Level::generate_topdown(seed,index,4,true).encode());
+        }
+        assert_ne!(layouts[0].grid[16..32],layouts[1].grid[16..32]);
+        assert_ne!(layouts[1].grid[16..32],layouts[2].grid[16..32]);
+    }
+}

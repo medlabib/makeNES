@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Level pacing (P12)
+
+- Cap later platformer pit density and preserve grounded recovery space. Rotate three top-down room layouts with distinct obstacles and pickup positions while retaining clear transition corridors.
+
 ### Traversal (P11)
 
 - Add opt-in Down+A drop-through for grounded one-way platform tiles. Preserve solid collisions, normal jumps, and existing ROMs; no extra RAM is needed.

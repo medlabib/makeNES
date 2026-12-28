@@ -121,3 +121,8 @@ Use `makenes level --spec game.json --lint levels.txt` to check a level with the
 
 The linter integrates held-jump velocity in 8.8 fixed point, applies the four-pixel fall-speed cap and estimates how far a sprinting player can travel before landing at each height. A clear result still needs a controller replay. The estimate assumes a running start and approximates moving platforms, clearances and timing.
 
+
+
+## Generated adventure pacing
+
+Platformer generators cap the per-segment pit probability at 45% and from stage 7 onward limit pit columns to one third of the variable interior. The starting and ending flats remain intact and gaps remain at most three tiles wide. Later stages have more usable ground for exploration, combat and recovery. Generated top-down rooms rotate between three layouts with different pool, tree and pickup positions while preserving the doorway corridor and enemy spawn locations. Both generators are deterministic for a given seed and stage index. Authored levels are unchanged.
