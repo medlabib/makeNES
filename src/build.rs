@@ -505,6 +505,9 @@ pub fn build_rom_with_tools(
         if spec.stage_overrides.iter().any(|stage| stage.enemy_fire_interval.is_some()) {
             config_inc.push_str("STAGE_ENEMY_FIRE = 1\n");
         }
+        if spec.cutscenes.iter().any(|c| c.flag_req.is_some()) {
+            config_inc.push_str("CONDITIONAL_CUTSCENES = 1\n");
+        }
         config_inc.push_str(&crate::rules::emit_rules_config(spec));
         if let Some(m) = &spec.mechanics {
             m.emit(&mut config_inc);

@@ -64,7 +64,7 @@ For example, `rules.jump_power` on a racing spec is now an error, not a no-op. I
 | `npc_text` | `string` | Optional 1..=28 char fallback line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
 | `ending_text` | `string` | Optional 1..=28 char fallback epilogue shown on victory screen (`ST_END`) |
 | `dialogues` | `DialogueEntry[]` | Optional up to 16 multi-page wrapped (`26x3`) NPC scripts (`room`, `flag_req`, `flag_set`, `text`) |
-| `cutscenes` | `CutsceneBeat[]` | Optional, up to 16 opening intro (`after_level: 0`) & between-level `ST_CUTSCENE` beats (`after_level` `0..=16`, `speaker`, `song`, `flag_set`, `text`) |
+| `cutscenes` | `CutsceneBeat[]` | Optional, up to 16 opening intro (`after_level: 0`) & between-level `ST_CUTSCENE` beats (`after_level` `0..=16`, `speaker`, `song`, `flag_req`, `flag_set`, `text`) |
 | `endings` | `EndingVariant[]` | Optional, up to 8 conditional endings (`min_score_thousands`, `flag_req`, `text`) |
 | `rules` | `GameRules` | Optional physics, difficulty, pacing, and scoring knobs compiled into `config.inc` (`difficulty`, `lives`, `player_hp`, `win_score_thousands`, `gravity`, `jump_power`, `coyote_frames`, `jump_buffer_frames`, `speed_preset`, `fire_cooldown`, `total_laps`, `top_speed`, `fighter_hp`, `round_seconds`, `ai_skill`, `shot_clock`, `td_points`, `match_points`) |
 | `mechanics` | `Mechanics` | Optional [native mechanics](#native-mechanics) selected per genre. See the [JSON Schema](../mechanics.schema.json). |
@@ -114,6 +114,8 @@ The music compiler also accepts independent 8-, 16-, 32- and 64-step `lead`, `ha
 For platformers and top-down games, `collect_goal: 1..99` locks that stage's X exit until the player collects the specified number of ordinary map pickups. Stages without a quota use their original exit behavior and do not display the quota HUD. Each quota stage requires enough pickups, an X exit and no boss. A separate final boss stage can use the campaign-wide `defeat_boss` objective. Stage quotas cannot be combined with the campaign-wide collection objective or an early score win. They use one extra zero-page byte and a byte per compiled stage, allocated only when any quota is authored.
 
 For shmups, `enemy_fire_interval: 24..180` selects the repeat-fire cooldown of non-boss enemies for that stage, measured in gameplay updates. The first shot retains its initial 40-tick delay. Cruisers retain their two-projectile pattern, other enemies retain their single shot, and bosses retain their independent attack phases. When omitted, the ordinary 90-tick and cruiser 70-tick defaults remain. A campaign can move from longer cooldowns to tighter encounters without allocating extra RAM.
+
+Cutscenes after a completed stage may have a `flag_req` (0–63). At each stage boundary the engine plays the first matching variant in the authored order; put conditional variants before the unconditional fallback. If none matches, normal stage progression continues. The same boundary cannot trigger a chain of scenes. Opening scenes cannot require flags because a new game clears them. Story lint checks impossible earlier requirements and shadowed variants; it remains a conservative analysis, so verify each intended branch in a controller replay.
 
 ## Native mechanics
 

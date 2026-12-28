@@ -41,6 +41,9 @@ fn default_any_room() -> u8 {
 pub struct CutsceneBeat {
     /// Stage cleared before showing this cutscene (`0` = opening intro before level 1, `1..=16` = after stage).
     pub after_level: u8,
+    /// Optional already-set story flag required for this cutscene variant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag_req: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speaker: Option<String>,
     /// Optional song index to trigger (0=main, 1=alt, 2=boss).
@@ -158,6 +161,10 @@ pub fn validate_story_spec(spec: &GameSpec) -> Result<(), String> {
                 return Err(format!("cutscene[{i}].song must be 0..=2, got {song}"));
             }
         }
+        validate_flag(c.flag_req, &format!("cutscene[{i}].flag_req"))?;
+        if c.after_level == 0 && c.flag_req.is_some() {
+            return Err(format!("cutscene[{i}].flag_req cannot be used for a new-game intro; flags start clear"));
+        }
         validate_flag(c.flag_set, &format!("cutscene[{i}].flag_set"))?;
         if let Some(ref spk) = c.speaker {
             if spk.is_empty() || spk.chars().count() > DIALOG_BOX_WIDTH {
@@ -216,40 +223,65 @@ pub fn analyze_story_graph_for_levels(spec: &GameSpec, num_levels: usize, max_ro
         });
     }
 
-    for c in &spec.cutscenes {
-        if c.after_level as usize <= num_levels {
-            if let Some(f) = c.flag_set.filter(|&f| f < 64) {
-                reachable_flags[f as usize] = true;
-            }
-        }
-    }
-
-    if is_topdown {
-        loop {
-            let mut changed = false;
-            for d in &spec.dialogues {
-                let valid_room = d.room == 0xFF || d.room < max_rooms;
-                let req_ok = match d.flag_req.filter(|&f| f < 64) {
-                    Some(f) => reachable_flags[f as usize],
-                    None => true,
-                };
-                if valid_room && req_ok {
-                    if let Some(f) = d.flag_set.filter(|&f| f < 64) {
-                        if !reachable_flags[f as usize] {
-                            reachable_flags[f as usize] = true;
-                            changed = true;
+    // Model possible flags at each stage boundary. Dialogues may occur
+    // during any playable stage; two variants at one boundary cannot chain.
+    // This is conservative (not a proof of map access or branch exclusivity).
+    for boundary in 0..=num_levels.min(16) {
+        if boundary != 0 && is_topdown {
+            loop {
+                let mut changed = false;
+                for d in &spec.dialogues {
+                    let valid_room = d.room == 0xFF || d.room < max_rooms;
+                    let req_ok = match d.flag_req.filter(|&f| f < 64) {
+                        Some(f) => reachable_flags[f as usize],
+                        None => true,
+                    };
+                    if valid_room && req_ok {
+                        if let Some(f) = d.flag_set.filter(|&f| f < 64) {
+                            if !reachable_flags[f as usize] {
+                                reachable_flags[f as usize] = true;
+                                changed = true;
+                            }
                         }
                     }
                 }
+                if !changed {
+                    break;
+                }
             }
-            if !changed {
+        }
+        let before = reachable_flags;
+        for (i, c) in spec.cutscenes.iter().enumerate() {
+            if c.after_level as usize != boundary {
+                continue;
+            }
+            if let Some(f) = c.flag_req.filter(|&f| f < 64) {
+                if !before[f as usize] {
+                    issues.push(StoryIssue {
+                        kind: "unreachable_cutscene",
+                        message: format!("cutscene[{i}] requires flag {f}, which is not reachable before this stage boundary"),
+                    });
+                    continue;
+                }
+            }
+            if let Some(f) = c.flag_set.filter(|&f| f < 64) {
+                reachable_flags[f as usize] = true;
+            }
+            if c.flag_req.is_none() {
                 break;
             }
         }
+    }
+    if is_topdown {
         for d in &spec.dialogues {
             if let Some(f) = d.flag_req.filter(|&f| f < 64) {
                 req_flags[f as usize] = true;
             }
+        }
+    }
+    for c in &spec.cutscenes {
+        if let Some(f) = c.flag_req.filter(|&f| f < 64) {
+            req_flags[f as usize] = true;
         }
     }
     for e in &spec.endings {
@@ -277,16 +309,14 @@ pub fn analyze_story_graph_for_levels(spec: &GameSpec, num_levels: usize, max_ro
         }
     }
 
-    let mut seen_lvls = [false; 17];
     for (i, c) in spec.cutscenes.iter().enumerate() {
-        if c.after_level <= 16 {
-            if seen_lvls[c.after_level as usize] {
-                issues.push(StoryIssue {
-                    kind: "duplicate_cutscene",
-                    message: format!("cutscene[{i}] duplicates after_level={}", c.after_level),
-                });
-            }
-            seen_lvls[c.after_level as usize] = true;
+        if c.after_level <= 16 && spec.cutscenes[..i].iter().any(|earlier|
+            earlier.after_level == c.after_level && (earlier.flag_req.is_none() || earlier.flag_req == c.flag_req)
+        ) {
+            issues.push(StoryIssue {
+                kind: "duplicate_cutscene",
+                message: format!("cutscene[{i}] is shadowed by an earlier variant for after_level={}", c.after_level),
+            });
         }
         if c.after_level as usize > num_levels {
             issues.push(StoryIssue {
@@ -320,7 +350,7 @@ pub fn analyze_story_graph_for_levels(spec: &GameSpec, num_levels: usize, max_ro
         if reachable_flags[f as usize] && !req_flags[f as usize] {
             issues.push(StoryIssue {
                 kind: "unused_flag",
-                message: format!("story flag {f} is set but never checked by any dialogue or ending"),
+                message: format!("story flag {f} is set but never checked by any dialogue, cutscene or ending"),
             });
         }
     }
@@ -405,6 +435,7 @@ pub fn template_story(genre: &str, levels: u8) -> StoryTemplate {
     let cutscenes = vec![
         CutsceneBeat {
             after_level: 0,
+            flag_req: None,
             speaker: Some(speaker.into()),
             song: Some(0),
             flag_set: Some(1),
@@ -412,6 +443,7 @@ pub fn template_story(genre: &str, levels: u8) -> StoryTemplate {
         },
         CutsceneBeat {
             after_level: last,
+            flag_req: None,
             speaker: Some(speaker.into()),
             song: Some(1),
             flag_set: Some(2),
@@ -513,6 +545,10 @@ pub fn emit_story_inc(spec: &GameSpec) -> Result<String, String> {
         let songs: Vec<u8> = spec.cutscenes.iter().map(|c| c.song.unwrap_or(0xFF)).collect();
         let fsets: Vec<u8> = spec.cutscenes.iter().map(|c| c.flag_set.unwrap_or(0xFF)).collect();
         fmt_bytes(&mut s, "CUTSCENE_LVL", &lvls);
+        if spec.cutscenes.iter().any(|c| c.flag_req.is_some()) {
+            let freqs: Vec<u8> = spec.cutscenes.iter().map(|c| c.flag_req.unwrap_or(0xFF)).collect();
+            fmt_bytes(&mut s, "CUTSCENE_FREQ", &freqs);
+        }
         fmt_bytes(&mut s, "CUTSCENE_SONG", &songs);
         fmt_bytes(&mut s, "CUTSCENE_FSET", &fsets);
         fmt_sym_table(&mut s, "CUTSCENE_SPK_LO", spec.cutscenes.len(), "CUT_SPK_", false);

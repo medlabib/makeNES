@@ -122,7 +122,15 @@ try_start_cutscene:
 @scan:
     lda CUTSCENE_LVL,x
     cmp level
+.ifdef CONDITIONAL_CUTSCENES
+    bne @next
+    lda CUTSCENE_FREQ,x
+    jsr check_story_flag
+    bne @found
+@next:
+.else
     beq @found
+.endif
     inx
     cpx #CUTSCENE_COUNT
     bne @scan

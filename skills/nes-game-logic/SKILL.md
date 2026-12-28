@@ -52,13 +52,13 @@ Omit `rules` (or any field inside it) to keep each engine’s defaults. The comp
 ## 3. Native mechanics and stage overrides
 
 - Use `mechanics` for supported abilities, ordinary enemy behavior, pickup interactions, objectives, animation timing and boss phases. The compiler checks genre compatibility and objective requirements. `player.abilities` alone does not grant a move.
-- Use `stage_overrides[i]` for a stage’s palette, soundtrack cue or ordinary `E` enemy behavior. Omitted entries inherit the existing defaults; explicit enemy tags and automatic boss music take precedence.
+- Use `stage_overrides[i]` for a stage’s palette, soundtrack cue, ordinary `E` enemy behavior, pickup quota or shmup enemy fire interval. Omitted entries inherit the existing defaults; explicit enemy tags and automatic boss music take precedence.
 - Study `examples/sky-steps.json` for a pickup objective and `games/moonbound/spec.json` for an air jump and phased boss. Lint the actual map with the same spec, then verify with controller replays.
 
 ## 4. Tuning Guidelines
 
 - **Platformer feel**: Start with `difficulty: "normal"`, `coyote_frames: 6`, and `jump_buffer_frames: 6`. Use `jump_power: "moon"` for low-gravity space stages (`GRAV_HOLD = $18`); raise `gravity` slightly (`92..=104`) only with `"normal"` or `"high"` jump power.
-- **Difficulty curve**: Keep early stages forgiving (`easy` or `normal`), escalate level geometry and enemy tiers (`E` -> `F` -> `J` -> `G`) via `makenes level`, and tie late cutscenes or `endings[]` thresholds (`min_score_thousands`) to skillful play.
+- **Difficulty curve**: In a shmup, use `stage_overrides[].enemy_fire_interval` (24–180 ticks) to tighten ordinary enemy repeat-fire cadence while retaining native first-shot delays and boss patterns. Keep early stages forgiving (`easy` or `normal`), escalate level geometry and enemy tiers (`E` -> `F` -> `J` -> `G`) via `makenes level`, and tie late cutscenes or `endings[]` thresholds (`min_score_thousands`) to skillful play.
 - **Arcade pacing**: In `shmup`, lowering `fire_cooldown` from `10` to `6` makes bullet-heavy stages brisker; pair with `speed_preset: "fast"` only if enemies stay readable. In `fighting`, `ai_skill: "calm"` (`32/36` frame cooldowns) works well for 1P onboarding, while `"fierce"` (`14/18`) demands blocking and spacing.
 - **Sports**: Lower `shot_clock` (`14..=18`) for faster basketball possessions; adjust `td_points` for football and `match_points` for the score either team needs to win.
 

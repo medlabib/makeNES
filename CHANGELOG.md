@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Narrative branches (P14)
+
+- Add optional conditional cutscene variants that react to previously acquired story flags, plus chronology and shadowing diagnostics.
+
 ### Difficulty progression (P13)
 
 - Add opt-in per-stage shmup enemy fire intervals with bounded cooldowns; preserve native first-shot delay, boss phases and projectile patterns.

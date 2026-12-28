@@ -20,7 +20,7 @@ Text is checked against the 43-glyph 5x7 font in `src/art.rs` (`space`, `0-9`, `
 | `npc_text` | `top-down` | Bottom dialog box (`ST_DIALOG`) | Fallback single-line hint or clue |
 | `ending_text` | All 8 | Victory screen (`ST_END`) | Fallback payoff echoing `story_line` |
 | `dialogues[]` | `top-down` | Multi-page `26x3` dialog box | Up to 16 scripts (`room`, `flag_req`, `flag_set`, `text`) |
-| `cutscenes[]` | All 8 | Opening intro & between-level `ST_CUTSCENE` | Up to 16 beats (`after_level` `0..=16`, `speaker`, `song`, `flag_set`, `text`) |
+| `cutscenes[]` | All 8 | Opening intro & between-level `ST_CUTSCENE` | Up to 16 beats (`after_level` `0..=16`, `speaker`, `song`, `flag_req`, `flag_set`, `text`) |
 | `endings[]` | All 8 | Victory screen (`ST_END`) | Up to 8 variants (`min_score_thousands`, `flag_req`, `text`) |
 
 ### Character Restrictions
@@ -43,15 +43,16 @@ makenes story --template top-down --levels 3 -o story_template.json
 makenes story --wrap "BRING THE IRON KEY TO THE NORTH GATE. THE LORD WAITS."
 ```
 
-`makenes story --spec` (and `makenes build --validate`) runs `story_lint` (`analyze_story_graph` / `analyze_story_graph_for_levels`) using fixed-point flag reachability and flags:
+`makenes story --spec` (and `makenes build --validate`) runs `story_lint` (`analyze_story_graph` / `analyze_story_graph_for_levels`) using stage-ordered, fixed-point flag reachability and flags:
 - `unreachable_dialogue`: `dialogue[].flag_req` is never reachably set (catches missing setters, self-loops, and flag cycles).
 - `unused_dialogue_genre`: `dialogues[]` is populated on a non-`top-down` genre.
 - `orphan_dialogue_room`: `top-down` dialogue targets a `room >= max_rooms`.
-- `duplicate_cutscene`: two cutscenes share the same `after_level`.
+- `duplicate_cutscene`: a variant follows an unconditional scene at the same boundary, or repeats an earlier requirement.
+- `unreachable_cutscene`: its required flag cannot be set before the stage boundary.
 - `cutscene_after_end`: `after_level > levels`.
 - `shadowed_ending`: an ending follows an unconditional ending (`flag_req: null`, `min_score_thousands: 0`).
 - `unreachable_ending`: `ending[].flag_req` is never reachably set by any reachable dialogue or cutscene.
-- `unused_flag`: a flag is set but never checked by any dialogue or ending.
+- `unused_flag`: a flag is set but never checked by any dialogue, cutscene or ending.
 
 The helper script `scripts/story_check.py` also checks single-line fields, dialog wrapping, and standalone `{"beats": [...]}` scripts:
 
@@ -60,6 +61,8 @@ python3 skills/nes-storytelling/scripts/story_check.py --spec games/crypt_of_emb
 python3 skills/nes-storytelling/scripts/story_check.py --wrap "BRING THE IRON KEY TO THE NORTH GATE. THE LORD WAITS."
 python3 skills/nes-storytelling/scripts/story_check.py --script story.json
 ```
+
+**Branching scenes:** set a story flag when the player speaks to an NPC, then author a cutscene with the corresponding `flag_req` before an unconditional fallback at the same `after_level`. Only the first eligible scene plays; opening intros cannot require flags. Replay both the conversation and skip routes.
 
 ## 2. Lessons from Classic NES Games
 

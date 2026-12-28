@@ -392,3 +392,76 @@ fn shooter_stage_fire_cadence_switches_between_native_waves() {
     assert_eq!(result.replay_metrics.unwrap().runtime.played_levels_mask&3,3);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn conditional_cutscenes_lint_chronology_and_shadowing() {
+    let mut sp = spec::plan("platformer",Some(42));
+    sp.levels = 2;
+    sp.cutscenes = serde_json::from_value(json!([
+        {"after_level":1,"flag_req":2,"text":"FOUND"},
+        {"after_level":1,"text":"MISSED"},
+        {"after_level":2,"flag_set":2,"text":"TOO LATE"}
+    ])).unwrap();
+    assert!(sp.validate().is_ok());
+    let issues = makenes::story::analyze_story_graph(&sp);
+    assert!(issues.iter().any(|i| i.kind=="unreachable_cutscene"));
+    assert!(!issues.iter().any(|i| i.kind=="duplicate_cutscene"));
+    sp.cutscenes[2].after_level = 0;
+    assert!(!makenes::story::analyze_story_graph(&sp).iter().any(|i| i.kind=="unreachable_cutscene"));
+    sp.cutscenes.swap(0,1);
+    assert!(makenes::story::analyze_story_graph(&sp).iter().any(|i| i.kind=="duplicate_cutscene"));
+    sp.cutscenes[1].after_level = 0;
+    assert!(sp.validate().unwrap_err().contains("flags start clear"));
+    sp.cutscenes[1].after_level = 1;
+    sp.cutscenes[1].flag_req = Some(64);
+    assert!(sp.validate().unwrap_err().contains("flag_req"));
+}
+
+#[test]
+fn player_conversation_selects_a_different_native_cutscene() {
+    let mut sp = spec::plan("topdown",Some(42));
+    sp.levels = 1;
+    sp.enemies.clear();
+    sp.dialogues = serde_json::from_value(json!([
+        {"room":0,"flag_set":2,"text":"THE VAULT IS SAFE"}
+    ])).unwrap();
+    sp.cutscenes = serde_json::from_value(json!([
+        {"after_level":1,"flag_req":2,"flag_set":3,"text":"THE ELDER THANKS YOU"},
+        {"after_level":1,"flag_set":4,"text":"THE ELDER WAITS"}
+    ])).unwrap();
+    sp.endings = serde_json::from_value(json!([
+        {"flag_req":3,"text":"A TRUSTED FRIEND"},
+        {"flag_req":4,"text":"A LONE TRAVELER"}
+    ])).unwrap();
+    assert!(makenes::story::analyze_story_graph(&sp).is_empty());
+    let mut room = level::Level {grid:vec![[0;level::ROWS];16],start:(4,7),ents:vec![]};
+    room.grid[5][7] = makenes::art::TD_NPC;
+    room.grid[2][7] = makenes::art::TD_EXIT;
+    let built = build::build_rom(&sp,Some(vec![room]),None).unwrap();
+    let dir = tmp_dir("conditional_cutscene");
+    let rom = dir.join("game.nes");
+    fs::write(&rom,&built.rom).unwrap();
+    for (talk,index,flags) in [(true,0,12),(false,1,16)] {
+        let mut inputs = vec![json!({"from":15,"to":20,"buttons":["start"]})];
+        if talk {
+            inputs.push(json!({"from":40,"to":43,"buttons":["a"]}));
+            inputs.push(json!({"from":58,"to":61,"buttons":["a"]}));
+        }
+        inputs.push(json!({"from":75,"to":120,"buttons":["left"]}));
+        inputs.push(json!({"from":145,"to":148,"buttons":["a"]}));
+        let mut replay = validate::parse_replay(&json!({
+            "frames":165,"inputs":inputs,
+            "assertions":[
+                {"frame":130,"symbol":"level","equals":1},
+                {"frame":130,"symbol":"state","equals":7},
+                {"frame":130,"symbol":"cut_idx","equals":index},
+                {"frame":130,"symbol":"story_flags","equals":flags}
+            ],
+            "expect":{"state_in":[6]}
+        }).to_string()).unwrap();
+        replay.expect.require_hardware(sp.sprite_budget);
+        let result = validate::validate_replay(&rom,Some(&built.dbg),&replay).unwrap();
+        assert_eq!(result.status,"pass","{result:?}");
+    }
+    let _ = fs::remove_dir_all(dir);
+}

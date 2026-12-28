@@ -895,6 +895,7 @@ fn stage_a_storytelling_coverage() {
 
     let good_cut = story::CutsceneBeat {
         after_level: 1,
+        flag_req: None,
         speaker: Some("ELDER".into()),
         song: Some(1),
         flag_set: None,
@@ -949,6 +950,7 @@ fn stage_a_storytelling_coverage() {
         good_cut,
         story::CutsceneBeat {
             after_level: 2,
+            flag_req: None,
             speaker: None,
             song: None,
             flag_set: None,
@@ -1567,9 +1569,9 @@ fn engines_story_level_art_and_rules_coverage() {
         story::DialogueEntry { room: 5, flag_req: None, flag_set: None, text: "ORPHAN".into() },
     ];
     sp.cutscenes = vec![
-        story::CutsceneBeat { after_level: 0, speaker: Some("GUIDE".into()), song: Some(0), flag_set: Some(11), text: "BEGIN!".into() },
-        story::CutsceneBeat { after_level: 0, speaker: None, song: None, flag_set: None, text: "DUP!".into() },
-        story::CutsceneBeat { after_level: 4, speaker: None, song: None, flag_set: None, text: "LATE!".into() },
+        story::CutsceneBeat { after_level: 0, flag_req: None, speaker: Some("GUIDE".into()), song: Some(0), flag_set: Some(11), text: "BEGIN!".into() },
+        story::CutsceneBeat { after_level: 0, flag_req: None, speaker: None, song: None, flag_set: None, text: "DUP!".into() },
+        story::CutsceneBeat { after_level: 4, flag_req: None, speaker: None, song: None, flag_set: None, text: "LATE!".into() },
     ];
     sp.endings = vec![
         story::EndingVariant { min_score_thousands: 2, flag_req: None, text: "HIGH SCORE END".into() },
@@ -1591,7 +1593,7 @@ fn engines_story_level_art_and_rules_coverage() {
     }
     assert!(sissues.iter().all(|i| i.format_issue().starts_with('[')));
     let mut sp_oob = sp.clone();
-    sp_oob.cutscenes.push(story::CutsceneBeat { after_level: 17, speaker: None, song: None, flag_set: None, text: "OOB".into() });
+    sp_oob.cutscenes.push(story::CutsceneBeat { after_level: 17, flag_req: None, speaker: None, song: None, flag_set: None, text: "OOB".into() });
     assert!(story::analyze_story_graph(&sp_oob).iter().any(|i| i.kind == "cutscene_after_end"));
     let mut dummy_rep = validate::ValidationReport {
         passed: true,
@@ -1625,6 +1627,7 @@ fn engines_story_level_art_and_rules_coverage() {
     let mut intro_sp = spec::plan("cat platformer", Some(7));
     intro_sp.cutscenes = vec![story::CutsceneBeat {
         after_level: 0,
+        flag_req: None,
         speaker: Some("GUIDE".into()),
         song: Some(0),
         flag_set: Some(3),
@@ -1826,7 +1829,7 @@ fn engines_story_level_art_and_rules_coverage() {
     let mut issue_sp = spec::plan("cat platformer", Some(2));
     issue_sp.genre = "platformer".into();
     issue_sp.cutscenes = vec![
-        story::CutsceneBeat { after_level: 1, speaker: None, song: None, flag_set: Some(2), text: "HI".into() },
+        story::CutsceneBeat { after_level: 1, flag_req: None, speaker: None, song: None, flag_set: Some(2), text: "HI".into() },
     ];
     let bad_plat_lv = "P...............................\n................................\n";
     fs::write(mcp_root.join("lv.txt"), bad_plat_lv).unwrap();
@@ -1928,6 +1931,7 @@ fn audit_fixes_regression_and_coverage() {
     let mut cut_sp = spec::plan("cat platformer", Some(4));
     cut_sp.cutscenes = vec![story::CutsceneBeat {
         after_level: 3,
+        flag_req: None,
         speaker: Some("CAT".into()),
         song: None,
         flag_set: None,
@@ -2085,6 +2089,7 @@ fn audit_fixes_regression_and_coverage() {
     });
     hp5_sp.cutscenes = vec![story::CutsceneBeat {
         after_level: 0,
+        flag_req: None,
         speaker: Some("CAT".into()),
         song: None,
         flag_set: None,
@@ -2136,6 +2141,7 @@ fn replay_campaign_progression_and_controller_modes() {
     sp.enemies.clear();
     sp.cutscenes = vec![story::CutsceneBeat {
         after_level: 1,
+        flag_req: None,
         speaker: None,
         song: None,
         flag_set: Some(3),

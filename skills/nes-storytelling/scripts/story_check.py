@@ -111,6 +111,11 @@ def run_spec(spec_path):
         after = cut.get("after_level")
         if after is not None and (not isinstance(after, int) or isinstance(after, bool) or not (0 <= after <= 16)):
             all_errors.append(f"cutscenes[{idx}].after_level: must be integer 0..=16")
+        freq = cut.get("flag_req")
+        if freq is not None and (type(freq) is not int or not 0 <= freq <= 63):
+            all_errors.append(f"cutscenes[{idx}].flag_req: must be integer 0..=63")
+        elif freq is not None and cut.get("after_level") == 0:
+            all_errors.append(f"cutscenes[{idx}].flag_req: new-game intro flags start clear")
         fset = cut.get("flag_set")
         if fset is not None and (not isinstance(fset, int) or isinstance(fset, bool) or not (0 <= fset <= 63)):
             all_errors.append(f"cutscenes[{idx}].flag_set: must be integer 0..=63")

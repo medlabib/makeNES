@@ -562,6 +562,7 @@ fn check_story_flag_preserves_zero_flag_for_index_zero_and_nonzero() {
     let mut sp = game("topdown", json!({}));
     sp.cutscenes = vec![makenes::story::CutsceneBeat {
         after_level: 0,
+        flag_req: None,
         speaker: None,
         song: None,
         flag_set: Some(0),
