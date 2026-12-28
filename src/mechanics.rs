@@ -66,6 +66,9 @@ pub struct Mechanics {
     /// Opt-in solid terrain collision for top-down wisps and guardians.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub solid_chasers: Option<bool>,
+    /// Permit down+A to descend through a grounded one-way platform.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drop_through: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interaction: Option<Interaction>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -116,6 +119,9 @@ impl Mechanics {
         }
         if self.solid_chasers.is_some() {
             require(genre == "top-down", "solid_chasers", genre)?;
+        }
+        if self.drop_through.is_some() {
+            require(genre == "platformer", "drop_through", genre)?;
         }
         match self.interaction {
             Some(HealOnPickup) => require(adventure, "interaction.heal_on_pickup", genre)?,
@@ -269,6 +275,9 @@ impl Mechanics {
         }
         if self.solid_chasers == Some(true) {
             out.push_str("SOLID_CHASERS = 1\n");
+        }
+        if self.drop_through == Some(true) {
+            out.push_str("DROP_THROUGH = 1\n");
         }
         match self.interaction {
             Some(HealOnPickup) => out.push_str("HEAL_PICKUP = 1\n"),

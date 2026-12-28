@@ -751,3 +751,43 @@ fn topdown_solid_chasers_respect_walls_and_rejoin_an_open_route() {
     let default = build::build_rom(&sp, Some(vec![wall]), None).unwrap();
     assert_eq!(disabled.rom,default.rom);
 }
+
+#[test]
+fn platformer_drop_through_only_descends_from_one_way_ground() {
+    assert!(game("topdown", json!({"drop_through":true})).validate().unwrap_err().contains("drop_through"));
+    let mut sp = game("platformer", json!({"drop_through":true}));
+    sp.levels = 1;
+    let mut stage = level::Level {grid:vec![[0;level::ROWS];32], start:(3,6), ents:vec![]};
+    for col in &mut stage.grid {
+        col[12] = makenes::art::MT_GRASS;
+        col[13] = makenes::art::MT_DIRT;
+        col[14] = makenes::art::MT_DIRT;
+    }
+    for c in 2..=5 {
+        stage.grid[c][7] = makenes::art::MT_PLATFORM;
+    }
+    stage.grid[29][11] = makenes::art::MT_EXIT;
+    let built = build::build_rom(&sp, Some(vec![stage.clone()]), None).unwrap();
+    let replay = play(&built, json!({
+        "frames":125,
+        "inputs":[
+            {"from":15,"to":20,"buttons":["start"]},
+            {"from":55,"to":60,"buttons":["down","a"]},
+            {"from":105,"to":110,"buttons":["down","a"]}
+        ],
+        "assertions":[
+            {"frame":45,"symbol":"py","equals":96},
+            {"frame":45,"symbol":"on_ground","equals":1},
+            {"frame":95,"symbol":"py","equals":176},
+            {"frame":95,"symbol":"on_ground","equals":1},
+            {"frame":112,"symbol":"on_ground","equals":0}
+        ],
+        "watch":[{"frame":112,"symbol":"py"}],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8,"max_logic_cycles":29780,"max_nmi_cycles":2273}
+    }));
+    assert!(replay.samples[0].value < 176,"solid floor failed to preserve jumping: {replay:?}");
+    sp.mechanics.as_mut().unwrap().drop_through = Some(false);
+    let disabled = build::build_rom(&sp,Some(vec![stage.clone()]),None).unwrap();
+    sp.mechanics = None;
+    assert_eq!(disabled.rom,build::build_rom(&sp,Some(vec![stage]),None).unwrap().rom);
+}

@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Traversal (P11)
+
+- Add opt-in Down+A drop-through for grounded one-way platform tiles. Preserve solid collisions, normal jumps, and existing ROMs; no extra RAM is needed.
+
 ### Enemy behavior (P10)
 
 - Add opt-in solid collision for top-down wisps and guardians, with leading-edge hitbox probes and sliding pursuit. Retain default ghost-like motion and existing ROM hashes.

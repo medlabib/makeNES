@@ -1050,6 +1050,10 @@
                 "vehicle"
               ]
             },
+            "drop_through": {
+              "type": "boolean",
+              "description": "Platformer only: down+A descends through one-way platforms without changing solid ground."
+            },
             "solid_chasers": {
               "type": "boolean",
               "description": "Top-down only: make wisps and guardians collide with solid terrain while pursuing the player."

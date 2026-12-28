@@ -142,6 +142,8 @@ cargo run -q -- build --spec examples/sky-steps.json --levels examples/sky-steps
 - `collect` requires 1–99 ordinary pickups per stage attempt. The HUD shows the remaining count as C and two digits. Exits unlock at zero. The compiler requires an `X` and enough pickups on each map. It rejects bosses, whose deaths would bypass the quota. Check playability with a replay since the count alone cannot prove reachability.
 - `defeat_boss` requires a final-stage `G`. Final platformer and dungeon exits stay locked until the boss dies and clears the stage. Shooters already hold the camera for a boss. Explicit objectives conflict with `rules.win_score_thousands`.
 
+For platformer games, optional `drop_through: true` lets players press Down+A on a one-way platform to descend to the route below. Solid ground and moving platforms retain their existing collision; the ordinary jump remains available. This uses the existing one-way crossing rule without extra RAM.
+
 For top-down games, optional `solid_chasers: true` gives chasing wisps and guardians the same solid wall, door and chest collision classes as the player. They can continue moving along a free axis when the other axis is blocked. This is local pursuit without a pathfinding queue, and does not change projectile behavior. Omit it or set false to retain the existing ghost-like movement.
 
 Platformer, top-down and shmup also support the following fields inside `mechanics`.

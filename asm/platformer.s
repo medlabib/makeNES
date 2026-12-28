@@ -2560,7 +2560,69 @@ land_test:
     clc
     rts
 
+.ifdef DROP_THROUGH
+; C=1 only when at least one foot rests on a one-way metatile and
+; neither is supported by a solid tile. Crossing the top by one pixel
+; makes land_test's existing old_feet rule ignore that platform.
+drop_from_platform:
+    lda py
+    clc
+    adc #16
+    sta qy
+    lda #3
+    jsr set_qx
+    jsr class_at
+    cmp #1
+    beq @blocked
+    cmp #6
+    beq @blocked
+    sta tmp+2
+    lda #12
+    jsr set_qx
+    jsr class_at
+    cmp #1
+    beq @blocked
+    cmp #6
+    beq @blocked
+    cmp #2
+    beq @drop
+    lda tmp+2
+    cmp #2
+    bne @blocked
+@drop:
+    inc py
+    lda #0
+    sta py_sub
+    sta vy_lo
+    sta vy_hi
+    sta on_ground
+    sta coyote
+    sta jump_buf
+.ifdef AIR_JUMP
+    sta air_jump_used
+.endif
+    sec
+    rts
+@blocked:
+    clc
+    rts
+.endif
+
 player_move_y:
+.ifdef DROP_THROUGH
+    lda on_ground
+    beq @normal_jump
+    lda pad
+    and #PAD_D
+    beq @normal_jump
+    lda pad_new
+    and #PAD_A
+    beq @normal_jump
+    jsr drop_from_platform
+    bcc @normal_jump
+    jmp @nojump
+@normal_jump:
+.endif
     lda on_ground
     beq @dec_coy
 .ifdef AIR_JUMP
