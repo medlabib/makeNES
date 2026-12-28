@@ -37,6 +37,9 @@ fn replay_hardware_evidence_is_measured_not_assumed() {
     assert!(metrics.runtime.sprite_samples > 256);
     assert!(metrics.runtime.logic_samples > 0 && metrics.runtime.nmi_samples > 256);
     assert!(metrics.runtime.played_levels_mask & 1 != 0);
+    assert!(metrics.runtime.rendered_nmi_samples > 256);
+    assert!(metrics.runtime.min_vblank_slack_dots.unwrap() >= 0);
+    assert!((1..=320).contains(&metrics.runtime.vblank_peak_frame.unwrap()));
     for peak in [metrics.runtime.logic_peak_frame, metrics.runtime.nmi_peak_frame, metrics.runtime.sprite_peak_frame, metrics.runtime.oam_peak_frame] {
         assert!((1..=320).contains(&peak.unwrap()));
     }
@@ -72,6 +75,25 @@ fn replay_hardware_evidence_is_measured_not_assumed() {
     assert_eq!(total % 256, u32::from(lagged.lag_counter.unwrap()));
     assert!(lagged.runtime.first_lag_frame.is_some());
 
+    // A test-only NMI performing five OAM DMAs must overrun vblank.
+    // Keep the normal frame handshake so the observer completes the replay.
+    let mut overrun = fs::read(&rom).unwrap();
+    let mut code = vec![0x48, 0xa9, 0x02]; // PHA; LDA #$02
+    for _ in 0..5 {
+        code.extend([0x8d, 0x14, 0x40]); // STA $4014
+    }
+    code.extend([0xa9, 0, 0x85, frame_done, 0xe6, frame, 0x68, 0x4c, ret[0], ret[1]]);
+    overrun[start..start+code.len()].copy_from_slice(&code);
+    let overrun_rom = dir.join("overrun.nes");
+    fs::write(&overrun_rom, overrun).unwrap();
+    let stress = validate::parse_replay(r#"{"frames":80,"expect":{"max_nmi_cycles":2273}}"#).unwrap();
+    let failed = validate::validate_replay(&overrun_rom, Some(&game.dbg), &stress).unwrap();
+    assert_eq!(failed.status, "fail", "{failed:?}");
+    assert!(failed.detail.contains("vblank_deadline"), "{failed:?}");
+    let observed = failed.replay_metrics.unwrap().runtime;
+    assert!(observed.max_nmi_cycles.unwrap() > NTSC_VBLANK_CYCLES);
+    assert!(observed.min_vblank_slack_dots.unwrap() < 0);
+
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -103,5 +125,12 @@ fn truncated_or_over_budget_metrics_fail_even_if_final_lag_byte_is_zero() {
     for needle in ["lag=Some(256)","max_spr=9","max_oam=Some(65)","logic_cycles=Some(30000)","nmi_cycles=Some(2400)","Some(42)"] {
         assert!(over.detail.contains(needle),"{needle}: {}",over.detail);
     }
+    fs::write(&fake,"#!/bin/sh\nMF=$(grep '^local metrics_file' \"$7\" | cut -d'\"' -f2)\nprintf 'frames=60\\nmax_spr=1\\nbad_pal=false\\nppu_samples=55\\nsprite_samples=50\\nmax_oam=3\\nlogic_samples=30\\nlogic_cycles=10000\\nnmi_samples=50\\nnmi_cycles=2260\\nrendered_nmi_samples=49\\nmin_vblank_slack_dots=-3\\nvblank_peak_frame=42\\nlag=0\\nlag_counter=0\\n' > \"$MF\"\nexit 0\n").unwrap();
+    let late = validate::validate_replay_with_mesen(&rom,Some(&game.dbg),&replay,Some(&fake)).unwrap();
+    assert_eq!(late.status,"fail");
+    assert!(late.detail.contains("vblank_deadline"),"{}",late.detail);
+    let late_metrics = late.replay_metrics.unwrap().runtime;
+    assert_eq!(late_metrics.min_vblank_slack_dots, Some(-3));
+    assert_eq!(late_metrics.vblank_peak_frame, Some(42));
     let _ = fs::remove_dir_all(dir);
 }

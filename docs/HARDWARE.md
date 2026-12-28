@@ -28,9 +28,13 @@ Mesen catches many cartridge and runtime problems before hardware testing. The p
 | Layer | Status | What It Proves |
 |---|---|---|
 | ROM format & static CRT checks | Automated in CI | Valid iNES 1.0 / NES 2.0 headers, reset/NMI/IRQ vectors, byte-identical SHA-256 builds, no `$0D` palette bytes, overscan-safe HUD |
-| Headless Mesen 2.1.1 runtime | Automated in CI | Boots to `ST_PLAY`, responds to Port 1 & Port 2 inputs, `0` lag frames, `<= 8` sprites/scanline, APU/DMC writes, MMC3 scanline IRQs, and deterministic controller replays; strict campaign reports also record visible OAM, peak logic/NMI cycles and rendered-stage coverage |
+| Headless Mesen 2.1.1 runtime | Automated in CI | Boots to `ST_PLAY`, responds to Port 1 & Port 2 inputs, `0` lag frames, `<= 8` sprites/scanline, APU/DMC writes, MMC3 scanline IRQs, and deterministic controller replays; strict campaign reports also record visible OAM, peak logic/NMI cycles, minimum rendered-NMI PPU-dot margin before pre-render, and rendered-stage coverage |
 | Physical NES / flash-cart run | Hardware checklist | Real-console PPU alignment, analog CRT sync, cartridge slot power-on RAM state, and battery SRAM retention across power cycles (not yet attested by CI) |
 
+
+## NTSC timing validation
+
+Smoke tests and deterministic replays time gameplay through the frame-ready handshake, after HUD preparation. Rendered NMIs must finish before pre-render begins. The observer derives a signed dot margin from the real PPU entry position and the elapsed CPU cycles including DMA stalls and RTI. Strict validation fails on a negative or missing margin even if the whole-NMI cycle limit is met. The observer leaves ROM bytes unchanged. This conservative check covers the NMI as a whole; intentional forced-blank initialization and MMC3 raster IRQs are separate from it.
 
 ## Recording a physical run
 

@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Hardware timing (P8)
+
+- Use the same read-only frame-ready timing observer for smoke tests and campaign replays.
+- Record the minimum rendered-NMI margin in PPU dots before NTSC pre-render, including DMA stalls and RTI. Reject missing or negative margin in strict validation and report its worst replay frame.
+- Exercise the deadline with a test-only OAM DMA overrun and a regression where an acceptable CPU cycle count still misses the PPU deadline.
+
 ## [0.2.1] - 2026-12-27
 
 ### MCP authoring contract

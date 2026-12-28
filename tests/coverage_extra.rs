@@ -181,6 +181,8 @@ fn validate_helpers_and_edge_cases() {
     assert!((1..=29_780).contains(&metrics.max_logic_cycles.unwrap()));
     // At minimum the rendered NMI incurs a full 256-byte OAM DMA.
     assert!((513..=2_273).contains(&metrics.max_nmi_cycles.unwrap()));
+    assert!(metrics.rendered_nmi_samples > 0);
+    assert!(metrics.min_vblank_slack_dots.unwrap() >= 0);
     let old_symbols = out.dbg.replace("nmi_return", "legacy_return");
     let mut legacy = validate::validate_rom(&rom_path, Some(&old_symbols), Some(&sp), Some(out.bg_tiles), None).unwrap();
     assert!(legacy.passed);
