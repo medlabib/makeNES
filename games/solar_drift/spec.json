@@ -71,7 +71,7 @@
       "after_level": 1,
       "speaker": "COMMAND",
       "song": 1,
-      "text": "BELT CLEAR! ENTER TWILIGHT NEBULA. WATCH DIVERS!"
+      "text": "BELT CLEAR! ENTER TWILIGHT NEBULA. ENEMY FIRE IS FASTER!"
     },
     {
       "after_level": 2,
@@ -91,5 +91,14 @@
       "min_score_thousands": 0,
       "text": "THE GALAXY IS SAFE AGAIN"
     }
+  ],
+  "stage_overrides": [
+    {
+      "enemy_fire_interval": 130
+    },
+    {
+      "enemy_fire_interval": 100
+    },
+    {}
   ]
 }

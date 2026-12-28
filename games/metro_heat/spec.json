@@ -152,7 +152,14 @@
       "after_level": 1,
       "speaker": "FIXER",
       "song": 1,
-      "text": "HEAT LEVEL 3! CHOPPERS OVER NEON CHINATOWN. KEEP MOVING!"
+      "flag_req": 0,
+      "text": "HEAT LEVEL 3! MY CONTACTS SAY CHOPPERS OVER CHINATOWN."
+    },
+    {
+      "after_level": 1,
+      "speaker": "DISPATCH",
+      "song": 1,
+      "text": "HEAT LEVEL 3! NO CONTACT FROM FIXER. CHOPPERS CLOSE IN!"
     },
     {
       "after_level": 2,

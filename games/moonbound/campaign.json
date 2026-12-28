@@ -528,6 +528,11 @@
     }
   ],
   "expect": {
+    "stage_updates": [
+      {"stage": 0, "min": 355, "max": 533},
+      {"stage": 1, "min": 464, "max": 698},
+      {"stage": 2, "min": 415, "max": 623}
+    ],
     "state_in": [
       5
     ],

@@ -299,6 +299,11 @@
     }
   ],
   "expect": {
+    "stage_updates": [
+      {"stage": 0, "min": 614, "max": 922},
+      {"stage": 1, "min": 822, "max": 1234},
+      {"stage": 2, "min": 1096, "max": 1646}
+    ],
     "min_score": 4000,
     "level_at_least": 3,
     "state_in": [

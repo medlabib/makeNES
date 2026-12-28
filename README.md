@@ -118,21 +118,22 @@ In basketball and football, press **Select** on the title screen to choose 1P or
 
 [CI](https://github.com/medlabib/makeNES/actions/workflows/ci.yml) rebuilds the authored showcase games with their own assets and runs strict checks, short controller replays and full campaigns in Mesen. The reports linked below are snapshots of earlier builds. To check your current checkout with cc65 and Mesen installed, run `cargo test --locked --test coverage_extra showcase_games_regression -- --exact`.
 
-Each game also has a full controller-only campaign that reaches its victory ending. The release workflow checks every stage, cumulative lag, scanline sprites, total visible OAM entries and CPU/NMI timing. It includes the UxROM variant in the same checks.
+Each game also has a full controller-only campaign that reaches its victory ending. The release workflow checks every stage, authored pacing windows, cumulative lag, scanline sprites, total visible OAM entries and CPU/NMI timing. It includes the UxROM variant in the same checks.
 
 | Campaign replay | What it checks |
 | --- | --- |
-| [Crypt of Embers](games/crypt_of_embers/campaign.json) | South and east passages in three dungeons, the Ember Crypt Lord encounter, a sword kill and the ending |
+| [Crypt of Embers](games/crypt_of_embers/campaign.json) | Ember quotas that unlock the first two exits, three interconnected dungeons, the Ember Crypt Lord encounter and the ending |
 | [Iron Fist Dojo](games/iron_fist_dojo/campaign.json) | Six round wins against the CPU and both pages of each intermission |
 | [Neon Horizon](games/neon_horizon/campaign.json) | Three laps on each of three highways, both cutscenes and the championship ending |
 | [Turbo Drift](games/turbo_drift/campaign.json) | Twelve laps against the CPU, all ordered checkpoints, both cutscenes and the cup ending |
 | [Starlight Paws](games/starlight_paws/campaign.json) | Five stages, four transitions, the Citadel boss fight and the ending |
-| [Solar Drift](games/solar_drift/campaign.json) | Three stages, a scrolling stop at the Dreadnought, its defeat and the ending |
+| [Solar Drift](games/solar_drift/campaign.json) | Three stages with increasing ordinary enemy fire pressure, a scrolling stop at the Dreadnought, its defeat and the ending |
 | [Gridiron Blitz](games/gridiron_blitz/campaign.json) | Three football matches, changes of possession and both cutscenes |
 | [Hoop Dynasty](games/hoop_dynasty/campaign.json) | Scoring by both teams, three basketball wins and both cutscenes |
 | [Moonbound](games/moonbound/campaign.json) | Three stages with air jumps, a phased final boss and the relay restored |
+| [Metro Heat](games/metro_heat/campaign.json) | Three districts, the Fixer conversation and its reactive intermission, vehicle transitions, final boss and escape |
 
-These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for console testing.
+Starlight Paws also supports Down+A to descend through one-way platforms; a focused engine regression covers this move separately from its complete campaign. These tests run in an emulator. See the [hardware guide](docs/HARDWARE.md) for console testing.
 
 ### Selected showcase previews
 

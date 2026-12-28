@@ -40,6 +40,11 @@
     {"frame": 9700, "symbol": "road_spd"}
   ],
   "expect": {
+    "stage_updates": [
+      {"stage": 0, "min": 2656, "max": 3986},
+      {"stage": 1, "min": 2656, "max": 3986},
+      {"stage": 2, "min": 2656, "max": 3986}
+    ],
     "min_score": 3000,
     "level_at_least": 3,
     "state_in": [

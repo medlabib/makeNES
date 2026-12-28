@@ -55,6 +55,7 @@
     "jump_buffer_frames": 6
   },
   "mechanics": {
+    "drop_through": true,
     "interaction": "heal_on_pickup",
     "objective": "defeat_boss",
     "animation": {

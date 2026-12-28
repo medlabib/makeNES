@@ -2,7 +2,7 @@
 
 makeNES is a compiler for agents making authentic NES games. The agent authors the GameSpec, art, levels and music. The compiler emits a deterministic native ROM within NES hardware limits. The emulator tests the result.
 
-P0–P15 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
+P0–P16 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
 
 ## P0 — Correctness
 
@@ -103,6 +103,11 @@ See the [GameSpec schema](game-spec.schema.json), [music schema](music.schema.js
 ## P15 — Gameplay pacing evidence
 
 - Count completed rendered gameplay updates per stage. Support optional author-selected minimum and maximum bounds with explicit failure on missing or inconsistent measurements. Include counts in replay reports and verified manifests.
+
+## P16 — Showcase upgrades
+
+- Apply stage-specific ember quotas to Crypt of Embers, reactive intermission dialogue to Metro Heat, and authored enemy firing progression to Solar Drift. Enable optional drop-through routes in Starlight Paws. Preserve original assets, layouts and mapper targets.
+- Use measured P15 campaign update counts to set per-stage pacing regression windows (roughly ±20%) for every showcase and its UxROM variant. Keep controller-only verification, deterministic rebuilds and strict NES budgets.
 
 ## Evidence required for completion
 

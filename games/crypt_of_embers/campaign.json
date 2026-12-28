@@ -407,6 +407,31 @@
       "frame": 975,
       "symbol": "story_flags",
       "equals": 2
+    },
+    {
+      "frame": 32,
+      "symbol": "items_left",
+      "equals": 1
+    },
+    {
+      "frame": 475,
+      "symbol": "items_left",
+      "equals": 0
+    },
+    {
+      "frame": 532,
+      "symbol": "items_left",
+      "equals": 2
+    },
+    {
+      "frame": 975,
+      "symbol": "items_left",
+      "equals": 0
+    },
+    {
+      "frame": 1032,
+      "symbol": "items_left",
+      "equals": 0
     }
   ],
   "watch": [
@@ -468,6 +493,11 @@
     }
   ],
   "expect": {
+    "stage_updates": [
+      {"stage": 0, "min": 286, "max": 430},
+      {"stage": 1, "min": 295, "max": 443},
+      {"stage": 2, "min": 389, "max": 585}
+    ],
     "min_score": 3500,
     "level_at_least": 3,
     "state_in": [

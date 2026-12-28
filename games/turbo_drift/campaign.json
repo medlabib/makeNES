@@ -134,6 +134,12 @@
     {"frame": 4654, "symbol": "car_y"}
   ],
   "expect": {
+    "stage_updates": [
+      {"stage": 0, "min": 607, "max": 911},
+      {"stage": 1, "min": 866, "max": 1300},
+      {"stage": 2, "min": 577, "max": 867},
+      {"stage": 3, "min": 853, "max": 1281}
+    ],
     "min_score": 4120,
     "level_at_least": 4,
     "state_in": [

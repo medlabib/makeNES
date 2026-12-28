@@ -51,6 +51,11 @@
     {"frame": 3535, "symbol": "state", "equals": 5}
   ],
   "expect": {
+    "stage_updates": [
+      {"stage": 0, "min": 878, "max": 1318},
+      {"stage": 1, "min": 941, "max": 1413},
+      {"stage": 2, "min": 914, "max": 1372}
+    ],
     "min_score": 36,
     "level_at_least": 3,
     "state_in": [

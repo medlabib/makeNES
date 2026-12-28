@@ -61,12 +61,12 @@
     {
       "room": 0,
       "flag_set": 0,
-      "text": "SEAL THE EMBER LORD IN THE CITADEL! TAKE MY BLADE."
+      "text": "THE GATES DEMAND EMBERS. TAKE MY BLADE AND SEAL THE LORD!"
     },
     {
       "room": 0,
       "flag_req": 0,
-      "text": "YOUR WIDE SLASH CAN CUT THROUGH CRYPT GUARDS!"
+      "text": "GATHER EMBERS TO OPEN THE GATES. WIDE SLASH BREAKS GUARDS!"
     }
   ],
   "cutscenes": [
@@ -74,7 +74,7 @@
       "after_level": 1,
       "speaker": "WARDEN",
       "song": 1,
-      "text": "THE OUTER CRYPT IS CLEAR. ENTER THE ASHEN HALLS!"
+      "text": "THE ASHEN HALLS NEED TWO EMBERS. GATHER THEM TO OPEN THE GATE!"
     },
     {
       "after_level": 2,
@@ -94,5 +94,14 @@
       "min_score_thousands": 0,
       "text": "THE EMBERS SLEEP ONCE MORE"
     }
+  ],
+  "stage_overrides": [
+    {
+      "collect_goal": 1
+    },
+    {
+      "collect_goal": 2
+    },
+    {}
   ]
 }

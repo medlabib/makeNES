@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Showcase upgrades (P16)
+
+- Use stage-specific pickup objectives in Crypt of Embers, flag-dependent cutscenes in Metro Heat, and progressively tighter ordinary enemy fire in Solar Drift. Enable Down+A platform drop-through in Starlight Paws. Add measured stage pacing checks to all campaign replays.
+
 ### Gameplay pacing evidence (P15)
 
 - Add per-stage rendered gameplay update counts and optional replay pacing bounds, without changing cartridge bytes.
