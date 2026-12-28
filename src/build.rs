@@ -281,6 +281,9 @@ fn emit_data_inc(
     if let Some(goals) = crate::stage::collect_table(&spec.stage_overrides, n) {
         format_u8_table(&mut s, "LVL_COLLECT_GOAL", &goals);
     }
+    if let Some(intervals) = crate::stage::enemy_fire_table(&spec.stage_overrides, n) {
+        format_u8_table(&mut s, "LVL_ENEMY_FIRE", &intervals);
+    }
     let cols: Vec<u8> = levels.iter().map(|l| l.cols() as u8).collect();
     let maxcam_lo: Vec<u8> = levels.iter().map(|l| (((l.cols().saturating_sub(16)) * 16) & 0xFF) as u8).collect();
     let maxcam_hi: Vec<u8> = levels.iter().map(|l| ((((l.cols().saturating_sub(16)) * 16) >> 8) & 0xFF) as u8).collect();
@@ -498,6 +501,9 @@ pub fn build_rom_with_tools(
         }
         if spec.stage_overrides.iter().any(|stage| stage.collect_goal.is_some()) {
             config_inc.push_str("COLLECT_GOAL = 0\nSTAGE_COLLECT_GOALS = 1\n");
+        }
+        if spec.stage_overrides.iter().any(|stage| stage.enemy_fire_interval.is_some()) {
+            config_inc.push_str("STAGE_ENEMY_FIRE = 1\n");
         }
         config_inc.push_str(&crate::rules::emit_rules_config(spec));
         if let Some(m) = &spec.mechanics {

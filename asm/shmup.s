@@ -2596,13 +2596,29 @@ update_enemies:
     beq @bs_fire
     cmp #$40
     beq @hv_fire
+.ifdef STAGE_ENEMY_FIRE
+    ldy level
+    lda LVL_ENEMY_FIRE,y
+    bne @reload_normal
+.endif
     lda #90
+.ifdef STAGE_ENEMY_FIRE
+@reload_normal:
+.endif
     sta e_cd,x
     lda #0
     jsr spawn_eb_vy
     jmp @pcol
 @hv_fire:
+.ifdef STAGE_ENEMY_FIRE
+    ldy level
+    lda LVL_ENEMY_FIRE,y
+    bne @reload_heavy
+.endif
     lda #70
+.ifdef STAGE_ENEMY_FIRE
+@reload_heavy:
+.endif
     sta e_cd,x
     lda #$FF
     jsr spawn_eb_vy

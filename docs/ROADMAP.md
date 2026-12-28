@@ -2,7 +2,7 @@
 
 makeNES is a compiler for agents making authentic NES games. The agent authors the GameSpec, art, levels and music. The compiler emits a deterministic native ROM within NES hardware limits. The emulator tests the result.
 
-P0–P12 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
+P0–P13 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
 
 ## P0 — Correctness
 
@@ -91,6 +91,10 @@ See the [GameSpec schema](game-spec.schema.json), [music schema](music.schema.js
 
 - Cap the procedural platformer pit probability and late-campaign pit budget, preserving safe starting and ending flats.
 - Replace repetitions of a single generated top-down room layout with three native terrain patterns, retaining reachable doors and enemy spawns.
+
+## P13 — Difficulty progression
+
+- Allow authored shmup stages to vary ordinary enemy repeat-fire intervals independently from player resources and boss phases. Retain the initial reaction window and native projectile patterns.
 
 ## Evidence required for completion
 

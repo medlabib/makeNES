@@ -34,6 +34,8 @@ pub fn audit(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<Valu
     let compiled = music::compile_music(&music, &spec.genre)?;
     let stage_songs = crate::stage::song_table(&spec.stage_overrides, &spec.genre, usize::from(spec.levels));
     let stage_goals = crate::stage::collect_table(&spec.stage_overrides, usize::from(spec.levels));
+    let stage_enemy_fire = crate::stage::enemy_fire_table(&spec.stage_overrides, usize::from(spec.levels));
+    let stage_enemy_fire_bytes = stage_enemy_fire.as_ref().map_or(0, Vec::len);
     let stage_goal_bytes = stage_goals.as_ref().map_or(0, Vec::len);
     let stage_song_bytes = stage_songs.as_ref().map_or(0, Vec::len);
     let music_bytes = stage_song_bytes + 2 * music::NOTE_NAMES.len() + 2 + 3 + 24 + 3 * 4 * 64
@@ -47,6 +49,8 @@ pub fn audit(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<Valu
         "sprite_tiles_used": chr.spr_tiles_used,
         "sprite_budget_runtime": spec.sprite_budget,
         "palettes": palettes,
+        "stage_enemy_fire_intervals": stage_enemy_fire,
+        "stage_enemy_fire_table_bytes": stage_enemy_fire_bytes,
         "stage_collect_goals": stage_goals,
         "stage_collect_table_bytes": stage_goal_bytes,
         "stage_collect_extra_zp_bytes": u8::from(stage_goal_bytes > 0),

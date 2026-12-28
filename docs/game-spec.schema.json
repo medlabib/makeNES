@@ -1299,6 +1299,13 @@
               null
             ]
           },
+          "enemy_fire_interval": {
+            "description": "Shmup only. Repeat-fire interval for non-boss enemies in gameplay ticks. The first shot retains its native delay.",
+            "anyOf": [
+              { "type": "integer", "minimum": 24, "maximum": 180 },
+              { "type": "null" }
+            ]
+          },
           "collect_goal": {
             "description": "Optional stage-specific pickup quota (platformer or top-down). A stage containing a boss cannot use it.",
             "anyOf": [

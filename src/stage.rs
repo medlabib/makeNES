@@ -42,6 +42,9 @@ pub struct StageOverride {
     /// Optional pickup quota for this stage's exit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub collect_goal: Option<u8>,
+    /// Optional ordinary shmup enemy repeat-fire interval, in gameplay ticks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enemy_fire_interval: Option<u8>,
 }
 
 pub fn validate_count(stages: &[StageOverride], count: usize) -> Result<(), String> {
@@ -65,6 +68,11 @@ pub(crate) fn validate(spec: &GameSpec) -> Result<(), String> {
             Mechanics { enemy_behavior: Some(behavior), ..Default::default() }
                 .validate(&spec.genre, false)
                 .map_err(|e| format!("stage_overrides[{i}]: {e}"))?;
+        }
+        if let Some(interval) = stage.enemy_fire_interval {
+            if spec.genre != "shmup" || !(24..=180).contains(&interval) {
+                return Err(format!("stage_overrides[{i}].enemy_fire_interval must be 24..=180 and is only supported by shmup"));
+            }
         }
         if let Some(goal) = stage.collect_goal {
             if matches!(spec.mechanics.as_ref().and_then(|m| m.objective), Some(Objective::Collect(_))) {
@@ -118,6 +126,14 @@ pub fn collect_table(stages: &[StageOverride], count: usize) -> Option<Vec<u8>> 
         return None;
     }
     Some((0..count).map(|i| stages.get(i).and_then(|stage| stage.collect_goal).unwrap_or(0)).collect())
+}
+
+/// Zero entries retain the native enemy-type cadence; bosses ignore this table.
+pub fn enemy_fire_table(stages: &[StageOverride], count: usize) -> Option<Vec<u8>> {
+    if !stages.iter().any(|stage| stage.enemy_fire_interval.is_some()) {
+        return None;
+    }
+    Some((0..count).map(|i| stages.get(i).and_then(|stage| stage.enemy_fire_interval).unwrap_or(0)).collect())
 }
 
 /// Reuse the existing collection/boss/exit validation for each quota stage.

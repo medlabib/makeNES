@@ -80,7 +80,7 @@ Find the `emu_replay` check in the validation result. Each requested `samples` e
 
 ## Per-stage creative direction
 
-Pass [stage overrides](GameSpec-Reference.md#stage-level-creative-direction) in `spec` to build, audit and level lint. Audit uses the declared number of levels and returns all computed palette tables and `music.stage_songs` (0 main, 1 alt, 2 boss, null if no explicit cue table), including `stage_song_table_bytes`. Build and level lint use the actual number of parsed or generated stages. The source maps keep their ordinary E markers; their compiled behavior is selected from the spec.
+Pass [stage overrides](GameSpec-Reference.md#stage-level-creative-direction) in `spec` to build, audit and level lint. Audit uses the declared number of levels and returns all computed palette tables and `music.stage_songs` (0 main, 1 alt, 2 boss, null if no explicit cue table), including `stage_song_table_bytes`. For shmup difficulty tuning it also reports `stage_enemy_fire_intervals` and `stage_enemy_fire_table_bytes` (zero interval entries retain native defaults). Build and level lint use the actual number of parsed or generated stages. The source maps keep their ordinary E markers; their compiled behavior is selected from the spec.
 
 ## Iterate on an authored game
 

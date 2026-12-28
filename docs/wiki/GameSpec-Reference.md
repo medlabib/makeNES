@@ -58,7 +58,7 @@ For example, `rules.jump_power` on a racing spec is now an error, not a no-op. I
 | `genre` | `string` | `"platformer"`, `"top-down"`, `"shmup"`, `"racing"`, `"fighting"`, `"pseudo3d"`, `"football"`, `"basketball"` |
 | `theme` | `string` | `"grass"`, `"cave"`, `"snow"`, `"night"`, `"space"`, `"castle"`, `"twilight"`, `"citadel"` |
 | `level_themes` | `string[]` | Optional per-level theme overrides across all engines via `LVL_PAL_LO/HI` |
-| `stage_overrides` | `StageOverride[]` (0..=16) | Optional [stage-level creative direction](#stage-level-creative-direction): palette, song, enemy behavior and pickup goals |
+| `stage_overrides` | `StageOverride[]` (0..=16) | Optional [stage-level creative direction](#stage-level-creative-direction): palette, song, enemy behavior, pickup goals and projectile pacing |
 | `mt_palettes` | `u8[]` (10..=13) | Optional BG palette bank (`0..=3`) per metatile slot `0..=12` |
 | `story_line` | `string` | Optional 1..=28 char font-safe hook shown on title screen |
 | `npc_text` | `string` | Optional 1..=28 char fallback line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
@@ -112,6 +112,8 @@ Use the optional ordered `stage_overrides` array to make stages feel distinct wi
 The music compiler also accepts independent 8-, 16-, 32- and 64-step `lead`, `harm`, `bass` and `drum` arrays. It repeats shorter patterns up to exactly 64 steps; the tempo, note and drum token rules and native APU driver are unchanged. This is source-level reuse, not an increase in song memory or a new music format. See the [music schema](../music.schema.json).
 
 For platformers and top-down games, `collect_goal: 1..99` locks that stage's X exit until the player collects the specified number of ordinary map pickups. Stages without a quota use their original exit behavior and do not display the quota HUD. Each quota stage requires enough pickups, an X exit and no boss. A separate final boss stage can use the campaign-wide `defeat_boss` objective. Stage quotas cannot be combined with the campaign-wide collection objective or an early score win. They use one extra zero-page byte and a byte per compiled stage, allocated only when any quota is authored.
+
+For shmups, `enemy_fire_interval: 24..180` selects the repeat-fire cooldown of non-boss enemies for that stage, measured in gameplay updates. The first shot retains its initial 40-tick delay. Cruisers retain their two-projectile pattern, other enemies retain their single shot, and bosses retain their independent attack phases. When omitted, the ordinary 90-tick and cruiser 70-tick defaults remain. A campaign can move from longer cooldowns to tighter encounters without allocating extra RAM.
 
 ## Native mechanics
 

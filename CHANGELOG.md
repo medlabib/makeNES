@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Difficulty progression (P13)
+
+- Add opt-in per-stage shmup enemy fire intervals with bounded cooldowns; preserve native first-shot delay, boss phases and projectile patterns.
+
 ### Level pacing (P12)
 
 - Cap later platformer pit density and preserve grounded recovery space. Rotate three top-down room layouts with distinct obstacles and pickup positions while retaining clear transition corridors.

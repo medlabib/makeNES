@@ -329,3 +329,66 @@ fn late_platformer_stages_keep_recovery_ground_and_room_patterns_vary() {
         assert_ne!(layouts[1].grid[16..32],layouts[2].grid[16..32]);
     }
 }
+
+#[test]
+fn shooter_stage_fire_cadence_is_bounded_optional_and_auditable() {
+    let mut sp = spec::plan("shmup", Some(42));
+    sp.levels = 2;
+    let default = build::build_rom(&sp,None,None).unwrap();
+    sp.stage_overrides = vec![StageOverride::default()];
+    assert_eq!(default.rom,build::build_rom(&sp,None,None).unwrap().rom);
+    assert_eq!(stage::enemy_fire_table(&sp.stage_overrides, 2),None);
+    assert_eq!(makenes::iteration::audit(&sp,None).unwrap()["stage_enemy_fire_table_bytes"],0);
+    sp.stage_overrides[0].enemy_fire_interval = Some(130);
+    assert_eq!(stage::enemy_fire_table(&sp.stage_overrides, 2),Some(vec![130,0]));
+    let audit = makenes::iteration::audit(&sp,None).unwrap();
+    assert_eq!(audit["stage_enemy_fire_intervals"],json!([130,0]));
+    assert_eq!(audit["stage_enemy_fire_table_bytes"],2);
+    for interval in [0,23,181,255] {
+        let mut invalid = sp.clone();
+        invalid.stage_overrides[0].enemy_fire_interval = Some(interval);
+        assert!(invalid.validate().unwrap_err().contains("enemy_fire_interval"));
+    }
+    let mut invalid = sp.clone();
+    invalid.genre = "platformer".into();
+    assert!(invalid.validate().unwrap_err().contains("enemy_fire_interval"));
+}
+
+#[test]
+fn shooter_stage_fire_cadence_switches_between_native_waves() {
+    let mut sp = spec::plan("shmup", Some(42));
+    sp.levels = 2;
+    sp.stage_overrides = serde_json::from_value(json!([
+        {"enemy_fire_interval":130}, {"enemy_fire_interval":32}
+    ])).unwrap();
+    let first = level::Level {grid:vec![[0;level::ROWS];32],start:(2,7),ents:vec![(14,3)]};
+    let mut second = first.clone();
+    second.ents = vec![(14,0x40|3)];
+    let built = build::build_rom(&sp,Some(vec![first,second]),None).unwrap();
+    let syms = validate::parse_dbg_symbols(&built.dbg);
+    let offset = 16+syms["LVL_ENEMY_FIRE"] as usize-0x8000;
+    assert_eq!(&built.rom[offset..offset+2],&[130,32]);
+    let dir = tmp_dir("stage_enemy_fire");
+    let rom = dir.join("game.nes");
+    fs::write(&rom,&built.rom).unwrap();
+    let watch: Vec<_> = (45..100).chain(345..410).map(|frame| json!({"frame":frame,"symbol":"e_cd"})).collect();
+    let mut replay = validate::parse_replay(&json!({
+        "frames":410,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":315,"to":320,"buttons":["start"]}],
+        "assertions":[
+            {"frame":45,"symbol":"level","equals":0},
+            {"frame":310,"symbol":"state","equals":3},
+            {"frame":345,"symbol":"level","equals":1},
+            {"frame":345,"symbol":"e_type","equals":64}
+        ],
+        "watch":watch,
+        "expect":{"state_in":[1]}
+    }).to_string()).unwrap();
+    replay.expect.require_hardware(sp.sprite_budget);
+    let result = validate::validate_replay(&rom,Some(&built.dbg),&replay).unwrap();
+    assert_eq!(result.status,"pass","{result:?}");
+    assert!(result.samples[..55].iter().any(|sample| sample.value == 130));
+    assert!(result.samples[55..].iter().any(|sample| sample.value == 32));
+    assert_eq!(result.replay_metrics.unwrap().runtime.played_levels_mask&3,3);
+    let _ = fs::remove_dir_all(dir);
+}
