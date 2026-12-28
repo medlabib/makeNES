@@ -56,6 +56,10 @@ fn replay_hardware_evidence_is_measured_not_assumed() {
     assert_eq!(no_debug.status, "fail");
     assert!(no_debug.detail.contains("missing timing samples"));
     assert!(no_debug.detail.contains("stage_updates: missing or inconsistent"));
+    let missing = validate::ValidationReport {
+        passed: false, checks: vec![no_debug], metrics: None, screenshot: None, commit: None,
+    };
+    assert!(validate::format_markdown(&missing).contains("Completed gameplay updates by stage: unavailable"));
 
     // Test-only NROM mutation: a short NMI increments the byte on every
     // interrupt and completes the normal handshake. The engine byte wraps;

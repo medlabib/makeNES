@@ -1948,6 +1948,8 @@ pub fn format_markdown(report: &ValidationReport) -> String {
                 m.max_scanline_sprites, r.sprite_peak_frame, r.max_visible_sprites, r.oam_peak_frame, m.lag, r.first_lag_frame);
             if let Some(updates) = r.stage_updates {
                 let _ = writeln!(s, "\nCompleted gameplay updates by stage (0–15): {updates:?}.");
+            } else {
+                let _ = writeln!(s, "\nCompleted gameplay updates by stage: unavailable (matching debug map required).");
             }
         }
         if !c.samples.is_empty() {
