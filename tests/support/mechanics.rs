@@ -763,8 +763,8 @@ fn platformer_drop_through_only_descends_from_one_way_ground() {
         col[13] = makenes::art::MT_DIRT;
         col[14] = makenes::art::MT_DIRT;
     }
-    for c in 2..=5 {
-        stage.grid[c][7] = makenes::art::MT_PLATFORM;
+    for column in &mut stage.grid[2..=5] {
+        column[7] = makenes::art::MT_PLATFORM;
     }
     stage.grid[29][11] = makenes::art::MT_EXIT;
     let built = build::build_rom(&sp, Some(vec![stage.clone()]), None).unwrap();
