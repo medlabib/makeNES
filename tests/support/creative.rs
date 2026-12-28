@@ -382,7 +382,7 @@ fn shooter_stage_fire_cadence_switches_between_native_waves() {
             {"frame":345,"symbol":"e_type","equals":64}
         ],
         "watch":watch,
-        "expect":{"state_in":[1]}
+        "expect":{"state_in":[1],"stage_updates":[{"stage":0,"min":180,"max":300},{"stage":1,"min":40,"max":100}]}
     }).to_string()).unwrap();
     replay.expect.require_hardware(sp.sprite_budget);
     let result = validate::validate_replay(&rom,Some(&built.dbg),&replay).unwrap();

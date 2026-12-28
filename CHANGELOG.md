@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Gameplay pacing evidence (P15)
+
+- Add per-stage rendered gameplay update counts and optional replay pacing bounds, without changing cartridge bytes.
+
 ### Narrative branches (P14)
 
 - Add optional conditional cutscene variants that react to previously acquired story flags, plus chronology and shadowing diagnostics.

@@ -138,6 +138,21 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "stage_updates": {
+          "description": "Optional author-selected pacing bounds on complete rendered gameplay updates per zero-based stage. No duplicate stages; min <= max <= replay frames.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "stage": { "type": "integer", "minimum": 0, "maximum": 15 },
+              "min": { "type": "integer", "minimum": 0, "maximum": 10800 },
+              "max": { "type": "integer", "minimum": 0, "maximum": 10800 }
+            },
+            "required": ["stage", "min", "max"]
+          }
+        },
         "min_score": {
           "anyOf": [
             {

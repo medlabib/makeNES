@@ -2,7 +2,7 @@
 
 makeNES is a compiler for agents making authentic NES games. The agent authors the GameSpec, art, levels and music. The compiler emits a deterministic native ROM within NES hardware limits. The emulator tests the result.
 
-P0–P14 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
+P0–P15 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
 
 ## P0 — Correctness
 
@@ -99,6 +99,10 @@ See the [GameSpec schema](game-spec.schema.json), [music schema](music.schema.js
 ## P14 — Narrative branches
 
 - Compile optional flag-dependent cutscene variants, selected in authored order at stage boundaries. Support an unconditional fallback and lint impossible requirements and shadowed variants. Reuse the existing story flag RAM.
+
+## P15 — Gameplay pacing evidence
+
+- Count completed rendered gameplay updates per stage. Support optional author-selected minimum and maximum bounds with explicit failure on missing or inconsistent measurements. Include counts in replay reports and verified manifests.
 
 ## Evidence required for completion
 

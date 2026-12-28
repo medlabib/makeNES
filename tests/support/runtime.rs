@@ -24,7 +24,7 @@ fn replay_hardware_evidence_is_measured_not_assumed() {
     let game = build::build_rom(&spec::plan("cat platformer", Some(1)), None, None).unwrap();
     let rom = dir.join("game.nes");
     fs::write(&rom, &game.rom).unwrap();
-    let mut replay = validate::parse_replay(r#"{"frames":320,"inputs":[{"from":15,"to":20,"buttons":["start"]}]}"#).unwrap();
+    let mut replay = validate::parse_replay(r#"{"frames":320,"inputs":[{"from":15,"to":20,"buttons":["start"]}],"expect":{"stage_updates":[{"stage":0,"min":100,"max":320},{"stage":1,"min":0,"max":0}]}}"#).unwrap();
     replay.expect.require_hardware(64);
     let measured = validate::validate_replay(&rom, Some(&game.dbg), &replay).unwrap();
     assert_eq!(measured.status, "pass", "{measured:?}");
@@ -37,6 +37,9 @@ fn replay_hardware_evidence_is_measured_not_assumed() {
     assert!(metrics.runtime.sprite_samples > 256);
     assert!(metrics.runtime.logic_samples > 0 && metrics.runtime.nmi_samples > 256);
     assert!(metrics.runtime.played_levels_mask & 1 != 0);
+    let updates = metrics.runtime.stage_updates.unwrap();
+    assert!((100..=320).contains(&updates[0]));
+    assert!(updates[1..].iter().all(|&n| n == 0));
     assert!(metrics.runtime.rendered_nmi_samples > 256);
     assert!(metrics.runtime.min_vblank_slack_dots.unwrap() >= 0);
     assert!((1..=320).contains(&metrics.runtime.vblank_peak_frame.unwrap()));
@@ -47,10 +50,12 @@ fn replay_hardware_evidence_is_measured_not_assumed() {
         passed: true, checks: vec![measured], metrics: None, screenshot: None, commit: None,
     };
     assert!(validate::format_markdown(&report).contains("Replay runtime evidence"));
+    assert!(validate::format_markdown(&report).contains("Completed gameplay updates by stage"));
     // A legacy or missing debug map cannot establish timing or lag.
     let no_debug = validate::validate_replay(&rom, None, &replay).unwrap();
     assert_eq!(no_debug.status, "fail");
     assert!(no_debug.detail.contains("missing timing samples"));
+    assert!(no_debug.detail.contains("stage_updates: missing or inconsistent"));
 
     // Test-only NROM mutation: a short NMI increments the byte on every
     // interrupt and completes the normal handshake. The engine byte wraps;
@@ -132,5 +137,49 @@ fn truncated_or_over_budget_metrics_fail_even_if_final_lag_byte_is_zero() {
     let late_metrics = late.replay_metrics.unwrap().runtime;
     assert_eq!(late_metrics.min_vblank_slack_dots, Some(-3));
     assert_eq!(late_metrics.vblank_peak_frame, Some(42));
+    let _ = fs::remove_dir_all(dir);
+}
+
+
+#[test]
+fn stage_update_expectations_reject_invalid_bounds_and_duplicate_stages() {
+    for fields in [
+        json!([{"stage":16,"min":1,"max":60}]),
+        json!([{"stage":0,"min":20,"max":10}]),
+        json!([{"stage":0,"min":1,"max":61}]),
+        json!([{"stage":0,"min":0,"max":60},{"stage":0,"min":0,"max":60}]),
+    ] {
+        let text = json!({"frames":60,"expect":{"stage_updates":fields}}).to_string();
+        assert!(validate::parse_replay(&text).unwrap_err().contains("stage_updates"));
+    }
+}
+
+#[test]
+fn stage_update_expectations_reject_skips_overlong_runs_and_bad_records() {
+    let dir = tmp_dir("stage_update_fake");
+    let game = build::build_rom(&spec::plan("platformer",Some(1)),None,None).unwrap();
+    let rom = dir.join("game.nes");
+    fs::write(&rom,&game.rom).unwrap();
+    let fake = dir.join("mesen.sh");
+    let replay = validate::parse_replay(r#"{"frames":60,"expect":{"stage_updates":[{"stage":0,"min":20,"max":30},{"stage":1,"min":10,"max":20}]}}"#).unwrap();
+    for (counts,mask,needle) in [
+        ("10,25,0,0,0,0,0,0,0,0,0,0,0,0,0,0",3,"stage_updates[0]=10 outside 20..=30"),
+        ("30,25,0,0,0,0,0,0,0,0,0,0,0,0,0,0",3,"stage_updates[1]=25 outside 10..=20"),
+        ("20,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0",1,"missing or inconsistent"),
+        ("40,30,0,0,0,0,0,0,0,0,0,0,0,0,0,0",3,"missing or inconsistent"),
+        ("20,10",3,"missing or inconsistent"),
+        ("bad",3,"missing or inconsistent"),
+    ] {
+        let script = format!("#!/bin/sh\nMF=$(grep '^local metrics_file' \"$7\" | cut -d'\"' -f2)\nprintf 'frames=60\\nmax_spr=1\\nbad_pal=false\\nlogic_samples=60\\nplayed_levels_mask={mask}\\nstage_updates={counts}\\n' > \"$MF\"\nexit 0\n");
+        fs::write(&fake,script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&fake,fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let result = validate::validate_replay_with_mesen(&rom,Some(&game.dbg),&replay,Some(&fake)).unwrap();
+        assert_eq!(result.status,"fail");
+        assert!(result.detail.contains(needle),"{}",result.detail);
+    }
     let _ = fs::remove_dir_all(dir);
 }

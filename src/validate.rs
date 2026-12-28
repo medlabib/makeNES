@@ -400,6 +400,7 @@ local logic_samples, nmi_samples = 0, 0
 local logic_peak, logic_peak_frame, nmi_peak, nmi_peak_frame
 local lag_total, first_lag_frame = 0, nil
 local played_levels_mask = 0
+local stage_updates
 local rendered_nmi_samples = 0
 local nmi_entry_dots, min_vblank_slack_dots, vblank_peak_frame
 local function clock() return emu.getState().masterClock end
@@ -411,7 +412,9 @@ local function clock() return emu.getState().masterClock end
         syms.get("nmi"), syms.get("nmi_return"), syms.get("state"),
         syms.get("mask_sh"), syms.get("lag_count"), syms.get("level"),
     ) {
-        let _ = writeln!(lua, r#"local function playing() return rb({state}) == 1 and (rb({mask}) & 0x18) ~= 0 end
+        let _ = writeln!(lua, r#"stage_updates = {{}}
+for i = 1, 16 do stage_updates[i] = 0 end
+local function playing() return rb({state}) == 1 and (rb({mask}) & 0x18) ~= 0 end
 emu.addMemoryCallback(function()
   logic_start = playing() and clock() or nil
   logic_stage = rb({level})
@@ -426,6 +429,7 @@ emu.addMemoryCallback(function()
     -- complete updates that began and ended in the same rendered stage.
     if logic_stage == rb({level}) and logic_stage < 16 then
       played_levels_mask = played_levels_mask | (1 << logic_stage)
+      stage_updates[logic_stage + 1] = stage_updates[logic_stage + 1] + 1
     end
     if not logic_peak or cycles > logic_peak then
       logic_peak = cycles; logic_peak_frame = f + 1
@@ -1199,6 +1203,18 @@ pub struct ReplayExpect {
     pub visual_change: Option<bool>,
     pub min_unique_frames: Option<u32>,
     pub min_distinct_colors: Option<u32>,
+    /// Optional per-stage bounds on complete rendered gameplay updates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stage_updates: Vec<StageUpdateExpectation>,
+}
+
+/// Stage indices are zero-based, and retries accumulate within each stage.
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StageUpdateExpectation {
+    pub stage: u8,
+    pub min: u32,
+    pub max: u32,
 }
 
 /// Read-only assertion against a one-byte debug symbol in NES internal RAM.
@@ -1247,6 +1263,8 @@ pub struct ReplayRuntime {
     pub play_frames: u32,
     /// Bit i is set when stage i completes a measured rendered logic update (zero based).
     pub played_levels_mask: u16,
+    /// Counts from the frame-ready observer. None means no complete symbol map.
+    pub stage_updates: Option<[u32; 16]>,
     pub logic_samples: u32,
     pub max_logic_cycles: Option<u32>,
     pub logic_peak_frame: Option<u32>,
@@ -1381,6 +1399,17 @@ fn replay_requests(replay: &ReplaySpec) -> impl Iterator<Item = (u32, &str)> {
 
 /// Bound the amount of scripted observation and reject unreachable frame numbers.
 fn validate_replay_assertions(replay: &ReplaySpec) -> Result<(), String> {
+    let mut seen = 0u16;
+    for bounds in &replay.expect.stage_updates {
+        if bounds.stage >= 16 || bounds.min > bounds.max || bounds.max > replay.frames {
+            return Err("stage_updates requires stage 0..=15 and 0 <= min <= max <= replay frames".into());
+        }
+        let bit = 1u16 << bounds.stage;
+        if seen & bit != 0 {
+            return Err(format!("duplicate stage_updates expectation for stage {}", bounds.stage));
+        }
+        seen |= bit;
+    }
     if replay.assertions.len() + replay.watch.len() > 128 {
         return Err("replay supports at most 128 assertions and watches combined".into());
     }
@@ -1542,6 +1571,7 @@ emu.addEventCallback(function()
       out:write("sprite_samples=" .. tostring(sprite_samples) .. "\n")
       out:write("play_frames=" .. tostring(play_frames) .. "\n")
       out:write("played_levels_mask=" .. tostring(played_levels_mask) .. "\n")
+      if stage_updates then out:write("stage_updates=" .. table.concat(stage_updates, ",") .. "\n") end
       out:write("logic_samples=" .. tostring(logic_samples) .. "\n")
       out:write("nmi_samples=" .. tostring(nmi_samples) .. "\n")
       if sprite_samples > 0 then
@@ -1704,6 +1734,8 @@ pub fn run_replay_with_snapshots(
             "oam_peak_frame" => runtime.oam_peak_frame = v.parse().ok(),
             "play_frames" => runtime.play_frames = v.parse().unwrap_or(0),
             "played_levels_mask" => runtime.played_levels_mask = v.parse().unwrap_or(0),
+            "stage_updates" => runtime.stage_updates = v.split(',').map(str::parse::<u32>)
+                .collect::<Result<Vec<_>, _>>().ok().and_then(|values| values.try_into().ok()),
             "logic_samples" => runtime.logic_samples = v.parse().unwrap_or(0),
             "logic_cycles" => runtime.max_logic_cycles = v.parse().ok(),
             "logic_peak_frame" => runtime.logic_peak_frame = v.parse().ok(),
@@ -1788,6 +1820,26 @@ pub fn run_replay_with_snapshots(
         && (runtime.rendered_nmi_samples == 0 || runtime.min_vblank_slack_dots.is_none_or(|dots| dots < 0))
     {
         fails.push(format!("vblank_deadline: minimum PPU dots={:?}, rendered NMI samples={}, worst frame {:?} (negative or missing margin)", runtime.min_vblank_slack_dots, runtime.rendered_nmi_samples, runtime.vblank_peak_frame));
+    }
+    if !ex.stage_updates.is_empty() {
+        let observed = runtime.stage_updates.filter(|counts| {
+            // Counts and coverage bits come from the same completed update.
+            let mask = counts.iter().enumerate().fold(0u16, |mask, (stage, &count)| {
+                mask | (u16::from(count > 0) << stage)
+            });
+            let sum: u64 = counts.iter().copied().map(u64::from).sum();
+            runtime.logic_samples > 0 && mask == runtime.played_levels_mask && sum <= u64::from(runtime.logic_samples)
+        });
+        if let Some(counts) = observed {
+            for bounds in &ex.stage_updates {
+                let count = counts[bounds.stage as usize];
+                if !(bounds.min..=bounds.max).contains(&count) {
+                    fails.push(format!("stage_updates[{}]={count} outside {}..={}", bounds.stage, bounds.min, bounds.max));
+                }
+            }
+        } else {
+            fails.push("stage_updates: missing or inconsistent rendered gameplay evidence".into());
+        }
     }
     if let Some(min_a) = ex.min_apu_writes {
         if apu < min_a {
@@ -1894,6 +1946,9 @@ pub fn format_markdown(report: &ValidationReport) -> String {
                 r.logic_samples, r.max_logic_cycles, r.logic_peak_frame, r.nmi_samples, r.max_nmi_cycles, r.nmi_peak_frame,
                 r.rendered_nmi_samples, r.min_vblank_slack_dots, r.vblank_peak_frame,
                 m.max_scanline_sprites, r.sprite_peak_frame, r.max_visible_sprites, r.oam_peak_frame, m.lag, r.first_lag_frame);
+            if let Some(updates) = r.stage_updates {
+                let _ = writeln!(s, "\nCompleted gameplay updates by stage (0–15): {updates:?}.");
+            }
         }
         if !c.samples.is_empty() {
             s.push_str("\n| Frame | RAM symbol | Value |\n|---:|---|---:|\n");

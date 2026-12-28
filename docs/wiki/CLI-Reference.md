@@ -19,6 +19,16 @@ An author may request tighter limits in the [replay schema](../replay.schema.jso
 
 `replay_metrics.frames` is the number observed, not the requested count. `lag_counter` is the raw final byte for debugging; `lag` is the per-NMI cumulative observation. `runtime` contains sample counts, peak cycles and peak frame numbers, maximum visible OAM entries, first lag frame (if present), rendered gameplay frames and a zero-based `played_levels_mask`. Bit i indicates stage i completed a measured rendered gameplay update without changing stages. Intentional rendering-off room/stage transitions are excluded from logic timing; NMI samples include all observed complete NMIs. Smoke and replay timing use the same frame-ready handshake. The rendered-NMI margin uses the actual Mesen PPU scanline and dot at handler entry, elapsed CPU cycles (including stalls), and the six RTI cycles. The strict NMI check requires a measured nonnegative margin and reports the worst replay frame. Forced-blank initialization and MMC3 mid-frame scroll IRQs are outside this deadline check. Palette and OAM are end-frame samples, not exhaustive per-dot PPU traces. OAM sampling begins with the first engine DMA, not undefined power-on OAM. This measures the supplied replay in the pinned NTSC emulator; it is not physical-console verification.
 
+### Gameplay pacing checks
+
+`replay_metrics.runtime.stage_updates` contains sixteen counts, indexed by zero-based stage. Each increments only when an update begins and ends in the same rendered gameplay stage. Menus, cutscenes, forced-blank loads and stage-transition updates do not count. Repeated attempts accumulate. With a matching debug map, authors can opt into pacing bounds such as:
+
+```json
+{"expect":{"stage_updates":[{"stage":0,"min":120,"max":600},{"stage":1,"min":180,"max":900}]}}
+```
+
+Include each stage at most once; use `0 <= min <= max <= frames`. Missing or inconsistent measurements fail when bounds are requested. Compare replays that reach the intended endings, and use assertions for specific mechanics. These bounds establish regression evidence for the supplied input sequence, not a universal difficulty or fun score.
+
 The makeNES CLI binary is built as `makenes` (`cargo run -- <subcommand>`).
 
 ## `plan`

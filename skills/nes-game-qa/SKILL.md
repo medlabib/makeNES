@@ -32,7 +32,7 @@ Omit `--levels` for procedurally generated maps (such as Neon Horizon). Confirm 
 - `emu_screen_rendered` (non-blank frame 10) and `emu_visual_response` (title -> start -> play -> end all change visually)
 - `emu_lag_frames == 0`, `emu_sprite_limit <= 8`, `emu_palette_ram`
 
-For a full campaign, use the same ROM and matching debug map with `validate --strict --replay campaign.json --report evidence.json`. Record the actual ending, rendered-stage mask, zero cumulative lag, at most eight sprites per scanline, visible OAM within the spec budget (set replay `expect.max_oam` explicitly when validating an existing ROM), at most 29,780 elapsed logic cycles and 2,273 NMI cycles. Missing evidence fails strict validation. See `docs/wiki/CLI-Reference.md#whole-replay-hardware-evidence`.
+For a full campaign, use the same ROM and matching debug map with `validate --strict --replay campaign.json --report evidence.json`. Record the actual ending, rendered-stage mask, zero cumulative lag, at most eight sprites per scanline, visible OAM within the spec budget (set replay `expect.max_oam` explicitly when validating an existing ROM), at most 29,780 elapsed logic cycles and 2,273 NMI cycles. Missing evidence fails strict validation. For pacing regressions, compare `runtime.stage_updates` across reference replays and optionally set `expect.stage_updates` to stage/min/max bounds. Test both intended routes and failure cases; a passing replay is evidence for its input sequence, not a fun score. See `docs/wiki/CLI-Reference.md#whole-replay-hardware-evidence`.
 
 ## 2. Playtest and Visual Review
 
