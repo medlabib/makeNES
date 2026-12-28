@@ -2,6 +2,16 @@
 .ifdef COLLECT_GOAL
 ; Draw C and two remaining-item digits on the otherwise unused boss HUD row.
 draw_quota:
+.ifdef STAGE_COLLECT_GOALS
+    ldx level
+    cpx #NUM_LEVELS
+    bcs @skip
+    lda LVL_COLLECT_GOAL,x
+    bne @show
+@skip:
+    rts
+@show:
+.endif
     lda items_left
     ldx #$30
 @tens:

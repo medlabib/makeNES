@@ -186,7 +186,7 @@ impl GameSpec {
                 return Err("room_cols must be 1..=4".into());
             }
         }
-        crate::stage::validate(&self.stage_overrides, &self.genre)?;
+        crate::stage::validate(self)?;
         crate::story::validate_story_spec(self)?;
         crate::rules::validate_rules(self)?;
         if let Some(m) = &self.mechanics {

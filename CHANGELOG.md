@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Stage objectives (P9)
+
+- Add opt-in stage-specific pickup quotas for platformer and top-down campaigns, including native exit gating, a quota HUD only on quota stages, shared level lint and resource audit.
+
 ### Hardware timing (P8)
 
 - Use the same read-only frame-ready timing observer for smoke tests and campaign replays.

@@ -278,6 +278,9 @@ fn emit_data_inc(
     if let Some(songs) = crate::stage::song_table(&spec.stage_overrides, &spec.genre, n) {
         format_u8_table(&mut s, "LVL_SONG", &songs);
     }
+    if let Some(goals) = crate::stage::collect_table(&spec.stage_overrides, n) {
+        format_u8_table(&mut s, "LVL_COLLECT_GOAL", &goals);
+    }
     let cols: Vec<u8> = levels.iter().map(|l| l.cols() as u8).collect();
     let maxcam_lo: Vec<u8> = levels.iter().map(|l| (((l.cols().saturating_sub(16)) * 16) & 0xFF) as u8).collect();
     let maxcam_hi: Vec<u8> = levels.iter().map(|l| ((((l.cols().saturating_sub(16)) * 16) >> 8) & 0xFF) as u8).collect();
@@ -386,9 +389,10 @@ pub fn build_rom_with_tools(
     };
 
     crate::stage::apply_enemy_overrides(&spec.stage_overrides, &mut levels)?;
-    let issues = crate::level::lint_campaign(
+    let mut issues = crate::level::lint_campaign(
         &levels, &spec.genre, spec.room_cols, spec.rules.as_ref(), spec.mechanics.as_ref(),
     );
+    issues.extend(crate::stage::collect_issues(&spec.stage_overrides, &levels));
     // A stage that exceeds the runtime table would silently lose its last spawns.
     if let Some(issue) = issues.iter().find(|issue| matches!(issue.kind, "entity_limit" | "mechanics")) {
         return Err(issue.format_issue());
@@ -491,6 +495,9 @@ pub fn build_rom_with_tools(
         }
         if spec.stage_overrides.iter().any(|stage| stage.song.is_some()) {
             config_inc.push_str("STAGE_SONGS = 1\n");
+        }
+        if spec.stage_overrides.iter().any(|stage| stage.collect_goal.is_some()) {
+            config_inc.push_str("COLLECT_GOAL = 0\nSTAGE_COLLECT_GOALS = 1\n");
         }
         config_inc.push_str(&crate::rules::emit_rules_config(spec));
         if let Some(m) = &spec.mechanics {

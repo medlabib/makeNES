@@ -1,5 +1,5 @@
 //! Optional stage-level creative direction, compiled to existing native data.
-use crate::{level::Level, mechanics::{EnemyBehavior, Mechanics}, palette::is_legal_color};
+use crate::{level::{Level, LevelIssue}, mechanics::{EnemyBehavior, Mechanics, Objective}, spec::GameSpec, palette::is_legal_color};
 use serde::{Deserialize, Serialize};
 
 /// Four background and four sprite subpalettes share one universal backdrop.
@@ -39,6 +39,9 @@ pub struct StageOverride {
     pub song: Option<StageSong>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enemy_behavior: Option<EnemyBehavior>,
+    /// Optional pickup quota for this stage's exit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collect_goal: Option<u8>,
 }
 
 pub fn validate_count(stages: &[StageOverride], count: usize) -> Result<(), String> {
@@ -48,9 +51,9 @@ pub fn validate_count(stages: &[StageOverride], count: usize) -> Result<(), Stri
     Ok(())
 }
 
-pub(crate) fn validate(stages: &[StageOverride], genre: &str) -> Result<(), String> {
-    validate_count(stages, 16)?;
-    for (i, stage) in stages.iter().enumerate() {
+pub(crate) fn validate(spec: &GameSpec) -> Result<(), String> {
+    validate_count(&spec.stage_overrides, 16)?;
+    for (i, stage) in spec.stage_overrides.iter().enumerate() {
         if let Some(palette) = &stage.palette {
             for (index, color) in palette.bytes().into_iter().enumerate() {
                 if !is_legal_color(color) {
@@ -60,8 +63,17 @@ pub(crate) fn validate(stages: &[StageOverride], genre: &str) -> Result<(), Stri
         }
         if let Some(behavior) = stage.enemy_behavior {
             Mechanics { enemy_behavior: Some(behavior), ..Default::default() }
-                .validate(genre, false)
+                .validate(&spec.genre, false)
                 .map_err(|e| format!("stage_overrides[{i}]: {e}"))?;
+        }
+        if let Some(goal) = stage.collect_goal {
+            if matches!(spec.mechanics.as_ref().and_then(|m| m.objective), Some(Objective::Collect(_))) {
+                return Err("stage_overrides.collect_goal conflicts with campaign-wide mechanics.objective.collect".into());
+            }
+            let early_win = spec.rules.as_ref().and_then(|r| r.win_score_thousands).is_some();
+            Mechanics { objective: Some(Objective::Collect(goal)), ..Default::default() }
+                .validate(&spec.genre, early_win)
+                .map_err(|e| format!("stage_overrides[{i}].collect_goal: {e}"))?;
         }
     }
     Ok(())
@@ -97,4 +109,29 @@ pub fn song_table(stages: &[StageOverride], genre: &str, count: usize) -> Option
             (i & 1) as u8
         }
     }).collect())
+}
+
+/// Emit a native byte per stage only when a stage-specific pickup goal is used.
+/// Zero means the default exit behavior for that stage.
+pub fn collect_table(stages: &[StageOverride], count: usize) -> Option<Vec<u8>> {
+    if !stages.iter().any(|stage| stage.collect_goal.is_some()) {
+        return None;
+    }
+    Some((0..count).map(|i| stages.get(i).and_then(|stage| stage.collect_goal).unwrap_or(0)).collect())
+}
+
+/// Reuse the existing collection/boss/exit validation for each quota stage.
+pub(crate) fn collect_issues(stages: &[StageOverride], levels: &[Level]) -> Vec<LevelIssue> {
+    let mut issues = Vec::new();
+    for (i, (stage, level)) in stages.iter().zip(levels).enumerate() {
+        if let Some(goal) = stage.collect_goal {
+            let mechanics = Mechanics { objective: Some(Objective::Collect(goal)), ..Default::default() };
+            for mut issue in mechanics.level_issues(std::slice::from_ref(level)) {
+                issue.level = i;
+                issue.message = format!("stage_overrides[{i}].collect_goal: {}", issue.message);
+                issues.push(issue);
+            }
+        }
+    }
+    issues
 }

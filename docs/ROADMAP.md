@@ -2,7 +2,7 @@
 
 makeNES is a compiler for agents making authentic NES games. The agent authors the GameSpec, art, levels and music. The compiler emits a deterministic native ROM within NES hardware limits. The emulator tests the result.
 
-P0–P7 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
+P0–P9 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
 
 ## P0 — Correctness
 
@@ -69,6 +69,15 @@ See [replay verification](wiki/CLI-Reference.md#whole-replay-hardware-evidence),
 - Preserve the existing ROMs and resource limits. Verify optional configuration in all engine templates and a real two-stage controller replay, including selected palette tables, song cues, enemy types and P6 hardware budgets.
 
 See the [GameSpec schema](game-spec.schema.json), [music schema](music.schema.json) and [creative regressions](../tests/support/creative.rs). No new genre, arbitrary scripting, third-party model, or runtime asset loading is required.
+
+## P8 — PPU timing deadlines
+
+- Share gameplay timing boundaries between smoke and campaign tests. Record the actual rendered NMI deadline margin from the PPU position at handler entry, elapsed CPU cycles and RTI.
+- Require measured nonnegative NTSC pre-render margin in strict validation, retaining the complete NMI budget. Verify overrun rejection with injected OAM DMA stalls; preserve existing cartridge hashes.
+
+## P9 — Game logic and objectives
+
+- Permit opt-in stage-specific collection goals with native exit checks, stage-aware lint and conditional HUD. Allow ordinary exploration stages and final boss stages in the same campaign.
 
 ## Evidence required for completion
 

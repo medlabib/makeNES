@@ -1291,6 +1291,13 @@
               null
             ]
           },
+          "collect_goal": {
+            "description": "Optional stage-specific pickup quota (platformer or top-down). A stage containing a boss cannot use it.",
+            "anyOf": [
+              { "type": "integer", "minimum": 1, "maximum": 99 },
+              { "type": "null" }
+            ]
+          },
           "enemy_behavior": {
             "enum": [
               "flyer",

@@ -58,7 +58,7 @@ For example, `rules.jump_power` on a racing spec is now an error, not a no-op. I
 | `genre` | `string` | `"platformer"`, `"top-down"`, `"shmup"`, `"racing"`, `"fighting"`, `"pseudo3d"`, `"football"`, `"basketball"` |
 | `theme` | `string` | `"grass"`, `"cave"`, `"snow"`, `"night"`, `"space"`, `"castle"`, `"twilight"`, `"citadel"` |
 | `level_themes` | `string[]` | Optional per-level theme overrides across all engines via `LVL_PAL_LO/HI` |
-| `stage_overrides` | `StageOverride[]` (0..=16) | Optional [stage-level creative direction](#stage-level-creative-direction): palette, song and enemy behavior |
+| `stage_overrides` | `StageOverride[]` (0..=16) | Optional [stage-level creative direction](#stage-level-creative-direction): palette, song, enemy behavior and pickup goals |
 | `mt_palettes` | `u8[]` (10..=13) | Optional BG palette bank (`0..=3`) per metatile slot `0..=12` |
 | `story_line` | `string` | Optional 1..=28 char font-safe hook shown on title screen |
 | `npc_text` | `string` | Optional 1..=28 char fallback line shown in `top-down` NPC dialog box (`ST_DIALOG`) |
@@ -98,7 +98,8 @@ Use the optional ordered `stage_overrides` array to make stages feel distinct wi
         "sprites": [[16,32,48], [6,22,38], [48,22,15], [2,18,34]]
       },
       "song": "alt",
-      "enemy_behavior": "flyer"
+      "enemy_behavior": "flyer",
+      "collect_goal": 3
     }
   ]
 }
@@ -109,6 +110,8 @@ Use the optional ordered `stage_overrides` array to make stages feel distinct wi
 - **Enemy behavior:** replace the global ordinary `E` spawn behavior for that stage. Platformer: `flyer` or `jumper`; top-down: `wisp` or `guard`; shmup: `diver` or `cruiser`. Other genres reject this field. Explicit `F`, `J`, `G`, `M` tags retain their native meaning where supported. Leave the global behavior unset to keep ordinary E spawns on stages with no override. No new entity slots are allocated. Lint with the same spec as build.
 
 The music compiler also accepts independent 8-, 16-, 32- and 64-step `lead`, `harm`, `bass` and `drum` arrays. It repeats shorter patterns up to exactly 64 steps; the tempo, note and drum token rules and native APU driver are unchanged. This is source-level reuse, not an increase in song memory or a new music format. See the [music schema](../music.schema.json).
+
+For platformers and top-down games, `collect_goal: 1..99` locks that stage's X exit until the player collects the specified number of ordinary map pickups. Stages without a quota use their original exit behavior and do not display the quota HUD. Each quota stage requires enough pickups, an X exit and no boss. A separate final boss stage can use the campaign-wide `defeat_boss` objective. Stage quotas cannot be combined with the campaign-wide collection objective or an early score win. They use one extra zero-page byte and a byte per compiled stage, allocated only when any quota is authored.
 
 ## Native mechanics
 

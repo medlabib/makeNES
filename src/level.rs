@@ -1323,7 +1323,9 @@ pub fn lint_campaign_with_stages(
 ) -> Result<Vec<LevelIssue>, String> {
     let mut compiled = levels.to_vec();
     crate::stage::apply_enemy_overrides(stages, &mut compiled)?;
-    Ok(lint_campaign(&compiled, genre, room_cols, rules, mechanics))
+    let mut issues = lint_campaign(&compiled, genre, room_cols, rules, mechanics);
+    issues.extend(crate::stage::collect_issues(stages, &compiled));
+    Ok(issues)
 }
 
 pub fn lint_campaign(

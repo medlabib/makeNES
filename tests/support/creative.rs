@@ -211,3 +211,91 @@ fn optional_stage_song_tables_link_for_every_genre_and_empty_entries_preserve_de
         assert!(validate::parse_dbg_symbols(&built.dbg).contains_key("LVL_SONG"),"{idea}");
     }
 }
+
+#[test]
+fn stage_pickup_goals_validate_against_the_actual_campaign() {
+    use makenes::mechanics::{Mechanics, Objective};
+    let mut sp = spec::plan("topdown", Some(3));
+    sp.levels = 2;
+    sp.stage_overrides = vec![StageOverride { collect_goal: Some(3), ..Default::default() }];
+    sp.validate().unwrap();
+    assert_eq!(stage::collect_table(&sp.stage_overrides, 2), Some(vec![3, 0]));
+    assert_eq!(stage::collect_table(&[], 2), None);
+    let audit = makenes::iteration::audit(&sp, None).unwrap();
+    assert_eq!(audit["stage_collect_goals"], json!([3, 0]));
+    assert_eq!(audit["stage_collect_table_bytes"], 2);
+    assert_eq!(audit["stage_collect_extra_zp_bytes"], 1);
+    let mut default = sp.clone();
+    default.stage_overrides.clear();
+    assert_eq!(makenes::iteration::audit(&default,None).unwrap()["stage_collect_table_bytes"],0);
+    let mut bad = sp.clone();
+    bad.stage_overrides[0].collect_goal = Some(0);
+    assert!(bad.validate().unwrap_err().contains("collect_goal"));
+    bad.stage_overrides[0].collect_goal = Some(100);
+    assert!(bad.validate().unwrap_err().contains("collect_goal"));
+    bad = sp.clone();
+    bad.genre = "shmup".into();
+    bad.mirroring = "vertical".into();
+    assert!(bad.validate().unwrap_err().contains("collect_goal"));
+    bad = sp.clone();
+    bad.mechanics = Some(Mechanics { objective: Some(Objective::Collect(1)), ..Default::default() });
+    assert!(bad.validate().unwrap_err().contains("campaign-wide"));
+    bad.mechanics = None;
+    bad.rules = Some(makenes::rules::GameRules { win_score_thousands: Some(1), ..Default::default() });
+    assert!(bad.validate().unwrap_err().contains("win_score_thousands"));
+
+    let mut room = level::Level { grid: vec![[0; level::ROWS]; 16], start: (2,7), ents: vec![] };
+    room.grid[4][7] = makenes::art::TD_EXIT;
+    let issues = level::lint_campaign_with_stages(&[room.clone(), room.clone()], &sp.genre, None, None, None, &sp.stage_overrides).unwrap();
+    assert!(issues.iter().any(|i| i.level == 0 && i.message.contains("collect_goal") && i.message.contains("found 0")));
+    assert!(build::build_rom(&sp, Some(vec![room.clone(), room.clone()]), None).err().unwrap().contains("collect_goal"));
+    // A no-quota stage may coexist with a distinct boss objective.
+    sp.stage_overrides[0].collect_goal = Some(1);
+    sp.mechanics = Some(Mechanics { objective: Some(Objective::DefeatBoss), ..Default::default() });
+    room.grid[3][7] = makenes::art::TD_ITEM;
+    let mut boss = room.clone();
+    boss.ents.push((11, 0x20 | 7));
+    assert!(build::build_rom(&sp, Some(vec![room, boss]), None).is_ok());
+}
+
+#[test]
+fn topdown_stage_quota_locks_first_exit_then_allows_an_ordinary_stage() {
+    let mut sp = spec::plan("topdown", Some(42));
+    sp.levels = 2;
+    sp.stage_overrides = vec![StageOverride { collect_goal: Some(3), ..Default::default() }];
+    let mut first = level::Level { grid: vec![[0; level::ROWS]; 16], start: (2,7), ents: vec![] };
+    for col in [4,6,8] {
+        first.grid[col][7] = makenes::art::TD_ITEM;
+    }
+    first.grid[3][7] = makenes::art::TD_EXIT;
+    first.grid[11][7] = makenes::art::TD_EXIT;
+    let mut second = level::Level { grid: vec![[0; level::ROWS]; 16], start: (2,7), ents: vec![] };
+    second.grid[6][7] = makenes::art::TD_EXIT;
+    let dir = tmp_dir("stage_quota");
+    let built = build::build_rom(&sp, Some(vec![first, second]), None).unwrap();
+    let rom = dir.join("game.nes");
+    fs::write(&rom,&built.rom).unwrap();
+    let mut replay = validate::parse_replay(&json!({
+        "frames":300,
+        "inputs":[
+            {"from":15,"to":20,"buttons":["start"]},
+            {"from":35,"to":140,"buttons":["right"]},
+            {"from":170,"to":175,"buttons":["start"]},
+            {"from":195,"to":280,"buttons":["right"]}
+        ],
+        "assertions":[
+            {"frame":60,"symbol":"items_left","equals":2},
+            {"frame":60,"symbol":"level","equals":0},
+            {"frame":110,"symbol":"items_left","equals":0},
+            {"frame":155,"symbol":"level","equals":1},
+            {"frame":190,"symbol":"items_left","equals":0},
+            {"frame":190,"symbol":"state","equals":1}
+        ],
+        "expect":{"level_at_least":2,"state_in":[6]}
+    }).to_string()).unwrap();
+    replay.expect.require_hardware(sp.sprite_budget);
+    let result = validate::validate_replay(&rom, Some(&built.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    assert_eq!(result.replay_metrics.unwrap().runtime.played_levels_mask & 3, 3);
+    let _ = fs::remove_dir_all(dir);
+}

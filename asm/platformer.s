@@ -1704,7 +1704,12 @@ start_pressed:
 
 start_level:
 .ifdef COLLECT_GOAL
+.ifdef STAGE_COLLECT_GOALS
+    ldx level
+    lda LVL_COLLECT_GOAL,x
+.else
     lda #COLLECT_GOAL
+.endif
     sta items_left
 .endif
     jsr ppu_off

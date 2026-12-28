@@ -683,3 +683,22 @@ fn topdown_vehicle_enter_drive_ram_and_exit() {
 }
 
 
+
+#[test]
+fn platformer_pickup_quota_uses_native_stage_table() {
+    let mut sp: spec::GameSpec = serde_json::from_str(SKY).unwrap();
+    sp.mechanics.as_mut().unwrap().objective = None;
+    sp.stage_overrides = vec![makenes::stage::StageOverride { collect_goal: Some(2), ..Default::default() }];
+    let built = build::build_rom(&sp, Some(level::Level::parse_many(MAP, &sp.genre).unwrap()), None).unwrap();
+    assert!(validate::parse_dbg_symbols(&built.dbg).contains_key("LVL_COLLECT_GOAL"));
+    play(&built, json!({
+        "frames":240,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]},{"from":35,"to":225,"buttons":["right"]}],
+        "assertions":[
+            {"frame":80,"symbol":"state","equals":1},
+            {"frame":80,"symbol":"items_left","equals":2},
+            {"frame":155,"symbol":"items_left","equals":0}
+        ],
+        "expect":{"level_at_least":1,"min_score":1020,"state_in":[5],"max_lag":0,"max_sprites":8}
+    }));
+}
