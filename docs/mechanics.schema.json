@@ -13,6 +13,10 @@
         "vehicle"
       ]
     },
+    "solid_chasers": {
+      "type": "boolean",
+      "description": "Top-down only: make wisps and guardians collide with solid terrain while pursuing the player."
+    },
     "enemy_behavior": {
       "enum": [
         "flyer",

@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Enemy behavior (P10)
+
+- Add opt-in solid collision for top-down wisps and guardians, with leading-edge hitbox probes and sliding pursuit. Retain default ghost-like motion and existing ROM hashes.
+
 ### Stage objectives (P9)
 
 - Add opt-in stage-specific pickup quotas for platformer and top-down campaigns, including native exit gating, a quota HUD only on quota stages, shared level lint and resource audit.

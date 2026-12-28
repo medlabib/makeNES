@@ -702,3 +702,52 @@ fn platformer_pickup_quota_uses_native_stage_table() {
         "expect":{"level_at_least":1,"min_score":1020,"state_in":[5],"max_lag":0,"max_sprites":8}
     }));
 }
+
+#[test]
+fn topdown_solid_chasers_respect_walls_and_rejoin_an_open_route() {
+    assert!(game("platformer", json!({"solid_chasers":true})).validate().unwrap_err().contains("solid_chasers"));
+    let mut sp = game("topdown", json!({"solid_chasers":true}));
+    sp.levels = 1;
+    let base = level::Level {
+        grid: vec![[0; level::ROWS];16],
+        start: (2,7),
+        ents: vec![(6,0x80|7)]
+    };
+    let mut wall = base.clone();
+    wall.grid[4][7] = makenes::art::TD_WALL;
+    wall.grid[14][7] = makenes::art::TD_EXIT;
+    let built = build::build_rom(&sp, Some(vec![wall.clone()]), None).unwrap();
+    assert!(validate::parse_dbg_symbols(&built.dbg).contains_key("chase_solid"));
+    let replay = play(&built, json!({
+        "frames":210,
+        "inputs":[
+            {"from":15,"to":20,"buttons":["start"]},
+            {"from":125,"to":170,"buttons":["up"]}
+        ],
+        "assertions":[
+            {"frame":120,"symbol":"e_xlo","equals":77},
+            {"frame":120,"symbol":"e_y","equals":112}
+        ],
+        "watch":[{"frame":210,"symbol":"e_xlo"}],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8,"max_logic_cycles":29780,"max_nmi_cycles":2273}
+    }));
+    assert!(replay.samples[0].value < 64, "enemy did not slide through the open route: {replay:?}");
+
+    // Guard the guardian against bypassing a locked door as well.
+    let mut door = wall.clone();
+    door.grid[4][7] = makenes::art::TD_DOOR;
+    door.ents = vec![(6,0x20|7)];
+    let guardian = build::build_rom(&sp, Some(vec![door]), None).unwrap();
+    play(&guardian, json!({
+        "frames":125,
+        "inputs":[{"from":15,"to":20,"buttons":["start"]}],
+        "assertions":[{"frame":120,"symbol":"e_xlo","equals":77}],
+        "expect":{"state_in":[1],"max_lag":0,"max_sprites":8}
+    }));
+
+    sp.mechanics.as_mut().unwrap().solid_chasers = Some(false);
+    let disabled = build::build_rom(&sp, Some(vec![wall.clone()]), None).unwrap();
+    sp.mechanics = None;
+    let default = build::build_rom(&sp, Some(vec![wall]), None).unwrap();
+    assert_eq!(disabled.rom,default.rom);
+}

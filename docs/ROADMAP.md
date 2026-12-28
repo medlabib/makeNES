@@ -2,7 +2,7 @@
 
 makeNES is a compiler for agents making authentic NES games. The agent authors the GameSpec, art, levels and music. The compiler emits a deterministic native ROM within NES hardware limits. The emulator tests the result.
 
-P0–P9 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
+P0–P10 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
 
 ## P0 — Correctness
 
@@ -78,6 +78,10 @@ See the [GameSpec schema](game-spec.schema.json), [music schema](music.schema.js
 ## P9 — Game logic and objectives
 
 - Permit opt-in stage-specific collection goals with native exit checks, stage-aware lint and conditional HUD. Allow ordinary exploration stages and final boss stages in the same campaign.
+
+## P10 — Enemy behavior
+
+- Give top-down chasers an optional solid hitbox with axis-separated, wall-aware movement. Preserve existing default behavior and avoid an unbounded pathfinding algorithm.
 
 ## Evidence required for completion
 

@@ -3030,6 +3030,10 @@ update_entities:
     beq @boss
     jmp @patrol
 @wisp:
+.ifdef SOLID_CHASERS
+    jsr chase_solid
+    jmp @hit
+.else
     ; Chaser wisp: floats directly toward player X/Y
     lda e_xlo,x
     cmp px_lo
@@ -3052,6 +3056,7 @@ update_entities:
     jmp @hit_j
 @wy_d:
     inc e_y,x
+.endif
 @hit_j:
     jmp @hit
 @boss:
@@ -3070,6 +3075,10 @@ update_entities:
     lda frame
     and #2
     beq @hit_j
+.ifdef SOLID_CHASERS
+    jsr chase_solid
+    jmp @hit
+.else
     lda e_xlo,x
     cmp px_lo
     beq @by
@@ -3100,6 +3109,7 @@ update_entities:
     bcs @hit_j
     inc e_y,x
     jmp @hit_j
+.endif
 @patrol:
     lda e_dir,x
     bne @ml
@@ -3174,6 +3184,99 @@ update_entities:
     jmp @l
 @r:
     rts
+
+.ifdef SOLID_CHASERS
+; Bounded axis-separated pursuit. Test the leading two hitbox corners
+; against the same wall/door/chest classes as the player. Slide on the
+; free axis if the other is blocked. No pathfinding queue or extra RAM.
+chase_solid:
+    lda e_xlo,x
+    cmp px_lo
+    beq @axis_y
+    bcc @right
+    cmp #1
+    bcc @axis_y
+    lda #1
+    sta e_dir,x
+    lda e_xlo,x
+    clc
+    adc #2                  ; next x + 3
+    jmp @probe_x
+@right:
+    cmp #239
+    bcs @axis_y
+    lda #0
+    sta e_dir,x
+    lda e_xlo,x
+    clc
+    adc #13                 ; next x + 12
+@probe_x:
+    sta qx_lo
+    lda e_y,x
+    clc
+    adc #3
+    sta qy
+    jsr class_at
+    jsr is_solid
+    ldx ent_i
+    bcs @axis_y
+    lda e_y,x
+    clc
+    adc #13
+    sta qy
+    jsr class_at
+    jsr is_solid
+    ldx ent_i
+    bcs @axis_y
+    lda e_dir,x
+    beq @move_right
+    dec e_xlo,x
+    jmp @axis_y
+@move_right:
+    inc e_xlo,x
+@axis_y:
+    lda e_y,x
+    cmp py
+    beq @done
+    bcc @down
+    cmp #1
+    bcc @done
+    clc
+    adc #2                 ; next y + 3
+    jmp @probe_y
+@down:
+    cmp #223
+    bcs @done
+    clc
+    adc #14                ; next y + 13
+@probe_y:
+    sta qy
+    lda e_xlo,x
+    clc
+    adc #3
+    sta qx_lo
+    jsr class_at
+    jsr is_solid
+    ldx ent_i
+    bcs @done
+    lda e_xlo,x
+    clc
+    adc #12
+    sta qx_lo
+    jsr class_at
+    jsr is_solid
+    ldx ent_i
+    bcs @done
+    lda e_y,x
+    cmp py
+    bcc @move_down
+    dec e_y,x
+    rts
+@move_down:
+    inc e_y,x
+@done:
+    rts
+.endif
 
 .ifdef VEHICLE
 vehicle_ram_enemy:

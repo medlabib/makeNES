@@ -63,6 +63,9 @@ pub struct Mechanics {
     pub ability: Option<Ability>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enemy_behavior: Option<EnemyBehavior>,
+    /// Opt-in solid terrain collision for top-down wisps and guardians.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub solid_chasers: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interaction: Option<Interaction>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -110,6 +113,9 @@ impl Mechanics {
                 Diver | Cruiser => "shmup",
             };
             require(genre == expected, "enemy_behavior", genre)?;
+        }
+        if self.solid_chasers.is_some() {
+            require(genre == "top-down", "solid_chasers", genre)?;
         }
         match self.interaction {
             Some(HealOnPickup) => require(adventure, "interaction.heal_on_pickup", genre)?,
@@ -260,6 +266,9 @@ impl Mechanics {
             Some(Ability::StartShield) => out.push_str("START_SHIELD = 1\n"),
             Some(Ability::Vehicle) => out.push_str("VEHICLE = 1\n"),
             None => {}
+        }
+        if self.solid_chasers == Some(true) {
+            out.push_str("SOLID_CHASERS = 1\n");
         }
         match self.interaction {
             Some(HealOnPickup) => out.push_str("HEAL_PICKUP = 1\n"),
