@@ -371,6 +371,13 @@ pub struct StoryTemplate {
 pub fn template_story(genre: &str, levels: u8) -> StoryTemplate {
     let last = levels.clamp(1, 16);
     let (hook, end_ok, speaker, intro, finale) = match genre {
+        "brawler" => (
+            "RECLAIM THE BRASS WARD",
+            "THE WARD IS FREE",
+            "WATCHMAN",
+            "MOVE THROUGH EACH BLOCK. GUARD, STRIKE, AND DRIVE THE FOES OUT.",
+            "THE LAST FOE IS DOWN. THE WARD IS YOURS AGAIN.",
+        ),
         "run-and-gun" => (
             "RESTORE THE FRONTIER SIGNAL",
             "THE SIGNAL IS CLEAR",

@@ -2,7 +2,7 @@
 
 makeNES (`makenes`) turns a one-line idea or `GameSpec` JSON into a deterministic NES ROM (`.nes`) via `ca65`/`ld65`, with static, CRT, and headless Mesen 2 checks.
 
-- Genres (`asm/*.s`): `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`, `football`, `basketball`, `jrpg`, `tactics`, `run-and-gun` (P20–P22 acceptance in progress)
+- Genres (`asm/*.s`): `platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`, `football`, `basketball`, `jrpg`, `tactics`, `run-and-gun`, `brawler` (P20–P23 acceptance in progress)
 - Mappers: `nrom` (Mapper 0, max 4 levels), `uxrom` (Mapper 2, 128 KiB PRG, 8 KiB CHR-RAM, max 16 levels), `unrom512` (Mapper 30, CHR-RAM, max 16 levels), `mmc3` (Mapper 4, 64 KB PRG + 16 KB CHR-ROM, IRQs, battery PRG-RAM, DMC)
 - MCP: `cargo run -q -- mcp --root .` (`makenes_capabilities`, `makenes_check`, `makenes_plan`, `makenes_build`, `makenes_validate`, `makenes_preview`, `makenes_story`, `makenes_level`, `makenes_audit`, `makenes_inspect`, `makenes_playtest`)
 - Skills (`skills/`): `nes-pixel-art`, `nes-music`, `nes-level-design`, `nes-6502-physics`, `nes-game-logic`, `nes-game-qa`, `nes-storytelling`, `nes-arcade-genres`

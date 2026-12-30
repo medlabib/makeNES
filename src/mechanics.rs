@@ -99,6 +99,9 @@ impl Mechanics {
         use EnemyBehavior::*;
         use Interaction::*;
         use Objective::*;
+        if genre == "brawler" && (self.drop_through.is_some() || matches!(self.objective, Some(DefeatBoss))) {
+            return Err("brawler uses Down to guard and requires all foes cleared before the exit".into());
+        }
         if genre == "run-and-gun" && (self.ability.is_some()
             || matches!(self.objective, Some(DefeatBoss))) {
             return Err("run-and-gun uses native projectile weapons and cleared-room exits, not real-time slash abilities or defeat_boss".into());

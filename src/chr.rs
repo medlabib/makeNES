@@ -412,7 +412,8 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     spr_used += 8;
 
     write_tile(&mut chr, 1, 0x90, &encode_8x8_art(art::HEART)?);
-    write_tile(&mut chr, 1, 0x91, &encode_8x8_art(art::BULLET_P)?);
+    let strike_art = if spec.genre == "brawler" { art::SLASH_H } else { art::BULLET_P };
+    write_tile(&mut chr, 1, 0x91, &encode_8x8_art(strike_art)?);
     write_tile(&mut chr, 1, 0x92, &encode_8x8_art(art::BULLET_E)?);
     write_tile(&mut chr, 1, 0x93, &encode_8x8_art(art::KEY_ICON)?);
     spr_used += 4;

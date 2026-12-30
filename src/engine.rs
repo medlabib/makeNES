@@ -36,6 +36,7 @@ native_engines! {
     "jrpg" => ("asm/jrpg.s", "whole 16-column rooms; required X exit; at most 8 foes; contact starts turn-based encounters", "examples/moonwell", None),
     "tactics" => ("asm/tactics.s", "one 16-column grid per stage; X exit after defeating foes; cardinal tile turns", "examples/iron_causeway", None),
     "run-and-gun" => ("asm/rungun.s", "whole 16-column overhead rooms; two-controller co-op; defeat foes and reach X", "examples/signal_patrol", None),
+    "brawler" => ("asm/brawler.s", "side-scrolling platform geometry, continuous bottom floor, at most six entities; melee and clear-foes exit", "examples/brass_ward", None),
 }
 
 pub fn get(genre: &str) -> Result<&'static Engine, String> {
@@ -45,5 +46,9 @@ pub fn get(genre: &str) -> Result<&'static Engine, String> {
 
 /// Map/art compatibility is not runtime dispatch: variants still link their own entry assembly.
 pub fn map_genre(genre: &str) -> &str {
-    if matches!(genre, "jrpg" | "tactics" | "run-and-gun") { "top-down" } else { genre }
+    match genre {
+        "jrpg" | "tactics" | "run-and-gun" => "top-down",
+        "brawler" => "platformer",
+        _ => genre,
+    }
 }

@@ -541,6 +541,10 @@ pub fn build_rom_with_tools(
                 write("rungun_runtime.inc", include_bytes!("../asm/rungun_runtime.inc"))?;
             }
         }
+        if spec.genre == "brawler" {
+            write("platformer.s", include_bytes!("../asm/platformer.s"))?;
+            write("brawler_runtime.inc", include_bytes!("../asm/brawler_runtime.inc"))?;
+        }
         write("story_runtime.inc", STORY_RUNTIME_INC.as_bytes())?;
         write("mechanics.inc", MECHANICS_INC.as_bytes())?;
         write("stage_a_common.inc", STAGE_A_COMMON_INC.as_bytes())?;

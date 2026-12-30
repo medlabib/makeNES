@@ -1,0 +1,31 @@
+{
+  "title": "BRASS WARD",
+  "genre": "brawler",
+  "theme": "citadel",
+  "story_line": "RECLAIM THE BRASS WARD",
+  "ending_text": "THE WARD IS FREE",
+  "player": {
+    "sprite": "fighter",
+    "abilities": [
+      "walk",
+      "jump",
+      "melee_combo",
+      "guard"
+    ]
+  },
+  "enemies": [
+    "beetle"
+  ],
+  "collectibles": [
+    "coin"
+  ],
+  "levels": 1,
+  "screens": 2,
+  "mapper": "nrom",
+  "mirroring": "vertical",
+  "seed": 603,
+  "rules": {
+    "lives": 3,
+    "player_hp": 3
+  }
+}

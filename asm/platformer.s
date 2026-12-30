@@ -168,6 +168,16 @@ hiscore:       .res 4
 dlg_ptr:       .res 2
 dlg_more:      .res 1
 cut_idx:       .res 1
+.ifdef BRAWLER_NATIVE
+brawl_remaining: .res 1
+brawl_hits:      .res 1
+interact_cnt:
+brawl_swings:    .res 1
+brawl_combo:     .res 1
+brawl_combo_t:   .res 1
+brawl_target:    .res 1
+brawl_defeated:  .res 1
+.endif
 
 .ifdef COLLECT_GOAL
 items_left: .res 1
@@ -1761,6 +1771,10 @@ start_level:
     sta ent_ptr
     lda LVL_ENT_HI,x
     sta ent_ptr+1
+.ifdef BRAWLER_NATIVE
+    jsr brawler_init
+    ldx level
+.endif
     lda ckpt_active
     bne @use_ckpt
     lda LVL_START_ROW,x
@@ -2255,7 +2269,11 @@ play_frame:
     lda state
     cmp #ST_PLAY
     bne @r
+.ifdef BRAWLER_NATIVE
+    jsr brawler_attack
+.else
     jsr update_bolt
+.endif
     lda state
     cmp #ST_PLAY
     bne @r
@@ -2356,6 +2374,7 @@ player_move_x:
     lda #0
     sta moving
     ; Choose max speed: $0240 (sprint with B) or $0180 (walk)
+.ifndef BRAWLER_NATIVE
     lda pad
     and #PAD_B
     beq @walk
@@ -2365,6 +2384,7 @@ player_move_x:
     sta tmp+3
     jmp @input
 @walk:
+.endif
     lda #$80
     sta tmp+2
     lda #$01
@@ -2952,6 +2972,10 @@ tile_pickup_exit:
 @n4:
     cmp #5
     bne @n5
+.ifdef BRAWLER_NATIVE
+    lda brawl_remaining
+    bne @locked_exit
+.endif
 .ifdef COLLECT_GOAL
     lda items_left
     bne @locked_exit
@@ -2962,7 +2986,7 @@ tile_pickup_exit:
     beq @locked_exit
 .endif
     jmp reach_exit
-.if .defined(COLLECT_GOAL) .or .defined(DEFEAT_BOSS)
+.if .defined(COLLECT_GOAL) .or .defined(DEFEAT_BOSS) .or .defined(BRAWLER_NATIVE)
 @locked_exit:
     rts
 .endif
@@ -3607,6 +3631,10 @@ damage_ent:
     ldx ent_i
     rts
 @dead:
+.ifdef BRAWLER_NATIVE
+    dec brawl_remaining
+    inc brawl_defeated
+.endif
     lda #0
     sta e_alive,x
     lda #2
@@ -3627,7 +3655,11 @@ damage_ent:
     sta e_orb_alive
     ldx #0
     jsr add_score
+.ifdef BRAWLER_NATIVE
+    rts
+.else
     jmp reach_exit
+.endif
 @dr:
     rts
 
@@ -3673,6 +3705,9 @@ ent_step:
     bne @despawn_chk
     rts
 @despawn_chk:
+.ifdef BRAWLER_NATIVE
+    jmp @collide
+.endif
     lda e_type,x
     cmp #$20
     beq @collide
@@ -3720,6 +3755,15 @@ ent_step:
     adc #13
     cmp #27
     bcs @r
+.ifdef BRAWLER_NATIVE
+    lda on_ground
+    beq @brawl_hurt
+    lda pad
+    and #PAD_D
+    bne @r
+@brawl_hurt:
+    jmp hurt_player
+.else
     ; Forgiving stomp: falling/apex AND player bottom/center above enemy midline
     lda vy_hi
     bmi @hurt
@@ -3755,6 +3799,7 @@ ent_step:
     sta vy_hi
 @stomp_fx:
     jmp damage_ent
+.endif
 @r:
     rts
 
@@ -4573,6 +4618,9 @@ draw_sprites:
 @done_e:
     rts
 
+.ifdef BRAWLER_NATIVE
+.include "brawler_runtime.inc"
+.endif
 .include "mechanics.inc"
 .include "story_runtime.inc"
 .include "mmc3_runtime.inc"

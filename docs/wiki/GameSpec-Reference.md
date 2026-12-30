@@ -207,3 +207,13 @@ the second regroups in the same room, with independent input, shots and health.
 Defeat foes before reaching X. Real-time slash/vehicle abilities and the
 `defeat_boss` objective are not supported because the engine uses its own
 projectile combat and clear-foes rule. See [Signal Patrol](../../examples/signal_patrol/).
+
+### Side-view scrolling brawler (P23)
+
+Select `genre: "brawler"`. A jumps, B executes short-range melee attacks,
+Down guards contact while grounded. The third timely swing delivers extra
+damage. The platform geometry and scrolling renderer are shared, but
+stomps and ranged B attacks are disabled. Clear all foes before reaching X.
+The stage must have a continuous solid bottom floor and at most six total
+entities, and it cannot use `drop_through` or `defeat_boss`.
+See [Brass Ward](../../examples/brass_ward/).

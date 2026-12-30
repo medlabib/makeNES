@@ -407,3 +407,40 @@ fn native_run_and_gun_independent_second_controller() {
     assert!(output.bytes > 100);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn brawler_native_melee_guard_scroll_and_clear_gate() {
+    let dir = tmp_dir("brawler");
+    let sp: spec::GameSpec = serde_json::from_str(include_str!("../../examples/brass_ward/spec.json")).unwrap();
+    assert_eq!(spec::plan("scrolling brawler", Some(603)).genre, "brawler");
+    let mut invalid = sp.clone();
+    invalid.mechanics = Some(serde_json::from_value(json!({"drop_through":true})).unwrap());
+    assert!(invalid.validate().unwrap_err().contains("Down to guard"));
+    assert_eq!(story::template_story("brawler", 1).story_line, "RECLAIM THE BRASS WARD");
+    let mut generated = level::Level::generate_for_genre("brawler", 1, 0, 4, true);
+    generated.validate_for_genre("brawler").unwrap();
+    generated.ents = vec![(6, 13); 7];
+    assert!(generated.validate_for_genre("brawler").unwrap_err().contains("six total"));
+    let empty = level::Level::generate_campaign_level("brawler", 1, 0, 2, 8, false);
+    assert!(empty.ents.is_empty());
+    generated.ents.clear();
+    generated.grid[4][14] = 0;
+    assert!(generated.validate_for_genre("brawler").unwrap_err().contains("continuous solid"));
+    let map = include_str!("../../examples/brass_ward/levels.txt");
+    let levels = level::Level::parse_many(map, "brawler").unwrap();
+    let out = build::build_rom(&sp, Some(levels.clone()), None).unwrap();
+    assert_eq!(out.rom, build::build_rom(&sp, Some(levels), None).unwrap().rom);
+    assert_eq!(validate::infer_genre_from_dbg(&out.dbg), Some("brawler"));
+    let rom = dir.join("brass.nes");
+    fs::write(&rom, &out.rom).unwrap();
+    fs::write(rom.with_extension("dbg"), &out.dbg).unwrap();
+    let replay = validate::parse_replay(include_str!("../../examples/brass_ward/campaign.json")).unwrap();
+    let result = validate::validate_replay(&rom, Some(&out.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    let mut report = validate::validate_rom(&rom, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), None).unwrap();
+    validate::enforce_strict_validation(&mut report);
+    assert!(report.passed, "{:?}", report.checks);
+    let output = preview::capture_preview(&rom, &dir.join("preview.png"), preview::PreviewFormat::Png, "brawler", 1, None).unwrap();
+    assert!(output.bytes > 100);
+    let _ = fs::remove_dir_all(dir);
+}

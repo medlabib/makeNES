@@ -182,6 +182,14 @@ impl Level {
 
     /// Geometry and required markers shared by both authoring formats.
     pub fn validate_for_genre(&self, genre: &str) -> Result<(), String> {
+        if genre == "brawler" {
+            if self.ents.len() > 6 {
+                return Err("brawler supports at most six total entities per stage".into());
+            }
+            if self.grid.iter().any(|col| !matches!(col[ROWS - 1], MT_GRASS | MT_DIRT | MT_BRICK)) {
+                return Err("brawler stages require a continuous solid bottom floor so foes cannot fall out".into());
+            }
+        }
         if genre == "tactics" && self.cols() != 16 {
             return Err("tactics stages must be exactly 16 columns (one tactical grid)".into());
         }
@@ -385,6 +393,9 @@ impl Level {
         if genre == "tactics" {
             return Self::generate_tactics(seed, idx, enemies);
         }
+        if genre == "brawler" {
+            return Self::generate_brawler(seed, idx, screens, enemies);
+        }
         match crate::engine::map_genre(genre) {
             "top-down" => Self::generate_topdown(seed, idx, screens, enemies),
             "shmup" => Self::generate_shmup(seed, idx, screens, enemies),
@@ -394,6 +405,27 @@ impl Level {
             "basketball" => Self::generate_basketball(seed, idx),
             _ => Self::generate(seed, idx, screens, enemies),
         }
+    }
+
+    /// Scrolling fight corridor with deterministic hazards kept above a continuous floor.
+    pub fn generate_brawler(seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
+        let cols = screens.clamp(2, 8) * 16;
+        let mut grid = vec![[MT_EMPTY; ROWS]; cols];
+        for col in &mut grid {
+            col[ROWS - 1] = MT_GRASS;
+        }
+        grid[cols - 3][ROWS - 2] = MT_EXIT;
+        let count = (2 + idx).min(6);
+        let mut ents = Vec::new();
+        for i in 0..count {
+            let col = 6 + i * (cols - 12) / count;
+            grid[col][ROWS - 5] = MT_ITEM;
+            if enemies {
+                let kind = if (seed.wrapping_add(i as u64) & 1) == 0 { 0x40 } else { 0 };
+                ents.push((col as u8, (ROWS - 2) as u8 | kind));
+            }
+        }
+        Level { grid, ents, start: (2, (ROWS - 2) as u8) }
     }
 
     /// Fixed-size tactical arena; obstacles leave at least two open cardinal routes.
@@ -1289,6 +1321,9 @@ impl Level {
     ) -> Level {
         if genre == "tactics" {
             return Self::generate_tactics(seed, idx, enemies);
+        }
+        if genre == "brawler" {
+            return Self::generate_brawler(seed, idx, screens, enemies);
         }
         let is_final = idx + 1 >= total_levels.max(1);
         match crate::engine::map_genre(genre) {

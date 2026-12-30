@@ -138,6 +138,9 @@ pub fn parse_dbg_symbols(dbg: &str) -> BTreeMap<String, u32> {
 /// Infer the ROM genre from unique engine RAM symbols in an `ld65` `.dbg` file.
 pub fn infer_genre_from_dbg(dbg: &str) -> Option<&'static str> {
     let syms = parse_dbg_symbols(dbg);
+    if syms.contains_key("brawl_hits") {
+        return Some("brawler");
+    }
     if syms.contains_key("rg_shots_p2") {
         return Some("run-and-gun");
     }
@@ -532,6 +535,11 @@ local max_oam = 0");
     append_timing_observer(&mut lua, syms);
 
     let input_body = match genre {
+        "brawler" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.right = true end
+  if f >= 35 and f <= 95 and f % 12 == 0 then inp.b = true end
+  if f >= 105 and f <= 125 then inp.a = true end
+  if f >= 145 and f <= 170 then inp.left = true end"#,
         "run-and-gun" => r#"  if f >= 8 and f <= 10 then inp.select = true end
   if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 95 then inp.right = true; inp.a = true end
@@ -994,7 +1002,7 @@ pub fn validate_rom_with_mesen(
             if moved_r { "pass" } else { "fail" },
             format!("x: {:?} -> {:?}, cam: {:?} -> {:?}", m.x0, m.x_right, m.cam0, m.cam_right),
         ));
-        if genre == "platformer" {
+        if matches!(genre, "platformer" | "brawler") {
             let jumped = matches!((m.y0, m.min_y_jump), (Some(a), Some(b)) if b < a);
             checks.push(check(
                 "emu_jump",
@@ -1007,6 +1015,10 @@ pub fn validate_rom_with_mesen(
                 if moved_l { "pass" } else { "fail" },
                 format!("x: {:?} -> {:?}", m.x_right, m.x_left),
             ));
+            if genre == "brawler" {
+                let swung = m.interact_cnt.unwrap_or(0) > 0;
+                checks.push(check("emu_melee_action", if swung { "pass" } else { "fail" }, format!("swings={:?}", m.interact_cnt)));
+            }
         } else if genre == "run-and-gun" {
             let fired = m.shots_fired.unwrap_or(0) > 0;
             checks.push(check("emu_fire", if fired { "pass" } else { "fail" }, format!("shots={:?}", m.shots_fired)));

@@ -292,6 +292,14 @@ fn plan_inner(idea: &str, seed: Option<u64>, genre: Option<&str>) -> GameSpec {
         s.collectibles = vec!["gem".into()];
         s.mirroring = "horizontal".into();
         s.screens = 2;
+    } else if select("brawler", lower.contains("scrolling brawler") || lower.contains("beat-em-up") || lower.contains("beat em up")) {
+        s.genre = "brawler".into();
+        s.theme = "citadel".into();
+        s.player.sprite = "fighter".into();
+        s.player.abilities = vec!["walk".into(), "jump".into(), "melee_combo".into(), "guard".into()];
+        s.enemies = vec!["beetle".into()];
+        s.collectibles = vec!["coin".into()];
+        s.screens = 3;
     } else if select("football", words.iter().any(|w| ["football", "gridiron", "tecmo", "touchdown", "quarterback", "nfl"].contains(&w.as_str()))) {
         s.genre = "football".into();
         s.mapper = "mmc3".into();
