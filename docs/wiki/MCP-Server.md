@@ -23,6 +23,11 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 
 ## Authoring contracts
 
+- `makenes_capabilities` returns native genre contracts, mapper budgets and all six schemas. This is the implemented engine catalog, not a promise of arbitrary mechanics.
+- `makenes_plan` accepts an optional explicit `genre`. This chooses native engine defaults before applying the usual idea/theme/seed heuristics.
+- `makenes_check` accepts a GameSpec, optional sandboxed `assets` and `music`, plus either sandboxed `levels` or inline `level_data` (ASCII text, JSON level object, or JSON array). It returns the exact pre-override map JSON, actual stage count/widths, compiler diagnostics, and asset/music audit. It does not invoke ca65 or Mesen and writes no files. `passed` refers to static diagnostics only; structural and compiler errors return a tool error.
+- `makenes_build` also accepts `level_data`, or explicit `genre` with `idea`. Reuse the check response's `spec` and `level_data` (and the same asset overrides) to build. With authored maps, their count retains the existing precedence over `GameSpec.levels`; stage overrides and mapper limits are checked against that count.
+
 `tools/list` exposes the full [GameSpec v1](../game-spec.schema.json) wherever a GameSpec is accepted, and the [replay schema](../replay.schema.json) with a 7200-frame MCP cap. Use the compiler for contextual validation. Unknown authored JSON fields and unsupported rules are errors.
 
 `makenes_build` reports `level_source` (authored/generated), `level_widths`, `authoring_notes`, `level_diagnostics` (zero-based level/column/row, kind, message) and `story_diagnostics` (kind, message), in addition to the established human-readable issues. Notes are advisory; lint failures are distinct from runtime checks. ROM and debug map must both be written successfully; an unsafe or unwritable debug target returns an error, even if a ROM was already written.

@@ -737,6 +737,7 @@ fn preview_hardware_mcp_and_cli_coverage() {
         ("makenes_plan", true), ("makenes_build", false), ("makenes_validate", false),
         ("makenes_preview", false), ("makenes_audit", true), ("makenes_inspect", true),
         ("makenes_playtest", false), ("makenes_story", true), ("makenes_level", false),
+        ("makenes_capabilities", true), ("makenes_check", true),
     ];
     assert_eq!(catalog.len(), expected.len());
     for (tool, (name, read_only)) in catalog.iter().zip(expected) {

@@ -199,3 +199,92 @@ fn contract_schemas_match_compiler_and_mcp() {
     let play = tools.iter().find(|t| t["name"] == "makenes_playtest").unwrap();
     assert_eq!(play["inputSchema"]["properties"]["replay"]["oneOf"][1]["properties"]["frames"]["maximum"],7200);
 }
+
+
+#[test]
+fn p17_agent_authoring_contract_and_inline_maps() {
+    let dir = tmp_dir("p17_authoring");
+    let call = |name: &str, args: Value| -> Value {
+        let r: Value = serde_json::from_str(&mcp::handle_line_in_root(
+            &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":args}}).to_string(),
+            &dir,
+        ).unwrap()).unwrap();
+        r["result"].clone()
+    };
+    let payload = |r: Value| -> Value {
+        assert_eq!(r["isError"], false, "{r}");
+        serde_json::from_str(r["content"][0]["text"].as_str().unwrap()).unwrap()
+    };
+    let caps = payload(call("makenes_capabilities", json!({})));
+    assert_eq!(caps["native_genres"], json!(spec::NATIVE_GENRES));
+    assert_eq!(caps["schemas"]["game-spec"]["properties"]["genre"]["enum"], caps["native_genres"]);
+    assert_eq!(caps["mapper_limits"]["nrom"]["max_stages"], 4);
+    assert_eq!(caps["genre_contracts"]["pseudo3d"]["mapper"], "mmc3");
+    assert_eq!(caps["genre_contracts"].as_object().unwrap().len(), 8);
+    for &genre in spec::NATIVE_GENRES {
+        let planned = payload(call("makenes_plan",json!({"idea":"football dungeon", "seed":31,"genre":genre})));
+        let sp: spec::GameSpec = serde_json::from_value(planned).unwrap();
+        assert_eq!(sp.genre, genre);
+        assert_eq!(sp.seed, 31);
+        sp.validate().unwrap();
+    }
+    assert!(spec::plan_for_genre("night", None, "jrpg").is_err());
+    assert_eq!(call("makenes_plan",json!({"idea":"test","genre":"jrpg"}))["isError"],true);
+    assert!(cli::run_args(&os(&["makenes","plan","--idea","dungeon","--genre","pseudo3d","-o",dir.join("plan.json").to_str().unwrap()])).unwrap());
+    let plan: spec::GameSpec = serde_json::from_str(&fs::read_to_string(dir.join("plan.json")).unwrap()).unwrap();
+    assert_eq!((&*plan.genre,&*plan.mapper),("pseudo3d","mmc3"));
+    assert!(cli::run_args(&os(&["makenes","plan","--idea","test","--genre","jrpg"])).is_err());
+
+    let sp = spec::plan("cat platformer 1 level",Some(13));
+    let pre = payload(call("makenes_check", json!({"spec":sp})));
+    assert_eq!(pre["verification"],"static-only");
+    assert_eq!(pre["level_source"],"generated");
+    assert_eq!(pre["level_data"].as_array().unwrap().len(),1);
+    assert_eq!(pre["audit"]["passed"],true);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(),1); // only CLI plan; preflight writes nothing
+    let gen = payload(call("makenes_build",json!({"spec":sp,"output":"generated.nes"})));
+    let inline = payload(call("makenes_build",json!({"spec":pre["spec"],"level_data":pre["level_data"],"output":"inline.nes"})));
+    assert_eq!(gen["sha256"],inline["sha256"]);
+    assert_eq!(gen["level_widths"],inline["level_widths"]);
+    let text = "P.....X.........\n################\n";
+    fs::write(dir.join("map.txt"),text).unwrap();
+    let a = payload(call("makenes_check",json!({"spec":sp,"level_data":text})));
+    let b = payload(call("makenes_check",json!({"spec":sp,"levels":"map.txt"})));
+    assert_eq!(a["level_data"],b["level_data"]);
+    let blocked = format!("P.....#.......X.\n{}################\n", "......#.........\n".repeat(13));
+    let diagnostics = payload(call("makenes_check",json!({"spec":sp,"level_data":blocked})));
+    assert_eq!(diagnostics["passed"],false);
+    let file = payload(call("makenes_build",json!({"spec":sp,"levels":"map.txt","output":"file.nes"})));
+    let map = payload(call("makenes_build",json!({"spec":sp,"level_data":a["level_data"][0],"output":"map.nes"})));
+    assert_eq!(file["sha256"],map["sha256"]);
+    let direct = payload(call("makenes_build",json!({"idea":"football","genre":"platformer","output":"explicit.nes"})));
+    assert_eq!(direct["genre"],"platformer");
+    assert!(cli::run_args(&os(&["makenes","build","--idea","dungeon","--genre","platformer","-o",dir.join("cli-explicit.nes").to_str().unwrap()])).unwrap());
+    assert!(cli::run_args(&os(&["makenes","build","--idea","test","--genre","jrpg"])).is_err());
+
+    for args in [
+        json!({}),
+        json!({"spec":null}),
+        json!({"spec":sp,"typo":true}),
+        json!({"spec":sp,"assets":5}),
+        json!({"spec":sp,"levels":5}),
+        json!({"spec":sp,"levels":"map.txt","level_data":text}),
+        json!({"spec":sp,"level_data":false}),
+        json!({"spec":sp,"level_data":[]}),
+        json!({"spec":sp,"level_data":"invalid"}),
+        json!({"spec":sp,"levels":"missing.txt"}),
+    ] {
+        assert_eq!(call("makenes_check",args)["isError"],true);
+    }
+    for args in [
+        json!({"spec":sp,"genre":"platformer","output":"bad.nes"}),
+        json!({"idea":"cat","genre":"jrpg","output":"bad.nes"}),
+        json!({"spec":sp,"level_data":false,"output":"bad.nes"}),
+        json!({"spec":sp,"levels":"../map.txt","output":"bad.nes"}),
+        json!({"spec":sp,"levels":"map.txt","level_data":text,"output":"bad.nes"}),
+    ] {
+        assert_eq!(call("makenes_build",args)["isError"],true);
+    }
+    assert!(!dir.join("bad.nes").exists());
+    let _ = fs::remove_dir_all(dir);
+}

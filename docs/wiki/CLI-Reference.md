@@ -42,6 +42,7 @@ cargo run -- plan --idea "top-down dungeon adventure with a knight" --seed 42 -o
 | Flag | Description |
 |---|---|
 | `--idea <TEXT>` | Required short game idea string (keyword/rule matching) |
+| `--genre <NAME>` | Select a supported native genre explicitly, including its starter rules and map defaults |
 | `--seed <U64>` | Optional deterministic seed (defaults to FNV-1a hash of `--idea`) |
 | `-o, --output <PATH>` | Write JSON to file instead of stdout |
 
@@ -68,7 +69,7 @@ cargo run -- build --spec games/starlight_paws/spec.json \
 | `--replay <PATH>` | Optional deterministic Mesen 2 input replay JSON (`emu_replay`) |
 | `-o, --output <PATH>` | Output ROM path (default: `out.nes`) |
 | `--dbg <PATH>` | Custom `.dbg` output path |
-| `--genre <NAME>` | Override genre (`platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`, `football`, `basketball`) |
+| `--genre <NAME>` | Select genre with `--idea`, or override the authored spec's genre with `--spec` (`platformer`, `top-down`, `shmup`, `racing`, `fighting`, `pseudo3d`, `football`, `basketball`) |
 | `--mapper <NAME>` | Override mapper (`nrom`, `uxrom`, `unrom512`, `mmc3`) |
 | `--seed <U64>` | Override deterministic seed |
 | `--source <DIR>` | Keep generated `engine.s`, `data.inc`, `chr.bin`, and linker config |

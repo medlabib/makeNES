@@ -2,6 +2,8 @@
 use crate::art;
 use serde::{Deserialize, Serialize};
 
+pub const NATIVE_GENRES: &[&str] = &["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"];
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default, deny_unknown_fields)]
 pub struct Player {
@@ -111,7 +113,7 @@ fn validate_font_text(text: &str, field: &str) -> Result<(), String> {
 impl GameSpec {
     pub fn validate(&self) -> Result<(), String> {
         validate_font_text(&self.title, "title")?;
-        if !["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"].contains(&self.genre.as_str()) {
+        if !NATIVE_GENRES.contains(&self.genre.as_str()) {
             return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball)", self.genre));
         }
         if !["nrom", "uxrom", "unrom512", "mmc3"].contains(&self.mapper.as_str()) {
@@ -240,6 +242,18 @@ fn parse_number(w: &str) -> Option<u8> {
 
 /// Deterministic idea -> GameSpec across all 8 genres and 4 mappers.
 pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
+    plan_inner(idea, seed, None)
+}
+
+/// Use the selected native engine's defaults instead of keyword genre inference.
+pub fn plan_for_genre(idea: &str, seed: Option<u64>, genre: &str) -> Result<GameSpec, String> {
+    if !NATIVE_GENRES.contains(&genre) {
+        return Err(format!("unknown genre '{genre}' (supported: {})", NATIVE_GENRES.join(", ")));
+    }
+    Ok(plan_inner(idea, seed, Some(genre)))
+}
+
+fn plan_inner(idea: &str, seed: Option<u64>, genre: Option<&str>) -> GameSpec {
     let lower = idea.to_lowercase();
     let words: Vec<String> =
         lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect();
@@ -248,7 +262,8 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         ..Default::default()
     };
 
-    if words.iter().any(|w| ["football", "gridiron", "tecmo", "touchdown", "quarterback", "nfl"].contains(&w.as_str())) {
+    let select = |native: &str, inferred: bool| genre.map_or(inferred, |g| g == native);
+    if select("football", words.iter().any(|w| ["football", "gridiron", "tecmo", "touchdown", "quarterback", "nfl"].contains(&w.as_str()))) {
         s.genre = "football".into();
         s.mapper = "mmc3".into();
         s.theme = "grass".into();
@@ -258,7 +273,7 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         s.collectibles = vec!["coin".into()];
         s.screens = 2;
         s.notes.push("selected MMC3 (mapper 4) for DMC whistle/crowd SFX and SRAM season saves".into());
-    } else if words.iter().any(|w| ["basketball", "hoops", "hoop", "dunk", "court", "nba", "dribble"].contains(&w.as_str())) {
+    } else if select("basketball", words.iter().any(|w| ["basketball", "hoops", "hoop", "dunk", "court", "nba", "dribble"].contains(&w.as_str()))) {
         s.genre = "basketball".into();
         s.mapper = "mmc3".into();
         s.theme = "citadel".into();
@@ -268,11 +283,10 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         s.collectibles = vec!["gem".into()];
         s.screens = 2;
         s.notes.push("selected MMC3 (mapper 4) for dunk CHR swaps, DMC SFX, and SRAM tournament saves".into());
-    } else if words.iter().any(|w| ["pseudo3d", "outrun", "highway", "horizon", "radracer"].contains(&w.as_str()))
+    } else if select("pseudo3d", words.iter().any(|w| ["pseudo3d", "outrun", "highway", "horizon", "radracer"].contains(&w.as_str()))
         || lower.contains("pseudo-3d")
         || lower.contains("rad racer")
-        || lower.contains("3d racing")
-    {
+        || lower.contains("3d racing")) {
         s.genre = "pseudo3d".into();
         s.mapper = "mmc3".into();
         s.theme = "grass".into();
@@ -282,7 +296,7 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         s.collectibles = vec!["coin".into()];
         s.screens = 2;
         s.notes.push("selected MMC3 (mapper 4) for pseudo-3D scanline IRQs and 3 scaled car tiers".into());
-    } else if words.iter().any(|w| ["fighting", "versus", "kombat", "karate", "brawler", "duel", "tournament", "1v1"].contains(&w.as_str())) {
+    } else if select("fighting", words.iter().any(|w| ["fighting", "versus", "kombat", "karate", "brawler", "duel", "tournament", "1v1"].contains(&w.as_str()))) {
         s.genre = "fighting".into();
         s.theme = "castle".into();
         s.player.sprite = "fighter".into();
@@ -290,7 +304,7 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         s.enemies = vec!["ghost".into()];
         s.collectibles = vec!["gem".into()];
         s.screens = 2;
-    } else if words.iter().any(|w| ["racing", "race", "racer", "kart", "rally", "circuit", "drift", "grandprix"].contains(&w.as_str())) {
+    } else if select("racing", words.iter().any(|w| ["racing", "race", "racer", "kart", "rally", "circuit", "drift", "grandprix"].contains(&w.as_str()))) {
         s.genre = "racing".into();
         s.theme = "grass".into();
         s.player.sprite = "car".into();
@@ -298,7 +312,7 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         s.enemies = vec!["beetle".into()];
         s.collectibles = vec!["coin".into()];
         s.screens = 2;
-    } else if words.iter().any(|w| ["shmup", "shooter", "shoot", "bullet", "starfighter", "galaga", "spaceship"].contains(&w.as_str())) {
+    } else if select("shmup", words.iter().any(|w| ["shmup", "shooter", "shoot", "bullet", "starfighter", "galaga", "spaceship"].contains(&w.as_str()))) {
         s.genre = "shmup".into();
         s.theme = "space".into();
         s.player.sprite = "ship".into();
@@ -306,10 +320,9 @@ pub fn plan(idea: &str, seed: Option<u64>) -> GameSpec {
         s.enemies = vec!["ufo".into()];
         s.collectibles = vec!["gem".into()];
         s.screens = 4;
-    } else if words.iter().any(|w| ["topdown", "rpg", "zelda", "dungeon", "adventure"].contains(&w.as_str()))
+    } else if select("top-down", words.iter().any(|w| ["topdown", "rpg", "zelda", "dungeon", "adventure"].contains(&w.as_str()))
         || lower.contains("top-down")
-        || lower.contains("top down")
-    {
+        || lower.contains("top down")) {
         s.genre = "top-down".into();
         s.theme = "cave".into();
         s.player.sprite = "knight".into();

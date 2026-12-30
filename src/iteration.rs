@@ -26,15 +26,19 @@ pub fn segment_sizes(dbg: &str) -> BTreeMap<String, usize> {
 
 /// Validate exactly the CHR and music compiler inputs without invoking an assembler.
 pub fn audit(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<Value, String> {
+    audit_for_levels(spec, overrides, usize::from(spec.levels))
+}
+
+pub(crate) fn audit_for_levels(spec: &GameSpec, overrides: Option<&AssetOverrides>, count: usize) -> Result<Value, String> {
     spec.validate()?;
-    crate::stage::validate_count(&spec.stage_overrides, usize::from(spec.levels))?;
+    crate::stage::validate_count(&spec.stage_overrides, count)?;
     let chr = chr::build_chr(spec, overrides)?;
-    let palettes = chr::build_level_palettes(spec, overrides, spec.levels as usize)?;
+    let palettes = chr::build_level_palettes(spec, overrides, count)?;
     let music = spec.music.clone().unwrap_or_else(|| music::default_music_for_genre(&spec.genre));
     let compiled = music::compile_music(&music, &spec.genre)?;
-    let stage_songs = crate::stage::song_table(&spec.stage_overrides, &spec.genre, usize::from(spec.levels));
-    let stage_goals = crate::stage::collect_table(&spec.stage_overrides, usize::from(spec.levels));
-    let stage_enemy_fire = crate::stage::enemy_fire_table(&spec.stage_overrides, usize::from(spec.levels));
+    let stage_songs = crate::stage::song_table(&spec.stage_overrides, &spec.genre, count);
+    let stage_goals = crate::stage::collect_table(&spec.stage_overrides, count);
+    let stage_enemy_fire = crate::stage::enemy_fire_table(&spec.stage_overrides, count);
     let stage_enemy_fire_bytes = stage_enemy_fire.as_ref().map_or(0, Vec::len);
     let stage_goal_bytes = stage_goals.as_ref().map_or(0, Vec::len);
     let stage_song_bytes = stage_songs.as_ref().map_or(0, Vec::len);

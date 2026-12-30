@@ -2,7 +2,7 @@
 
 makeNES is a compiler for agents making authentic NES games. The agent authors the GameSpec, art, levels and music. The compiler emits a deterministic native ROM within NES hardware limits. The emulator tests the result.
 
-P0–P16 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
+P0–P17 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
 
 ## P0 — Correctness
 
@@ -108,6 +108,19 @@ See the [GameSpec schema](game-spec.schema.json), [music schema](music.schema.js
 
 - Apply stage-specific ember quotas to Crypt of Embers, reactive intermission dialogue to Metro Heat, and authored enemy firing progression to Solar Drift. Enable optional drop-through routes in Starlight Paws. Preserve original assets, layouts and mapper targets.
 - Use measured P15 campaign update counts to set per-stage pacing regression windows (roughly ±20%) for every showcase and its UxROM variant. Keep controller-only verification, deterministic rebuilds and strict NES budgets.
+
+## P17 — Agent-authored maps and native discovery
+
+Release verification compares all eleven showcase ROMs against the [P16 golden SHA-256 manifest](P16-ROM-SHA256.txt), taken from the successful [P16 release workflow](https://github.com/medlabib/makeNES/actions/runs/52781354441). Intentional future cartridge changes require a reviewed manifest update and fresh replay evidence.
+
+- Expose the native genre list, mapper budgets, map constraints and six schemas through `makenes_capabilities`.
+- Make explicit native genre planning available to CLI and MCP, while preserving legacy keyword inference.
+- Share campaign preparation between the ROM compiler and `makenes_check`; author maps directly via `level_data` and inspect exact source maps, diagnostics and asset/music budgets without invoking the assembler.
+- Keep file-based maps, existing gameplay, ROM identity and strict timing gates. Test generated-to-inline and file-to-inline byte identity and sandboxed input failures.
+
+## Next native expansions (planned, not advertised)
+
+P18: centralize native engine selection and document NES-specific memory, PPU/OAM, input, mapper and replay acceptance. P19: retrofit the mobile browser console and production WASM regression checks from makeSNES, using an original NES-inspired control layout. P20–P23: investigate native two-button JRPG, single-unit grid tactics, run-and-gun co-op and scrolling brawler engines; each requires its own native 6502 implementation, original authored example and verified controller campaign. Existing football, basketball and fighting already have native engines and should be improved rather than duplicated.
 
 ## Evidence required for completion
 

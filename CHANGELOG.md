@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Agent authoring (P17)
+
+- Discover native genres, mappers and schemas through `makenes_capabilities`; preflight resolved maps, rules, budgets and lint with `makenes_check` before compiling.
+- Choose a native genre explicitly when planning an idea. Build from inline ASCII or JSON maps without creating a separate temporary level file.
+- Preserve P16 showcase cartridge bytes with release-time golden SHA-256 checks.
+
 ### Showcase upgrades (P16)
 
 - Use stage-specific pickup objectives in Crypt of Embers, flag-dependent cutscenes in Metro Heat, and progressively tighter ordinary enemy fire in Solar Drift. Enable Down+A platform drop-through in Starlight Paws. Add measured stage pacing checks to all campaign replays.

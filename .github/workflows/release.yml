@@ -85,6 +85,8 @@ jobs:
         run: cargo build --locked --release
       - name: Build and verify showcase ROMs
         run: python3 scripts/build_showcases.py --output release_dist --verify
+      - name: Preserve P16 golden cartridge hashes
+        run: (cd release_dist && sha256sum -c ../docs/P16-ROM-SHA256.txt)
       - name: Upload verified ROM collection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

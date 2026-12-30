@@ -80,7 +80,7 @@ pub const MCP_SUPPORTED_VERSIONS: &[&str] = &[
     "2024-11-05",
 ];
 
-const MCP_INSTRUCTIONS: &str = "Native, deterministic NES cartridge compiler over local stdio. Author GameSpec JSON and use the starter planner only for scaffolding. Audit assets and music, lint story and levels, build the ROM and sibling debug map, inspect symbols and hashes, then run targeted controller replays and strict validation. Use paths inside the configured workspace and choose separate output files. Read passed/checks and diagnostics; a build or preview alone is not runtime or physical-hardware verification.";
+const MCP_INSTRUCTIONS: &str = "Native, deterministic NES cartridge compiler over local stdio. Discover native engines and schemas with makenes_capabilities, author GameSpec JSON and exact maps, and preflight with makenes_check. Use the starter planner only for scaffolding. Audit assets and music, lint story and levels, build the ROM and sibling debug map, inspect symbols and hashes, then run targeted controller replays and strict validation. Use paths inside the configured workspace and choose separate output files. Read passed/checks and diagnostics; a build or preview alone is not runtime or physical-hardware verification.";
 
 fn tool_definitions() -> Value {
     let game_schema: Value = serde_json::from_str(include_str!("../docs/game-spec.schema.json")).unwrap();
@@ -96,7 +96,8 @@ fn tool_definitions() -> Value {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "idea": { "type": "string", "description": "Short natural-language game idea, used by the starter planner to choose genre, theme and defaults." },
+                        "idea": { "type": "string", "description": "Short natural-language game idea, used by the starter planner to choose theme and defaults." },
+                        "genre": { "type": "string", "enum": spec::NATIVE_GENRES, "description": "Optional explicit native engine; overrides keyword genre inference." },
                         "seed": { "type": "integer", "minimum": 0, "description": "Unsigned generation seed. When omitted, a deterministic seed is derived from the idea text." }
                     },
                     "required": ["idea"]
@@ -113,12 +114,15 @@ fn tool_definitions() -> Value {
                         "idea": { "type": "string", "description": "Short starter-planner idea; mutually exclusive with spec. Use an authored spec for precise creative control." },
                         "spec": game_schema,
                         "assets": { "type": "string", "description": "Optional workspace path to a player PNG or an asset directory containing named PNG overrides (player, enemy, flyer, boss, item, tiles, title, ending)." },
-                        "levels": { "type": "string", "description": "Optional workspace path to authored ASCII or JSON stage maps; replaces generated levels." },
+                        "levels": { "type": "string", "description": "Optional workspace path to authored ASCII or JSON stage maps; replaces generated levels. Mutually exclusive with level_data." },
+                        "level_data": { "description": "Inline ASCII map text, JSON level object, or array of level objects; mutually exclusive with levels.", "type": ["string", "object", "array"] },
+                        "genre": { "type": "string", "enum": spec::NATIVE_GENRES, "description": "Optional explicit genre for idea builds only; authored specs select their own engine." },
                         "music": { "type": "string", "description": "Optional workspace path to a music JSON file; replaces the music in spec." },
                         "output": { "type": "string", "description": "Workspace destination for the .nes file. The compiler also writes its sibling .dbg, replacing either existing file. Choose a distinct output path." }
                     },
                     "required": ["output"],
                     "additionalProperties": false,
+                    "not": { "anyOf": [{ "required": ["levels", "level_data"] }, { "required": ["spec", "genre"] }] },
                     "oneOf": [
                         {
                             "required": ["idea"]
@@ -141,7 +145,7 @@ fn tool_definitions() -> Value {
                         "dbg": { "type": "string", "description": "Workspace path to the corresponding ld65 .dbg map; defaults to the sibling .dbg. Without a readable map, supply genre explicitly." },
                         "genre": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"],
+                            "enum": spec::NATIVE_GENRES,
                             "description": "Engine genre; omit only when it can be inferred from the ROM's debug symbols."
                         },
                         "replay": {
@@ -174,7 +178,7 @@ fn tool_definitions() -> Value {
                         },
                         "genre": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"],
+                            "enum": spec::NATIVE_GENRES,
                             "description": "Engine genre; omit only when it can be inferred from the ROM's debug symbols. Preview reads the sibling .dbg only."
                         },
                         "replay": {
@@ -273,7 +277,7 @@ fn tool_definitions() -> Value {
                         "spec": game_schema,
                         "template": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"],
+                            "enum": spec::NATIVE_GENRES,
                             "description": "Genre for a starter story template; output includes story_line, ending_text, dialogues, cutscenes and endings."
                         },
                         "levels": { "type": "integer", "default": 3, "minimum": 1, "maximum": 16, "description": "Template mode only: stage count, default 3, clamped to 1–16." },
@@ -302,7 +306,7 @@ fn tool_definitions() -> Value {
                     "properties": {
                         "genre": {
                             "type": "string",
-                            "enum": ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"],
+                            "enum": spec::NATIVE_GENRES,
                             "description": "Genre for generation or linting. Mutually exclusive with spec; defaults to platformer if both are absent."
                         },
                         "levels": { "type": "integer", "default": 3, "minimum": 1, "maximum": 16, "description": "Generation only: stage count, default 3, clamped to 1–16. Independent of the count in spec." },
@@ -323,6 +327,24 @@ fn tool_definitions() -> Value {
                         "required": ["spec", "genre"]
                     }
                 }
+            },
+            {
+                "name": "makenes_capabilities", "title": "Discover native game capabilities",
+                "description": "Read the implemented NES engine catalog, mapper limits, authoring choices, and six machine-readable schemas.",
+                "annotations": { "readOnlyHint": true, "openWorldHint": false },
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+            },
+            {
+                "name": "makenes_check", "title": "Preflight an authored game",
+                "description": "Run the compiler's static campaign and asset/music checks and return exact input maps, diagnostics and effective stage count. No assembler, emulator, or output writes.",
+                "annotations": { "readOnlyHint": true, "openWorldHint": false },
+                "inputSchema": { "type": "object", "properties": {
+                    "spec": game_schema,
+                    "levels": { "type": "string", "description": "Optional sandboxed level file; mutually exclusive with level_data." },
+                    "level_data": { "type": ["string", "object", "array"], "description": "Optional inline ASCII or JSON campaign; mutually exclusive with levels." },
+                    "assets": { "type": "string", "description": "Optional sandboxed PNG assets path, as in makenes_build." },
+                    "music": { "type": "string", "description": "Optional sandboxed music JSON, as in makenes_build." }
+                }, "required": ["spec"], "additionalProperties": false, "not": {"required": ["levels", "level_data"]} }
             }
         ]
     })
@@ -333,7 +355,7 @@ fn resolve_tool_genre(raw: Option<&Value>, dbg_text: Option<&str>) -> Result<Str
         let g = v
             .as_str()
             .ok_or_else(|| "field 'genre' must be a string ('platformer', 'top-down', 'shmup', 'racing', 'fighting', 'pseudo3d', 'football', or 'basketball')".to_string())?;
-        if !["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"].contains(&g) {
+        if !spec::NATIVE_GENRES.contains(&g) {
             return Err(format!("invalid genre '{g}' (expected platformer, top-down, shmup, racing, fighting, pseudo3d, football, or basketball)"));
         }
         return Ok(g.to_string());
@@ -342,6 +364,93 @@ fn resolve_tool_genre(raw: Option<&Value>, dbg_text: Option<&str>) -> Result<Str
         .and_then(validate::infer_genre_from_dbg)
         .map(String::from)
         .ok_or_else(|| "missing required 'genre' (platformer, top-down, shmup, racing, fighting, pseudo3d, football, or basketball); could not infer genre from .dbg metadata".into())
+}
+
+fn capabilities() -> Value {
+    json!({
+        "native_genres": spec::NATIVE_GENRES,
+        "mapper_limits": {"nrom":{"max_stages":4}, "uxrom":{"max_stages":16}, "unrom512":{"max_stages":16}, "mmc3":{"max_stages":16}},
+        "level_rows": level::ROWS,
+        "max_level_cols": level::MAX_COLS,
+        "limits": {"tile_budget":256,"oam_sprites":64,"sprites_per_scanline":8,"logic_cpu_cycles":29780,"nmi_cpu_cycles":2273},
+        "genre_contracts": {
+            "platformer": {"map":"15-row ASCII/JSON, required X exit; native physics and bounded mechanics","example":"games/starlight_paws"},
+            "top-down": {"map":"whole 16-column rooms; required X exit; at most 8 enemies per stage","example":"games/crypt_of_embers"},
+            "shmup": {"map":"at least 32 columns; native shooting and stage enemy fire rules","example":"games/solar_drift"},
+            "racing": {"map":"required F finish","example":"games/turbo_drift"},
+            "fighting": {"map":"native fighting arena","example":"games/iron_fist_dojo"},
+            "pseudo3d": {"mapper":"mmc3","map":"procedural IRQ road; grids do not define road geometry","example":"games/neon_horizon"},
+            "football":{"map":"at least 32 columns; native football","example":"games/gridiron_blitz"},
+            "basketball":{"map":"at least 32 columns; native basketball","example":"games/hoop_dynasty"}
+        },
+        "authoring": {
+            "starter":"Use makenes_plan.genre or an explicit GameSpec.",
+            "mechanics":"Use supported rules, mechanics and stage_overrides. player.abilities is descriptive.",
+            "maps":"Use makenes_check to obtain the exact pre-override input maps as level_data, then edit and feed those to makenes_build.",
+            "verification":"Static preflight is not proof of playability. Build, validate strictly and replay real controller inputs."
+        },
+        "not_native":["turn-based party JRPG","grid tactics","run-and-gun","scrolling beat-em-up","arbitrary uploaded mechanics"],
+        "extension":"New genres require a native 6502 engine with compiler and emulator acceptance; no runtime script interpreter.",
+        "schemas": {
+            "game-spec": serde_json::from_str::<Value>(include_str!("../docs/game-spec.schema.json")).unwrap(),
+            "level": serde_json::from_str::<Value>(include_str!("../docs/level.schema.json")).unwrap(),
+            "rules": serde_json::from_str::<Value>(include_str!("../docs/rules.schema.json")).unwrap(),
+            "mechanics": serde_json::from_str::<Value>(include_str!("../docs/mechanics.schema.json")).unwrap(),
+            "music": serde_json::from_str::<Value>(include_str!("../docs/music.schema.json")).unwrap(),
+            "replay": serde_json::from_str::<Value>(include_str!("../docs/replay.schema.json")).unwrap()
+        }
+    })
+}
+
+/// File and inline maps share the existing bounded native parser.
+fn level_argument(root: &Path, args: &Value, genre: &str) -> Result<Option<Vec<level::Level>>, String> {
+    let raw = match (args.get("levels"), args.get("level_data")) {
+        (None, None) => return Ok(None),
+        (Some(_), Some(_)) => return Err("provide either 'levels' or 'level_data', not both".into()),
+        (Some(Value::String(path)), None) => crate::read_text_bounded(&resolve_in_root(root, path, true)?, crate::MAX_TEXT_FILE_BYTES)?,
+        (Some(_), None) => return Err("field 'levels' must be a string".into()),
+        (None, Some(Value::String(text))) => text.clone(),
+        (None, Some(value @ (Value::Object(_) | Value::Array(_)))) => value.to_string(),
+        (None, Some(_)) => return Err("level_data must be ASCII text, a JSON object or an array".into()),
+    };
+    level::Level::parse_many(&raw, genre).map(Some)
+}
+
+fn check_tool(root: &Path, args: &Value) -> Result<Value, String> {
+    let mut sp: spec::GameSpec = serde_json::from_value(args.get("spec").cloned().ok_or("missing required 'spec'")?)
+        .map_err(|e| format!("invalid spec: {e}"))?;
+    for key in args.as_object().ok_or("expected object")?.keys() {
+        if !["spec", "levels", "level_data", "assets", "music"].contains(&key.as_str()) {
+            return Err(format!("unknown check field '{key}'"));
+        }
+    }
+    for key in ["assets", "music"] {
+        if args.get(key).is_some_and(|v| !v.is_string()) {
+            return Err(format!("field '{key}' must be a string"));
+        }
+    }
+    load_music_override(root, args.get("music").and_then(Value::as_str), &mut sp)?;
+    let overrides = load_asset_overrides(root, args.get("assets").and_then(Value::as_str), &sp)?;
+    let (levels, source) = build::resolve_levels(&sp, level_argument(root, args, &sp.genre)?)?;
+    // Return the exact inputs, not post-override spawn tags; rebuilding re-applies the same rules.
+    let maps: Vec<_> = levels.iter().map(level::Level::to_json_obj).collect();
+    let campaign = build::prepare_campaign(&sp, levels, source)?;
+    let audit = crate::iteration::audit_for_levels(&sp, overrides.as_ref(), campaign.levels.len())?;
+    Ok(json!({
+        "passed": campaign.issues.is_empty() && campaign.story_diagnostics.is_empty(),
+        "verification": "static-only",
+        "spec": sp,
+        "level_data": maps,
+        "level_source": source,
+        "level_widths": campaign.levels.iter().map(level::Level::cols).collect::<Vec<_>>(),
+        "levels": campaign.levels.len(),
+        "level_issues": campaign.level_issues,
+        "story_issues": campaign.story_issues,
+        "level_diagnostics": campaign.issues,
+        "story_diagnostics": campaign.story_diagnostics,
+        "authoring_notes": campaign.authoring_notes,
+        "audit": audit
+    }))
 }
 
 fn ok_text(val: Value) -> Value {
@@ -524,6 +633,8 @@ fn playtest_tool(root: &Path, args: &Value) -> Result<Value, String> {
 
 fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
     match name {
+        "makenes_capabilities" => ok_text(capabilities()),
+        "makenes_check" => check_tool(root, args).map_or_else(err_text, ok_text),
         "makenes_audit" => audit_tool(root, args).map_or_else(err_text, ok_text),
         "makenes_inspect" => inspect_tool(root, args).map_or_else(err_text, ok_text),
         "makenes_playtest" => playtest_tool(root, args).map_or_else(err_text, ok_text),
@@ -532,7 +643,11 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 return err_text("missing required string field 'idea'".into());
             };
             let seed = args.get("seed").and_then(|v| v.as_u64());
-            ok_text(serde_json::to_value(spec::plan(idea, seed)).unwrap())
+            let planned = match args.get("genre") {
+                Some(g) => resolve_tool_genre(Some(g), None).and_then(|g| spec::plan_for_genre(idea, seed, &g)),
+                None => Ok(spec::plan(idea, seed)),
+            };
+            planned.map(|sp| serde_json::to_value(sp).unwrap()).map_or_else(err_text, ok_text)
         }
         "makenes_build" => {
             let Some(output) = args.get("output").and_then(|v| v.as_str()) else {
@@ -551,14 +666,17 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
             }
             // The required string-valued output above guarantees an object.
             for key in args.as_object().unwrap().keys() {
-                if !["output", "spec", "idea", "assets", "levels", "music"].contains(&key.as_str()) {
+                if !["output", "spec", "idea", "assets", "levels", "level_data", "genre", "music"].contains(&key.as_str()) {
                     return err_text(format!("unknown build field '{key}'"));
                 }
             }
-            for key in ["assets", "levels", "music"] {
+            for key in ["assets", "music"] {
                 if args.get(key).is_some_and(|v| !v.is_string()) {
                     return err_text(format!("field '{key}' must be a string"));
                 }
+            }
+            if args.get("spec").is_some() && args.get("genre").is_some() {
+                return err_text("field 'genre' is for idea builds; set genre in an authored spec".into());
             }
             let mut sp = match (args.get("spec"), args.get("idea")) {
                 (Some(_), Some(_)) => return err_text("provide either 'spec' or 'idea', not both".into()),
@@ -567,7 +685,13 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                     Err(e) => return err_text(format!("invalid spec: {e}")),
                 },
                 (None, Some(iv)) => match iv.as_str() {
-                    Some(idea) => spec::plan(idea, None),
+                    Some(idea) => match args.get("genre") {
+                        Some(g) => match resolve_tool_genre(Some(g), None).and_then(|g| spec::plan_for_genre(idea, None, &g)) {
+                            Ok(sp) => sp,
+                            Err(e) => return err_text(e),
+                        },
+                        None => spec::plan(idea, None),
+                    },
                     None => return err_text("field 'idea' must be a string".into()),
                 },
                 (None, None) => return err_text("provide either 'spec' or 'idea'".into()),
@@ -579,15 +703,9 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 Ok(ov) => ov,
                 Err(e) => return err_text(e),
             };
-            let custom_levels = match args.get("levels").and_then(|v| v.as_str()) {
-                Some(p) => match resolve_in_root(root, p, true)
-                    .and_then(|rp| crate::read_text_bounded(&rp, crate::MAX_TEXT_FILE_BYTES))
-                    .and_then(|t| level::Level::parse_many(&t, &sp.genre))
-                {
-                    Ok(ls) => Some(ls),
-                    Err(e) => return err_text(e),
-                },
-                None => None,
+            let custom_levels = match level_argument(root, args, &sp.genre) {
+                Ok(ls) => ls,
+                Err(e) => return err_text(e),
             };
             match build::build_rom_with_assets(&sp, custom_levels, ov.as_ref(), None) {
                 Ok(out) => {

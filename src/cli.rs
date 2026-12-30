@@ -20,6 +20,8 @@ enum Commands {
         #[arg(long)]
         idea: String,
         #[arg(long)]
+        genre: Option<String>,
+        #[arg(long)]
         seed: Option<u64>,
         #[arg(long, short)]
         output: Option<PathBuf>,
@@ -223,8 +225,11 @@ fn print_report(rep: &validate::ValidationReport) {
 pub fn run_args(args: &[OsString]) -> Result<bool, String> {
     let cli = Cli::try_parse_from(args).map_err(|e| e.to_string())?;
     match cli.command {
-        Commands::Plan { idea, seed, output } => {
-            let sp = spec::plan(&idea, seed);
+        Commands::Plan { idea, genre, seed, output } => {
+            let sp = match genre {
+                Some(g) => spec::plan_for_genre(&idea, seed, &g)?,
+                None => spec::plan(&idea, seed),
+            };
             let json = serde_json::to_string_pretty(&sp).unwrap();
             match output {
                 Some(path) => {
@@ -236,8 +241,12 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             Ok(true)
         }
         Commands::Build { idea, spec: spec_path, assets, levels, music, replay, output, dbg, genre, mapper, seed, source, validate: do_val, strict, screenshot, report, commit } => {
+            let from_idea = idea.is_some();
             let mut sp = match (idea, spec_path) {
-                (Some(ref i), None) => spec::plan(i, seed),
+                (Some(ref i), None) => match genre.as_deref() {
+                    Some(g) => spec::plan_for_genre(i, seed, g)?,
+                    None => spec::plan(i, seed),
+                },
                 (None, Some(ref p)) => {
                     let raw = read_text(p)?;
                     let mut parsed: spec::GameSpec = serde_json::from_str(&raw).map_err(|e| format!("parse {}: {e}", p.display()))?;
@@ -248,7 +257,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
                 }
                 _ => return Err("provide either --idea or --spec".into()),
             };
-            if let Some(g) = genre {
+            if let (false, Some(g)) = (from_idea, genre) {
                 sp.genre = g;
                 sp.mirroring = if sp.genre == "top-down" { "horizontal" } else { "vertical" }.into();
             }

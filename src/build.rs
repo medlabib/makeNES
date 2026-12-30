@@ -353,18 +353,14 @@ pub fn build_rom_with_assets(
     build_rom_with_tools(spec, custom_levels, overrides, source_dir, "ca65", "ld65")
 }
 
-pub fn build_rom_with_tools(
-    spec: &GameSpec,
-    custom_levels: Option<Vec<Level>>,
-    overrides: Option<&AssetOverrides>,
-    source_dir: Option<&Path>,
-    ca65_bin: &str,
-    ld65_bin: &str,
-) -> Result<BuildOutput, String> {
+/// Compiler's exact stage selection before stage-specific spawn overrides.
+pub(crate) fn resolve_levels(
+    spec: &GameSpec, custom_levels: Option<Vec<Level>>,
+) -> Result<(Vec<Level>, &'static str), String> {
     spec.validate()?;
 
     let level_source = if custom_levels.is_some() { "authored" } else { "generated" };
-    let mut levels = match custom_levels {
+    let levels = match custom_levels {
         Some(ls) => {
             if ls.is_empty() || ls.len() > 16 {
                 return Err(format!("custom levels count must be 1..=16, got {}", ls.len()));
@@ -391,6 +387,22 @@ pub fn build_rom_with_tools(
             .collect(),
     };
 
+    Ok((levels, level_source))
+}
+
+pub(crate) struct PreparedCampaign {
+    pub levels: Vec<Level>,
+    pub level_issues: Vec<String>,
+    pub story_issues: Vec<String>,
+    pub issues: Vec<crate::level::LevelIssue>,
+    pub story_diagnostics: Vec<crate::story::StoryIssue>,
+    pub authoring_notes: Vec<String>,
+}
+
+/// Shared compiler and MCP preflight diagnostics. No assembler or filesystem writes.
+pub(crate) fn prepare_campaign(
+    spec: &GameSpec, mut levels: Vec<Level>, level_source: &str,
+) -> Result<PreparedCampaign, String> {
     crate::stage::apply_enemy_overrides(&spec.stage_overrides, &mut levels)?;
     let mut issues = crate::level::lint_campaign(
         &levels, &spec.genre, spec.room_cols, spec.rules.as_ref(), spec.mechanics.as_ref(),
@@ -425,6 +437,21 @@ pub fn build_rom_with_tools(
     if level_source == "authored" && spec.genre == "pseudo3d" {
         authoring_notes.push("pseudo3d uses the engine's procedural road; authored grids do not define road geometry".into());
     }
+
+    Ok(PreparedCampaign { levels, level_issues, story_issues, issues, story_diagnostics, authoring_notes })
+}
+
+pub fn build_rom_with_tools(
+    spec: &GameSpec,
+    custom_levels: Option<Vec<Level>>,
+    overrides: Option<&AssetOverrides>,
+    source_dir: Option<&Path>,
+    ca65_bin: &str,
+    ld65_bin: &str,
+) -> Result<BuildOutput, String> {
+    let (levels, level_source) = resolve_levels(spec, custom_levels)?;
+    let PreparedCampaign { levels, level_issues, story_issues, issues, story_diagnostics, authoring_notes } =
+        prepare_campaign(spec, levels, level_source)?;
 
     let chr = chr::build_chr(spec, overrides)?;
     let level_palettes = chr::build_level_palettes(spec, overrides, levels.len())?;
