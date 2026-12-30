@@ -187,3 +187,13 @@ Real-time abilities, `defeat_boss` objectives and `boss_phases` are rejected;
 use the room exit and the clear-foes rule instead. This is a single-hero,
 not party-based, RPG. The in-development [Moonwell example](../../examples/moonwell/)
 has a controller-only acceptance replay.
+
+### Single-unit grid tactics (P21)
+
+Select `genre: "tactics"`. Each stage is a 16-column, 15-row grid.
+Tap the D-pad to advance a tile, A to attack an adjacent foe, B to defend
+and charge the next strike. Enemy actions happen only after player actions.
+The exit remains sealed until the foes are defeated. `room_cols`, when set,
+must be 1. `screens` does not widen a tactical map, and speed presets and
+real-time combat mechanics are rejected. See the in-development
+[Iron Causeway example](../../examples/iron_causeway/).

@@ -335,3 +335,46 @@ fn jrpg_distinct_native_encounter_and_authoring_contract() {
     assert!(output.bytes > 100);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn tactics_native_grid_turns_and_single_room_contract() {
+    let dir = tmp_dir("tactics");
+    let sp: spec::GameSpec = serde_json::from_str(include_str!("../../examples/iron_causeway/spec.json")).unwrap();
+    assert_eq!(spec::plan("grid strategy", Some(804)).genre, "tactics");
+    let mut invalid = sp.clone();
+    invalid.room_cols = Some(2);
+    assert!(invalid.validate().unwrap_err().contains("exactly one room"));
+    invalid.room_cols = Some(1);
+    invalid.rules = Some(serde_json::from_value(json!({"speed_preset":"fast"})).unwrap());
+    assert!(invalid.validate().unwrap_err().contains("one tile per action"));
+    invalid.rules = None;
+    invalid.mechanics = Some(serde_json::from_value(json!({"enemy_behavior":"wisp"})).unwrap());
+    assert!(invalid.validate().unwrap_err().contains("grid attacks"));
+    assert_eq!(story::template_story("tactics", 1).story_line, "CROSS THE IRON CAUSEWAY");
+    let generated = level::Level::generate_for_genre("tactics", 1, 0, 8, true);
+    assert_eq!(generated.cols(), 16);
+    generated.validate_for_genre("tactics").unwrap();
+    let empty = level::Level::generate_campaign_level("tactics", 1, 0, 2, 8, false);
+    assert!(empty.ents.is_empty());
+    let other = level::Level::generate_for_genre("top-down", 1, 0, 2, false);
+    assert!(other.validate_for_genre("tactics").is_err());
+    let map = include_str!("../../examples/iron_causeway/levels.txt");
+    let levels = level::Level::parse_many(map, "tactics").unwrap();
+    assert_eq!(levels[0].to_ascii("tactics").trim(), map.trim());
+    let out = build::build_rom(&sp, Some(levels.clone()), None).unwrap();
+    assert_eq!(out.rom, build::build_rom(&sp, Some(levels), None).unwrap().rom);
+    assert_eq!(validate::infer_genre_from_dbg(&out.dbg), Some("tactics"));
+    assert!(out.authoring_notes.iter().any(|n| n.contains("fixed 16-column")));
+    let rom = dir.join("causeway.nes");
+    fs::write(&rom, &out.rom).unwrap();
+    fs::write(rom.with_extension("dbg"), &out.dbg).unwrap();
+    let replay = validate::parse_replay(include_str!("../../examples/iron_causeway/campaign.json")).unwrap();
+    let result = validate::validate_replay(&rom, Some(&out.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    let mut report = validate::validate_rom(&rom, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), None).unwrap();
+    validate::enforce_strict_validation(&mut report);
+    assert!(report.passed, "{:?}", report.checks);
+    let output = preview::capture_preview(&rom, &dir.join("preview.png"), preview::PreviewFormat::Png, "tactics", 1, None).unwrap();
+    assert!(output.bytes > 100);
+    let _ = fs::remove_dir_all(dir);
+}

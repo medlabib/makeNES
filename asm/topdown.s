@@ -168,6 +168,15 @@ battle_tonics: .res 1
 battle_guard: .res 1
 battle_turns: .res 1
 .endif
+.ifdef TACTICS_NATIVE
+tactics_turns: .res 1
+tactics_charge: .res 1
+tactics_defending: .res 1
+tactics_target_x: .res 1
+tactics_target_y: .res 1
+tactics_old_x: .res 1
+tactics_old_y: .res 1
+.endif
 
 .ifdef COLLECT_GOAL
 items_left: .res 1
@@ -347,6 +356,7 @@ main_loop:
     cmp #ST_TITLE
     bne @not_title
 .ifndef JRPG_NATIVE
+.ifndef TACTICS_NATIVE
     lda pad_new
     and #PAD_SELECT
     beq @tspr
@@ -354,6 +364,7 @@ main_loop:
     eor #1
     sta two_player
 @tspr:
+.endif
 .endif
 .ifdef MAPPER_4
     jsr sram_continue_pressed
@@ -1412,6 +1423,10 @@ start_pressed:
     sta interact_cnt
     sta kill_cnt
     sta npc_scored
+.ifdef TACTICS_NATIVE
+    sta tactics_turns
+    sta tactics_charge
+.endif
 .ifdef JRPG_NATIVE
     sta battle_wins
     sta battle_turns
@@ -1650,7 +1665,7 @@ load_entities:
     beq @hp_boss
     cmp #$40
     beq @hp_guard
-.ifdef JRPG_NATIVE
+.if .defined(JRPG_NATIVE) .or .defined(TACTICS_NATIVE)
     lda #2
 .else
     lda #1
@@ -2091,6 +2106,13 @@ spawn_vfx:
     rts
 
 play_frame:
+.ifdef TACTICS_NATIVE
+    jsr tactics_prepare_turn
+    bcs @tactics_active
+    jmp draw_sprites
+@tactics_active:
+    jmp @done_y
+.endif
     lda invuln
     beq @ninv
     dec invuln
@@ -2388,6 +2410,9 @@ play_frame:
 .ifdef JRPG_NATIVE
     jsr jrpg_foes_remain
     bcs @drop_chk
+.elseif .defined(TACTICS_NATIVE)
+    jsr tactics_foes_remain
+    bcs @drop_chk
 .endif
 .ifdef COLLECT_GOAL
     lda items_left
@@ -2447,9 +2472,13 @@ play_frame:
     beq @dlg_out
     rts
 @ents:
+.ifdef TACTICS_NATIVE
+    jsr tactics_enemy_turn
+.else
     jsr update_entities
 .ifndef JRPG_NATIVE
     jsr update_fireballs
+.endif
 .endif
 @dlg_out:
     jmp draw_sprites
@@ -2560,6 +2589,8 @@ check_interact:
 @slash:
 .ifdef JRPG_NATIVE
     rts
+.elseif .defined(TACTICS_NATIVE)
+    jmp tactics_attack
 .else
     ; Start visible directional sword slash
     lda #10
@@ -3969,6 +4000,9 @@ draw_sprites:
 
 .ifdef JRPG_NATIVE
 .include "jrpg_runtime.inc"
+.endif
+.ifdef TACTICS_NATIVE
+.include "tactics_runtime.inc"
 .endif
 .include "mechanics.inc"
 .include "story_runtime.inc"

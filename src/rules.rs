@@ -112,6 +112,9 @@ pub fn validate_rules(spec: &GameSpec) -> Result<(), String> {
         };
         check_range(r.match_points, 1, 100 - play, "match_points")?;
     }
+    if spec.genre == "tactics" && r.speed_preset.is_some() {
+        return Err("tactics moves one tile per action; rules.speed_preset is not supported".into());
+    }
     // An emitted constant is not a supported rule unless the selected engine reads it.
     let action_genres = &["platformer", "top-down", "shmup"][..];
     let platformer = &["platformer"][..];

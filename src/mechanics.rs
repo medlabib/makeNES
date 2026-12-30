@@ -99,6 +99,11 @@ impl Mechanics {
         use EnemyBehavior::*;
         use Interaction::*;
         use Objective::*;
+        if genre == "tactics" && (self.ability.is_some() || self.enemy_behavior.is_some()
+            || matches!(self.objective, Some(DefeatBoss)) || !self.boss_phases.is_empty()
+            || self.solid_chasers.is_some()) {
+            return Err("tactics uses native grid attacks and enemy turns; real-time mechanics are unsupported".into());
+        }
         if genre == "jrpg" && (self.ability.is_some()
             || matches!(self.objective, Some(DefeatBoss)) || !self.boss_phases.is_empty()) {
             return Err("JRPG encounters do not support real-time abilities, defeat_boss or boss_phases; clear foes and reach X".into());

@@ -182,6 +182,9 @@ impl Level {
 
     /// Geometry and required markers shared by both authoring formats.
     pub fn validate_for_genre(&self, genre: &str) -> Result<(), String> {
+        if genre == "tactics" && self.cols() != 16 {
+            return Err("tactics stages must be exactly 16 columns (one tactical grid)".into());
+        }
         let exit = match crate::engine::map_genre(genre) {
             "platformer" => Some(MT_EXIT),
             "top-down" => {
@@ -221,6 +224,7 @@ impl Level {
     /// - football: `.` turf, `|` yard line, `-` hash, `Z`/`X` endzone, `W`/`#` wall, `G` goalpost, `M` midfield.
     /// - basketball: `.` hardwood, `#` crowd, `W` wall, `K` key, `|` line, `H`/`X` hoop.
     pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
+        let native_genre = genre;
         let genre = if genre == "pseudo3d" { "racing" } else { crate::engine::map_genre(genre) };
         if !["platformer", "top-down", "shmup", "racing", "fighting", "football", "basketball"].contains(&genre) {
             return Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, fighting, pseudo3d, football, or basketball)"));
@@ -373,11 +377,14 @@ impl Level {
             return Err(format!("level has {} enemies, max 64", lv.ents.len()));
         }
         lv.ents.sort();
-        lv.validate_for_genre(genre)?;
+        lv.validate_for_genre(native_genre)?;
         Ok(lv)
     }
 
     pub fn generate_for_genre(genre: &str, seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
+        if genre == "tactics" {
+            return Self::generate_tactics(seed, idx, enemies);
+        }
         match crate::engine::map_genre(genre) {
             "top-down" => Self::generate_topdown(seed, idx, screens, enemies),
             "shmup" => Self::generate_shmup(seed, idx, screens, enemies),
@@ -387,6 +394,29 @@ impl Level {
             "basketball" => Self::generate_basketball(seed, idx),
             _ => Self::generate(seed, idx, screens, enemies),
         }
+    }
+
+    /// Fixed-size tactical arena; obstacles leave at least two open cardinal routes.
+    pub fn generate_tactics(seed: u64, idx: usize, enemies: bool) -> Level {
+        let mut grid = vec![[MT_EMPTY; ROWS]; 16];
+        for (c, col) in grid.iter_mut().enumerate() {
+            for (r, tile) in col.iter_mut().enumerate() {
+                if c == 0 || c == 15 || !(4..14).contains(&r) {
+                    *tile = TD_WALL;
+                }
+            }
+        }
+        let offset = ((seed.wrapping_add(idx as u64)) % 3) as usize;
+        for c in [5, 8, 11] {
+            grid[c][6 + offset] = TD_WALL;
+            grid[c][10 + offset] = TD_WALL;
+        }
+        grid[3][11] = TD_ITEM;
+        grid[13][8] = TD_EXIT;
+        let ents = if enemies {
+            vec![(7, 8), (10, 11 | 0x40)]
+        } else { vec![] };
+        Level { grid, ents, start: (2, 8) }
     }
 
     /// Generate a 32x15 2-screen horizontal football gridiron with endzones, yard lines, and goalposts.
@@ -1257,6 +1287,9 @@ impl Level {
         screens: usize,
         enemies: bool,
     ) -> Level {
+        if genre == "tactics" {
+            return Self::generate_tactics(seed, idx, enemies);
+        }
         let is_final = idx + 1 >= total_levels.max(1);
         match crate::engine::map_genre(genre) {
             "football" => Self::generate_football(seed, idx),

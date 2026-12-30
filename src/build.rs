@@ -423,6 +423,9 @@ pub(crate) fn prepare_campaign(
             authoring_notes.push("npc_text is only displayed by top-down NPCs".into());
         }
     }
+    if spec.genre == "tactics" {
+        authoring_notes.push("tactics uses one fixed 16-column grid per stage; screens does not extend it".into());
+    }
     if spec.collectibles.len() > 1 {
         authoring_notes.push("only collectibles[0] supplies the item sprite".into());
     }
@@ -528,9 +531,13 @@ pub fn build_rom_with_tools(
             fs::write(workdir.join(name), bytes).map_err(crate::io_err)
         };
         write("engine.s", asm_src.as_bytes())?;
-        if spec.genre == "jrpg" {
+        if matches!(spec.genre.as_str(), "jrpg" | "tactics") {
             write("topdown.s", include_bytes!("../asm/topdown.s"))?;
-            write("jrpg_runtime.inc", include_bytes!("../asm/jrpg_runtime.inc"))?;
+            if spec.genre == "jrpg" {
+                write("jrpg_runtime.inc", include_bytes!("../asm/jrpg_runtime.inc"))?;
+            } else {
+                write("tactics_runtime.inc", include_bytes!("../asm/tactics_runtime.inc"))?;
+            }
         }
         write("story_runtime.inc", STORY_RUNTIME_INC.as_bytes())?;
         write("mechanics.inc", MECHANICS_INC.as_bytes())?;

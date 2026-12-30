@@ -1,0 +1,30 @@
+{
+  "title": "IRON CAUSEWAY",
+  "genre": "tactics",
+  "theme": "citadel",
+  "story_line": "CROSS THE IRON CAUSEWAY",
+  "ending_text": "THE CAUSEWAY IS OPEN",
+  "player": {
+    "sprite": "knight",
+    "abilities": [
+      "tile_move",
+      "adjacent_strike",
+      "guard"
+    ]
+  },
+  "enemies": [
+    "ghost"
+  ],
+  "collectibles": [
+    "gem"
+  ],
+  "levels": 1,
+  "screens": 2,
+  "mapper": "nrom",
+  "mirroring": "horizontal",
+  "room_cols": 1,
+  "seed": 804,
+  "rules": {
+    "lives": 3
+  }
+}

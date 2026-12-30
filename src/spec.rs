@@ -187,6 +187,9 @@ impl GameSpec {
                 return Err("room_cols must be 1..=4".into());
             }
         }
+        if self.genre == "tactics" && self.room_cols.is_some_and(|cols| cols != 1) {
+            return Err("tactics uses exactly one room per stage; room_cols must be 1".into());
+        }
         crate::stage::validate(self)?;
         crate::story::validate_story_spec(self)?;
         crate::rules::validate_rules(self)?;
@@ -267,6 +270,15 @@ fn plan_inner(idea: &str, seed: Option<u64>, genre: Option<&str>) -> GameSpec {
         s.theme = "cave".into();
         s.player.sprite = "knight".into();
         s.player.abilities = vec!["move4".into(), "attack_turn".into(), "guard".into(), "tonic".into()];
+        s.enemies = vec!["ghost".into()];
+        s.collectibles = vec!["gem".into()];
+        s.mirroring = "horizontal".into();
+        s.screens = 2;
+    } else if select("tactics", words.iter().any(|w| w == "tactics") || lower.contains("grid strategy")) {
+        s.genre = "tactics".into();
+        s.theme = "citadel".into();
+        s.player.sprite = "knight".into();
+        s.player.abilities = vec!["tile_move".into(), "adjacent_strike".into(), "guard".into()];
         s.enemies = vec!["ghost".into()];
         s.collectibles = vec!["gem".into()];
         s.mirroring = "horizontal".into();

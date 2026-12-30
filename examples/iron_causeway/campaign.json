@@ -1,0 +1,172 @@
+{
+  "frames": 220,
+  "inputs": [
+    {
+      "from": 15,
+      "to": 20,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 40,
+      "to": 52,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 60,
+      "to": 65,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 70,
+      "to": 73,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 80,
+      "to": 82,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 88,
+      "to": 90,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 96,
+      "to": 98,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 104,
+      "to": 106,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 112,
+      "to": 114,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 120,
+      "to": 122,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 128,
+      "to": 130,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 136,
+      "to": 138,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 144,
+      "to": 146,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 152,
+      "to": 154,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 160,
+      "to": 162,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 168,
+      "to": 170,
+      "buttons": [
+        "right"
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "frame": 37,
+      "symbol": "tactics_turns",
+      "equals": 0
+    },
+    {
+      "frame": 56,
+      "symbol": "px_lo",
+      "equals": 48
+    },
+    {
+      "frame": 56,
+      "symbol": "tactics_turns",
+      "equals": 1
+    },
+    {
+      "frame": 56,
+      "symbol": "e_xlo",
+      "equals": 64
+    },
+    {
+      "frame": 68,
+      "symbol": "lives",
+      "equals": 3
+    },
+    {
+      "frame": 68,
+      "symbol": "tactics_charge",
+      "equals": 1
+    },
+    {
+      "frame": 76,
+      "symbol": "kill_cnt",
+      "equals": 1
+    },
+    {
+      "frame": 76,
+      "symbol": "tactics_turns",
+      "equals": 3
+    },
+    {
+      "frame": 215,
+      "symbol": "level",
+      "equals": 1
+    }
+  ],
+  "expect": {
+    "level_at_least": 1,
+    "state_in": [
+      6
+    ],
+    "max_lag": 0,
+    "max_sprites": 8
+  }
+}

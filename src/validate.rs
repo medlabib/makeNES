@@ -138,6 +138,9 @@ pub fn parse_dbg_symbols(dbg: &str) -> BTreeMap<String, u32> {
 /// Infer the ROM genre from unique engine RAM symbols in an `ld65` `.dbg` file.
 pub fn infer_genre_from_dbg(dbg: &str) -> Option<&'static str> {
     let syms = parse_dbg_symbols(dbg);
+    if syms.contains_key("tactics_turns") {
+        return Some("tactics");
+    }
     if syms.contains_key("jrpg_battle_frame") {
         return Some("jrpg");
     }
@@ -526,6 +529,11 @@ local max_oam = 0");
     append_timing_observer(&mut lua, syms);
 
     let input_body = match genre {
+        "tactics" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 and f % 8 == 0 then inp.right = true end
+  if f >= 35 and f % 8 == 4 then inp.a = true end
+  if f >= 110 and f <= 140 and f % 8 == 0 then inp.down = true end
+  if f >= 145 and f % 8 == 0 then inp.left = true end"#,
         "jrpg" => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 60 then inp.right = true end
   if f >= 65 and f <= 95 then inp.down = true end
@@ -991,6 +999,11 @@ pub fn validate_rom_with_mesen(
                 if moved_l { "pass" } else { "fail" },
                 format!("x: {:?} -> {:?}", m.x_right, m.x_left),
             ));
+        } else if genre == "tactics" {
+            let aligned = m.x_right.is_some_and(|x| x % 16 == 0)
+                && m.y_down.is_some_and(|y| y % 16 == 0);
+            checks.push(check("emu_grid_alignment", if aligned { "pass" } else { "fail" },
+                format!("x={:?}, y={:?}", m.x_right, m.y_down)));
         } else if genre == "jrpg" {
             // The controller campaign proves turns and victories; smoke only samples
             // exploration because authored encounters can legitimately halt movement.

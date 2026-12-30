@@ -34,6 +34,7 @@ native_engines! {
     "football" => ("asm/football.s", "at least 32 columns; native football", "games/gridiron_blitz", None),
     "basketball" => ("asm/basketball.s", "at least 32 columns; native basketball", "games/hoop_dynasty", None),
     "jrpg" => ("asm/jrpg.s", "whole 16-column rooms; required X exit; at most 8 foes; contact starts turn-based encounters", "examples/moonwell", None),
+    "tactics" => ("asm/tactics.s", "one 16-column grid per stage; X exit after defeating foes; cardinal tile turns", "examples/iron_causeway", None),
 }
 
 pub fn get(genre: &str) -> Result<&'static Engine, String> {
@@ -43,5 +44,5 @@ pub fn get(genre: &str) -> Result<&'static Engine, String> {
 
 /// Map/art compatibility is not runtime dispatch: variants still link their own entry assembly.
 pub fn map_genre(genre: &str) -> &str {
-    if genre == "jrpg" { "top-down" } else { genre }
+    if matches!(genre, "jrpg" | "tactics") { "top-down" } else { genre }
 }
