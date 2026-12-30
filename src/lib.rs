@@ -3,6 +3,7 @@ pub mod art_gen;
 pub mod build;
 pub mod chr;
 pub mod cli;
+pub mod engine;
 pub mod hardware;
 pub mod iteration;
 pub mod level;

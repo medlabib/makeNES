@@ -2,7 +2,7 @@
 use crate::art;
 use serde::{Deserialize, Serialize};
 
-pub const NATIVE_GENRES: &[&str] = &["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"];
+pub use crate::engine::NATIVE_GENRES;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default, deny_unknown_fields)]
@@ -113,14 +113,13 @@ fn validate_font_text(text: &str, field: &str) -> Result<(), String> {
 impl GameSpec {
     pub fn validate(&self) -> Result<(), String> {
         validate_font_text(&self.title, "title")?;
-        if !NATIVE_GENRES.contains(&self.genre.as_str()) {
-            return Err(format!("unknown genre '{}' (supported: platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball)", self.genre));
-        }
+        let engine = crate::engine::get(&self.genre)
+            .map_err(|_| format!("unknown genre '{}' (supported: {})", self.genre, NATIVE_GENRES.join(", ")))?;
         if !["nrom", "uxrom", "unrom512", "mmc3"].contains(&self.mapper.as_str()) {
             return Err(format!("unknown mapper '{}' (supported: nrom, uxrom, unrom512, mmc3)", self.mapper));
         }
-        if self.genre == "pseudo3d" && self.mapper != "mmc3" {
-            return Err("pseudo3d racing requires mapper 'mmc3' for scanline IRQs".into());
+        if let Some(required) = engine.required_mapper.filter(|required| self.mapper != *required) {
+            return Err(format!("{} requires mapper '{required}' for its native engine", self.genre));
         }
         if ["top-down", "racing", "fighting"].contains(&self.genre.as_str()) {
             if !["horizontal", "vertical"].contains(&self.mirroring.as_str()) {

@@ -88,7 +88,7 @@ See [CLI Reference](docs/wiki/CLI-Reference.md) and [Level Format](docs/wiki/Lev
 
 ## Use with Your AI Agent
 
-Call `makenes_capabilities` to discover the eight native engines and seven authoring schemas. Select a genre explicitly with `makenes_plan.genre` or `makenes plan --genre top-down --idea "underground village"`. Agents can write their own levels, run `makenes_check` to see the compiler's static diagnostics and exact generated map JSON, then pass the revised maps as `level_data` to `makenes_build`. Static checks don't replace strict Mesen controller replays.
+Call `makenes_capabilities` to discover the eight native engines and seven authoring schemas. Select a genre explicitly with `makenes_plan.genre` or `makenes plan --genre top-down --idea "underground village"`. Agents can write their own levels, run `makenes_check` to see the compiler's static diagnostics and exact generated map JSON, then pass the revised maps as `level_data` to `makenes_build`. Static checks don't replace strict Mesen controller replays. To extend the actual native engine set, see [Adding a native NES engine](docs/NATIVE-ENGINES.md). For 16-bit games, see the sister project [makeSNES](https://github.com/medlabib/makeSNES).
 
 Clone the repository and open it in Claude Code, OpenAI Codex, xAI Grok Build or Google Gemini CLI. Each has project instructions and an MCP configuration. Trust or enable the server in your client as needed. The browser links start a design conversation; building and testing still require an agent with access to the repository and toolchain.
 

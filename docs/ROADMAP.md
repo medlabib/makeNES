@@ -2,7 +2,7 @@
 
 makeNES is a compiler for agents making authentic NES games. The agent authors the GameSpec, art, levels and music. The compiler emits a deterministic native ROM within NES hardware limits. The emulator tests the result.
 
-P0–P17 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
+P0–P18 below record the implemented roadmap and the constraints that future changes must preserve. Physical-hardware verification remains a separate manual task.
 
 ## P0 — Correctness
 
@@ -118,6 +118,11 @@ Release verification compares all eleven showcase ROMs against the [P16 golden S
 - Share campaign preparation between the ROM compiler and `makenes_check`; author maps directly via `level_data` and inspect exact source maps, diagnostics and asset/music budgets without invoking the assembler.
 - Keep file-based maps, existing gameplay, ROM identity and strict timing gates. Test generated-to-inline and file-to-inline byte identity and sandboxed input failures.
 
+## P18 — Explicit native engine catalog
+
+- One catalog maps each supported genre to its actual linked 6502 assembly, mapper requirement, authoring contract and original example. CLI/MCP selection cannot silently fall back to the platformer for a missing runtime.
+- The [native engine contributor guide](NATIVE-ENGINES.md) records the work needed to add a new genre. Keep the existing eight engines working and require a real controller campaign for every new one.
+
 ## Browser port from makeSNES
 
 - Add two independent touch/keyboard/controller ports to the existing native browser core, with responsive player controls and a collapsible cartridge shelf on compact screens.
@@ -127,7 +132,7 @@ Release verification compares all eleven showcase ROMs against the [P16 golden S
 
 ## Next native expansions (planned, not advertised)
 
-P18: centralize native engine selection and document NES-specific memory, PPU/OAM, input, mapper and replay acceptance. P19: finish browser regression acceptance and extend layout and real-game multiplayer proof. P20–P23: investigate native two-button JRPG, single-unit grid tactics, run-and-gun co-op and scrolling brawler engines; each requires its own native 6502 implementation, original authored example and verified controller campaign. Existing football, basketball and fighting already have native engines and should be improved rather than duplicated.
+P19: finish browser regression acceptance and extend layout and real-game multiplayer proof. P20–P23: investigate native two-button JRPG, single-unit grid tactics, run-and-gun co-op and scrolling brawler engines; each requires its own native 6502 implementation, original authored example and verified controller campaign. Existing football, basketball and fighting already have native engines and should be improved rather than duplicated.
 
 ## Evidence required for completion
 

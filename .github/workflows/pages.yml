@@ -59,6 +59,27 @@ jobs:
           cat _site/roms/manifest.json
       - name: Smoke-test the deployed WASM core
         run: node scripts/test_browser_core.mjs _site
+      - name: Upload the exact built site for browser verification
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: makenes-staged-site
+          path: _site/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  verify-browser:
+    needs: build
+    # Keep the pinned cc65 build on Ubuntu 26.04; Playwright 1.56.1 supports 24.04.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Download the exact built site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: makenes-staged-site
+          path: _site
       - name: Gate deployment on Chromium player regression
         run: |
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1
@@ -72,7 +93,7 @@ jobs:
           path: _site
 
   deploy:
-    needs: build
+    needs: verify-browser
     runs-on: ubuntu-26.04
     environment:
       name: github-pages

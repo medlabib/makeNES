@@ -23,7 +23,7 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 
 ## Authoring contracts
 
-- `makenes_capabilities` returns native genre contracts, mapper budgets and all six schemas. This is the implemented engine catalog, not a promise of arbitrary mechanics.
+- `makenes_capabilities` returns native genre contracts, mapper budgets and all seven schemas. Each genre contract identifies the actual linked assembly path. This is the implemented engine catalog, not a promise of arbitrary mechanics.
 - `makenes_plan` accepts an optional explicit `genre`. This chooses native engine defaults before applying the usual idea/theme/seed heuristics.
 - `makenes_check` accepts a GameSpec, optional sandboxed `assets` and `music`, plus either sandboxed `levels` or inline `level_data` (ASCII text, JSON level object, or JSON array). It returns the exact pre-override map JSON, actual stage count/widths, compiler diagnostics, and asset/music audit. It does not invoke ca65 or Mesen and writes no files. `passed` refers to static diagnostics only; structural and compiler errors return a tool error.
 - `makenes_build` also accepts `level_data`, or explicit `genre` with `idea`. Reuse the check response's `spec` and `level_data` (and the same asset overrides) to build. With authored maps, their count retains the existing precedence over `GameSpec.levels`; stage overrides and mapper limits are checked against that count.

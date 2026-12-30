@@ -367,22 +367,24 @@ fn resolve_tool_genre(raw: Option<&Value>, dbg_text: Option<&str>) -> Result<Str
 }
 
 fn capabilities() -> Value {
+    let contracts: serde_json::Map<String, Value> = crate::engine::ENGINES.iter().map(|engine| {
+        let mut contract = json!({
+            "assembly": engine.assembly_path,
+            "map": engine.map_contract,
+            "example": engine.example
+        });
+        if let Some(mapper) = engine.required_mapper {
+            contract["mapper"] = json!(mapper);
+        }
+        (engine.genre.to_string(), contract)
+    }).collect();
     json!({
         "native_genres": spec::NATIVE_GENRES,
         "mapper_limits": {"nrom":{"max_stages":4}, "uxrom":{"max_stages":16}, "unrom512":{"max_stages":16}, "mmc3":{"max_stages":16}},
         "level_rows": level::ROWS,
         "max_level_cols": level::MAX_COLS,
         "limits": {"tile_budget":256,"oam_sprites":64,"sprites_per_scanline":8,"logic_cpu_cycles":29780,"nmi_cpu_cycles":2273},
-        "genre_contracts": {
-            "platformer": {"map":"15-row ASCII/JSON, required X exit; native physics and bounded mechanics","example":"games/starlight_paws"},
-            "top-down": {"map":"whole 16-column rooms; required X exit; at most 8 enemies per stage","example":"games/crypt_of_embers"},
-            "shmup": {"map":"at least 32 columns; native shooting and stage enemy fire rules","example":"games/solar_drift"},
-            "racing": {"map":"required F finish","example":"games/turbo_drift"},
-            "fighting": {"map":"native fighting arena","example":"games/iron_fist_dojo"},
-            "pseudo3d": {"mapper":"mmc3","map":"procedural IRQ road; grids do not define road geometry","example":"games/neon_horizon"},
-            "football":{"map":"at least 32 columns; native football","example":"games/gridiron_blitz"},
-            "basketball":{"map":"at least 32 columns; native basketball","example":"games/hoop_dynasty"}
-        },
+        "genre_contracts": contracts,
         "authoring": {
             "starter":"Use makenes_plan.genre or an explicit GameSpec.",
             "mechanics":"Use supported rules, mechanics and stage_overrides. player.abilities is descriptive.",

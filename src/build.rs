@@ -8,14 +8,6 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-const PLATFORMER_ASM: &str = include_str!("../asm/platformer.s");
-const TOPDOWN_ASM: &str = include_str!("../asm/topdown.s");
-const SHMUP_ASM: &str = include_str!("../asm/shmup.s");
-const RACING_ASM: &str = include_str!("../asm/racing.s");
-const FIGHTING_ASM: &str = include_str!("../asm/fighting.s");
-const PSEUDO3D_ASM: &str = include_str!("../asm/pseudo3d.s");
-const FOOTBALL_ASM: &str = include_str!("../asm/football.s");
-const BASKETBALL_ASM: &str = include_str!("../asm/basketball.s");
 const MECHANICS_INC: &str = include_str!("../asm/mechanics.inc");
 const STORY_RUNTIME_INC: &str = include_str!("../asm/story_runtime.inc");
 const STAGE_A_COMMON_INC: &str = include_str!("../asm/stage_a_common.inc");
@@ -463,16 +455,7 @@ pub fn build_rom_with_tools(
         None => (crate::make_private_temp_dir("makenes_build")?, true),
     };
 
-    let asm_src = match spec.genre.as_str() {
-        "top-down" => TOPDOWN_ASM,
-        "shmup" => SHMUP_ASM,
-        "racing" => RACING_ASM,
-        "fighting" => FIGHTING_ASM,
-        "pseudo3d" => PSEUDO3D_ASM,
-        "football" => FOOTBALL_ASM,
-        "basketball" => BASKETBALL_ASM,
-        _ => PLATFORMER_ASM,
-    };
+    let asm_src = crate::engine::get(&spec.genre)?.assembly;
     let is_m2 = spec.mapper == "uxrom";
     let is_m30 = spec.mapper == "unrom512";
     let banked_chr_ram = is_m2 || is_m30;

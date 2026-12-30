@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Native extension catalog (P18)
+
+- Share native engine registration between compiler dispatch and MCP capability discovery; document new engine acceptance without promising unimplemented genres.
+
 ### Browser player
 
 - Add independent player-two input, gamepad support, compact dual controllers and a collapsible cartridge shelf. Bound ROM downloads and verify hosted deep links against their manifest hashes.

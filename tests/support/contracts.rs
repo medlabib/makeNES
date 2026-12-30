@@ -221,6 +221,14 @@ fn p17_agent_authoring_contract_and_inline_maps() {
     assert_eq!(caps["mapper_limits"]["nrom"]["max_stages"], 4);
     assert_eq!(caps["genre_contracts"]["pseudo3d"]["mapper"], "mmc3");
     assert_eq!(caps["genre_contracts"].as_object().unwrap().len(), 8);
+    for entry in makenes::engine::ENGINES {
+        let selected = makenes::engine::get(entry.genre).unwrap();
+        assert_eq!(selected.assembly, entry.assembly);
+        assert!(!selected.assembly.is_empty());
+        assert_eq!(caps["genre_contracts"][entry.genre]["assembly"], entry.assembly_path);
+        assert_eq!(caps["genre_contracts"][entry.genre]["example"], entry.example);
+    }
+    assert!(makenes::engine::get("jrpg").is_err());
     for &genre in spec::NATIVE_GENRES {
         let planned = payload(call("makenes_plan",json!({"idea":"football dungeon", "seed":31,"genre":genre})));
         let sp: spec::GameSpec = serde_json::from_value(planned).unwrap();
