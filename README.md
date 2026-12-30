@@ -88,7 +88,7 @@ See [CLI Reference](docs/wiki/CLI-Reference.md) and [Level Format](docs/wiki/Lev
 
 ## Use with Your AI Agent
 
-Call `makenes_capabilities` to discover the eight native engines and six authoring schemas. Select a genre explicitly with `makenes_plan.genre` or `makenes plan --genre top-down --idea "underground village"`. Agents can write their own levels, run `makenes_check` to see the compiler's static diagnostics and exact generated map JSON, then pass the revised maps as `level_data` to `makenes_build`. Static checks don't replace strict Mesen controller replays.
+Call `makenes_capabilities` to discover the eight native engines and seven authoring schemas. Select a genre explicitly with `makenes_plan.genre` or `makenes plan --genre top-down --idea "underground village"`. Agents can write their own levels, run `makenes_check` to see the compiler's static diagnostics and exact generated map JSON, then pass the revised maps as `level_data` to `makenes_build`. Static checks don't replace strict Mesen controller replays.
 
 Clone the repository and open it in Claude Code, OpenAI Codex, xAI Grok Build or Google Gemini CLI. Each has project instructions and an MCP configuration. Trust or enable the server in your client as needed. The browser links start a design conversation; building and testing still require an agent with access to the repository and toolchain.
 
@@ -108,6 +108,8 @@ Help me design and build a playable NES game using https://github.com/medlabib/m
 ## Example Games
 
 Authored showcase games cover all eight engines. Each has its own assets, music, levels or generated stage definitions, and controller replays.
+
+The browser supports two independent controller ports through on-screen controls, keyboards and standard gamepads. Use Player 2 to reveal the second touch pad; the game must itself support multiplayer.
 
 Play the current games, including the [Starlight Paws UxROM cartridge variant](https://medlabib.github.io/makeNES/?rom=roms/starlight_paws_uxrom.nes), in [the browser player](https://medlabib.github.io/makeNES/). Download individual ROMs or the [complete ZIP](https://medlabib.github.io/makeNES/roms/makeNES_showcase_roms.zip), with [SHA-256 checksums](https://medlabib.github.io/makeNES/roms/SHA256SUMS.txt) and [build manifest](https://medlabib.github.io/makeNES/roms/manifest.json). The Pages collection is labeled `build_only`. The [release workflow](https://github.com/medlabib/makeNES/actions/workflows/release.yml) builds all showcase ROMs twice and verifies their entire campaigns with Mesen. [Versioned releases](https://github.com/medlabib/makeNES/releases/latest) are published only for an explicit version tag or a deliberate version change in `release-request.json`. ROM binaries are not committed to git. The [showcase gallery](https://medlabib.github.io/makeNES/showcase.html) links each game, its source and the release collection.
 

@@ -13,6 +13,8 @@ on:
       - 'rust-toolchain.toml'
       - 'scripts/build_showcases.py'
       - 'scripts/build_showcase_page.py'
+      - 'scripts/test_browser_core.mjs'
+      - 'scripts/test_browser_ui.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -55,6 +57,13 @@ jobs:
           python3 scripts/build_showcases.py --output _site/roms
           python3 scripts/build_showcase_page.py --site _site
           cat _site/roms/manifest.json
+      - name: Smoke-test the deployed WASM core
+        run: node scripts/test_browser_core.mjs _site
+      - name: Gate deployment on Chromium player regression
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node scripts/test_browser_ui.mjs _site
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Upload Pages artifact

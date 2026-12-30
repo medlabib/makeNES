@@ -113,14 +113,21 @@ See the [GameSpec schema](game-spec.schema.json), [music schema](music.schema.js
 
 Release verification compares all eleven showcase ROMs against the [P16 golden SHA-256 manifest](P16-ROM-SHA256.txt), taken from the successful [P16 release workflow](https://github.com/medlabib/makeNES/actions/runs/52781354441). Intentional future cartridge changes require a reviewed manifest update and fresh replay evidence.
 
-- Expose the native genre list, mapper budgets, map constraints and six schemas through `makenes_capabilities`.
+- Expose the native genre list, mapper budgets, map constraints and seven schemas through `makenes_capabilities`.
 - Make explicit native genre planning available to CLI and MCP, while preserving legacy keyword inference.
 - Share campaign preparation between the ROM compiler and `makenes_check`; author maps directly via `level_data` and inspect exact source maps, diagnostics and asset/music budgets without invoking the assembler.
 - Keep file-based maps, existing gameplay, ROM identity and strict timing gates. Test generated-to-inline and file-to-inline byte identity and sandboxed input failures.
 
+## Browser port from makeSNES
+
+- Add two independent touch/keyboard/controller ports to the existing native browser core, with responsive player controls and a collapsible cartridge shelf on compact screens.
+- Release stuck input on pause, focus loss and gamepad disconnect; do not transfer an already connected controller to a different port.
+- Bound ROM downloads and reject stale responses; check official hosted deep-link hashes before launching.
+- Gate Pages on the served WASM core smoke test and Chromium tests using the actual compiled ROMs. The browser smoke is not a full campaign test.
+
 ## Next native expansions (planned, not advertised)
 
-P18: centralize native engine selection and document NES-specific memory, PPU/OAM, input, mapper and replay acceptance. P19: retrofit the mobile browser console and production WASM regression checks from makeSNES, using an original NES-inspired control layout. P20–P23: investigate native two-button JRPG, single-unit grid tactics, run-and-gun co-op and scrolling brawler engines; each requires its own native 6502 implementation, original authored example and verified controller campaign. Existing football, basketball and fighting already have native engines and should be improved rather than duplicated.
+P18: centralize native engine selection and document NES-specific memory, PPU/OAM, input, mapper and replay acceptance. P19: finish browser regression acceptance and extend layout and real-game multiplayer proof. P20–P23: investigate native two-button JRPG, single-unit grid tactics, run-and-gun co-op and scrolling brawler engines; each requires its own native 6502 implementation, original authored example and verified controller campaign. Existing football, basketball and fighting already have native engines and should be improved rather than duplicated.
 
 ## Evidence required for completion
 

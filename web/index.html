@@ -588,6 +588,60 @@
         gap: 6px;
       }
     }
+    /* Compact console: retain the original cartridge art and tactile buttons. */
+    [hidden] { display: none !important; }
+    .app { max-width: 1160px; }
+    .play-deck { min-width: 0; gap: 7px; }
+    .screen-wrap { width: min(100%, 570px, calc(48dvh * 256 / 240)); }
+    .controllers { display: grid; gap: 10px; width: 100%; min-width: 0; }
+    .controller { position: relative; --pad-arm: 35px; --ab-size: 52px; --ctrl-pad-y: 9px; --ctrl-pad-x: 14px; background: linear-gradient(180deg,#e2ded6,#b8b4aa); border-radius: 9px; padding-top: 22px; }
+    .controller::before { content: attr(aria-label); position: absolute; color: #383434; font-size: 10px; font-weight: 800; letter-spacing: 1.1px; top: 6px; left: 14px; }
+    .controller[data-player="1"] { border-color: #a15449; }
+    .b-btn { background: radial-gradient(circle at 35% 25%, #ff867d,#bd303a 55%,#6e141e); }
+    .a-btn { background: radial-gradient(circle at 35% 25%, #ff928a,#e33a44 55%,#8a1421); }
+    .controllers.dual .controller { --pad-arm: 27px; --ab-size: 41px; --ab-gap: 7px; --ctrl-pad-y: 6px; --ctrl-pad-x: 9px; --pill-pad-y: 3px; --pill-pad-x: 6px; --pill-font: .59rem; padding-top: 19px; }
+    .gamepad-status { color: var(--muted); font-size: .7rem; text-align: center; }
+    .gamepad-status:empty { display: none; }
+    .shelf-toggle { display: none; }
+    .play-deck:fullscreen .controllers, .play-deck.is-fullscreen .controllers { width: min(100%, 910px); }
+    .play-deck:fullscreen .controller, .play-deck.is-fullscreen .controller { --pad-arm: 36px; --ab-size: 54px; --ctrl-pad-y: 9px; --ctrl-pad-x: 16px; padding-top: 22px; margin-bottom: 4px; }
+    .play-deck:fullscreen .controllers.dual .controller, .play-deck.is-fullscreen .controllers.dual .controller { --pad-arm: 27px; --ab-size: 41px; --ctrl-pad-y: 6px; --ctrl-pad-x: 9px; --ab-gap: 7px; --pill-pad-x: 6px; --pill-pad-y: 3px; --pill-font: .59rem; padding-top: 19px; }
+    @media(min-width: 920px) {
+      main { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); align-items: start; }
+      .screen-wrap { width: min(100%, 570px, calc(59dvh * 256 / 240)); }
+      .panel { max-height: calc(100dvh - 64px); overflow: auto; }
+      .controllers.dual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .play-deck:fullscreen .controllers.dual, .play-deck.is-fullscreen .controllers.dual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 920px) and (max-height: 700px) {
+      .play-deck.dual-mode .screen-wrap { width: min(100%, calc(46dvh * 256 / 240)); }
+    }
+    @media(max-width: 919px) {
+      .shelf-toggle:not([hidden]) { display: block; }
+      .panel:not(.is-open) { display: none; }
+      .app { max-width: 620px; }
+      body { padding: max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+      .app, main { gap: 6px; }
+      .screen-wrap { border-width: 5px; }
+      .sys-row { gap: 4px; }
+      .sys-row .btn { min-inline-size: 54px; font-size: .69rem; padding: 4px 6px; }
+      .play-deck.dual-mode .screen-wrap { width: min(100%, calc(34dvh * 256 / 240)); }
+      .controller { --pad-arm: 31px; --ab-size: 48px; --ab-gap: 7px; --ctrl-pad-x: 9px; --pill-pad-x: 7px; }
+      footer { font-size: .65rem; }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      .app { max-width: none; }
+      main { display: block; }
+      .play-deck, .play-deck:fullscreen, .play-deck.is-fullscreen { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-content: center; align-items: center; gap: 5px 8px; }
+      .play-deck .screen-wrap, .play-deck.dual-mode .screen-wrap, .play-deck:fullscreen .screen-wrap, .play-deck.is-fullscreen .screen-wrap { grid-column: 1; grid-row: 1 / 4; width: min(100%, calc(72dvh * 256 / 240)); height: auto; margin: 0 auto; }
+      .play-deck .status { grid-column: 2; grid-row: 1; }
+      .play-deck .controllers { grid-column: 2; grid-row: 2; }
+      .play-deck .sys-row { grid-column: 2; grid-row: 3; width: 100%; }
+      .play-deck .gamepad-status { grid-column: 2; grid-row: 4; }
+      .play-deck .controller { --pad-arm: 25px; --ab-size: 38px; --ctrl-pad-x: 7px; --ctrl-pad-y: 5px; --ab-gap: 6px; --pill-pad-x: 6px; --pill-pad-y: 3px; --pill-font: .56rem; padding-top: 19px; }
+      .play-deck .controllers.dual .controller { --pad-arm: 23px; --ab-size: 35px; --ctrl-pad-y: 4px; --ctrl-pad-x: 7px; padding-top: 17px; }
+      .play-deck .sys-row .btn, .play-deck.is-fullscreen .sys-row .btn { min-block-size: 30px; padding: 4px 5px; font-size: .67rem; }
+    }
   </style>
 </head>
 <body>
@@ -621,10 +675,13 @@
           <button type="button" class="btn" id="mute" aria-pressed="false">Mute</button>
           <button type="button" class="btn" id="scan-toggle" aria-pressed="true">Scanlines</button>
           <button type="button" class="btn" id="full" aria-pressed="false">Fullscreen</button>
+          <button type="button" class="btn" id="p2-toggle" aria-pressed="false" aria-controls="controller-p2">Player 2</button>
+          <button type="button" class="btn shelf-toggle" id="shelf-toggle" aria-expanded="false" aria-controls="showcase-panel" hidden>Library</button>
           <input type="file" id="file" accept=".nes" hidden>
         </div>
 
-        <div class="controller" aria-label="On-screen game controller">
+        <div class="controllers" id="controllers">
+        <div class="controller" data-player="0" aria-label="PLAYER 1">
           <div class="dpad">
             <div class="dpad-cross dpad-h" aria-hidden="true"></div>
             <div class="dpad-cross dpad-v" aria-hidden="true"></div>
@@ -642,6 +699,8 @@
             <button type="button" class="action-btn a-btn" data-btn="a" aria-label="A button">A</button>
           </div>
         </div>
+        </div>
+        <p class="gamepad-status" id="gamepad-status"></p>
       </div>
 
       <section class="panel" id="showcase-panel" hidden>
@@ -655,7 +714,7 @@
     </main>
 
     <footer>
-      Keyboard: <code>WASD</code> or Arrows (D-Pad) · <code>J</code>/<code>Z</code> (B) · <code>K</code>/<code>X</code> (A) · <code>Space</code>/<code>Shift</code> (Select) · <code>Enter</code> (Start) · <code>P</code> (Pause).<br>
+      P1 keyboard: <code>WASD</code> or Arrows (D-Pad) · <code>J</code>/<code>Z</code> (B) · <code>K</code>/<code>X</code> (A) · <code>Space</code>/<code>Shift</code> (Select) · <code>Enter</code> (Start) · <code>P</code> (Pause). P2: <code>Numpad 8/2/4/6</code> (D-Pad), <code>1/3</code> (B/A), <code>0/Enter</code> (Select/Start). Two standard gamepads supported.<br>
       Supports iNES 1.0 &amp; NES 2.0 (NROM, MMC1, UxROM, CNROM, MMC3, UNROM 512 / Mapper 30, and 30+ mappers) via <a href="https://github.com/lukexor/tetanes">tetanes-core</a>.
     </footer>
   </div>
@@ -736,6 +795,18 @@
       Enter: 'start',
     };
 
+    const P2_KEYS = { Numpad8: 'up', Numpad2: 'down', Numpad4: 'left', Numpad6: 'right', Numpad1: 'b', Numpad3: 'a', Numpad0: 'select', NumpadEnter: 'start' };
+    const controllers = document.getElementById('controllers');
+    const controllerP2 = controllers.firstElementChild.cloneNode(true);
+    controllerP2.id = 'controller-p2';
+    controllerP2.dataset.player = '1';
+    controllerP2.setAttribute('aria-label', 'PLAYER 2');
+    controllerP2.hidden = true;
+    controllers.append(controllerP2);
+    const p2Toggle = document.getElementById('p2-toggle');
+    const shelfToggle = document.getElementById('shelf-toggle');
+    const gamepadStatus = document.getElementById('gamepad-status');
+    const gamepadSlots = [null, null];
     const statusEl = document.getElementById('status');
     const playDeck = document.getElementById('play-deck');
     const canvas = document.getElementById('nes_canvas');
@@ -766,6 +837,15 @@
     let paused = false;
     let muted = false;
     let pendingRom = null;
+    let loadEpoch = 0;
+    let loadAbort = null;
+    let manifestGames = [];
+    function beginLoad() {
+      loadAbort?.abort();
+      loadAbort = new AbortController();
+      pendingRom = null;
+      return { epoch: ++loadEpoch, signal: loadAbort.signal };
+    }
     let activeRomName = '';
     let activeRomFile = '';
     let activeRomBytes = null;
@@ -780,7 +860,7 @@
     let audioInitPromise = null;
 
     // Track active press sources (keyboard codes / pointer IDs) per button.
-    const pressedSources = new Map(Object.keys(BTN_ID).map((name) => [name, new Set()]));
+    const pressedSources = [0, 1].map(() => new Map(Object.keys(BTN_ID).map(name => [name, new Set()])));
     const activeBtnPointers = new Map();
 
     function setStatus(text, kind = 'ok') {
@@ -930,7 +1010,8 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
 
     function tick(now) {
       rafId = requestAnimationFrame(tick);
-      if (!romLoaded || paused || !emu) return;
+      if (!document.hidden) pollGamepad();
+      if (!romLoaded || paused || document.hidden || !emu) { lastTs = now; return; }
 
       if (lastTs === 0) {
         lastTs = now;
@@ -979,29 +1060,73 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       setStatus(`Ready: ${name} (${label}) — click Play`, 'warn');
     }
 
-    function setButtonState(btnName, sourceId, pressed) {
-      const set = pressedSources.get(btnName);
+    function setButtonState(btnName, sourceId, pressed, player = 0) {
+      const set = pressedSources[player]?.get(btnName);
       if (!set) return;
       const before = set.size > 0;
       if (pressed) set.add(sourceId);
       else set.delete(sourceId);
       const after = set.size > 0;
-      if (emu && before !== after) {
-        emu.set_button(0, BTN_ID[btnName], after);
+      if (before !== after) {
+        emu?.set_button(player, BTN_ID[btnName], after);
+        controllers.querySelector(`[data-player="${player}"] [data-btn="${btnName}"]`)?.classList.toggle('active', after);
       }
     }
-
-    function releaseAllButtons() {
-      for (const set of pressedSources.values()) set.clear();
+    function releaseTouch(player) {
       for (const [btn, pid] of activeBtnPointers) {
-        try {
-          if (btn.hasPointerCapture?.(pid)) btn.releasePointerCapture(pid);
-        } catch { /* ignore */ }
+        if (Number(btn.closest('[data-player]').dataset.player) !== player) continue;
+        activeBtnPointers.delete(btn);
+        setButtonState(btn.dataset.btn, `ptr:${pid}`, false, player);
+        try { if (btn.hasPointerCapture?.(pid)) btn.releasePointerCapture(pid); } catch { /* ignored */ }
       }
-      activeBtnPointers.clear();
-      document.querySelectorAll('[data-btn].active').forEach((el) => el.classList.remove('active'));
+    }
+    function releaseAllButtons() {
+      releaseTouch(0);
+      releaseTouch(1);
+      for (const port of pressedSources) for (const set of port.values()) set.clear();
+      document.querySelectorAll('[data-btn].active').forEach(el => el.classList.remove('active'));
       emu?.clear_buttons();
     }
+    function pollGamepad() {
+      let pads;
+      try { pads = navigator.getGamepads?.(); } catch { /* permission policy */ }
+      const connected = Array.from(pads || []).filter(pad => pad?.connected);
+      for (const [player, index] of gamepadSlots.entries()) if (index !== null && !connected.some(pad => pad.index === index)) {
+        gamepadSlots[player] = null;
+        for (const name of Object.keys(BTN_ID)) setButtonState(name, 'gamepad', false, player);
+      }
+      for (const pad of connected) if (!gamepadSlots.includes(pad.index)) {
+        const slot = gamepadSlots.indexOf(null);
+        if (slot >= 0) gamepadSlots[slot] = pad.index;
+      }
+      for (const [player, index] of gamepadSlots.entries()) {
+        const gp = connected.find(pad => pad.index === index);
+        if (!gp || !romLoaded || paused || !document.hasFocus()) continue;
+        const buttons = [
+          ['a', gp.buttons[1]?.pressed], ['b', gp.buttons[0]?.pressed],
+          ['select', gp.buttons[8]?.pressed], ['start', gp.buttons[9]?.pressed],
+          ['up', gp.buttons[12]?.pressed || gp.axes[1] < -.5], ['down', gp.buttons[13]?.pressed || gp.axes[1] > .5],
+          ['left', gp.buttons[14]?.pressed || gp.axes[0] < -.5], ['right', gp.buttons[15]?.pressed || gp.axes[0] > .5]
+        ];
+        for (const [name, pressed] of buttons) setButtonState(name, 'gamepad', Boolean(pressed), player);
+      }
+      const names = gamepadSlots.map((index, player) => index === null ? '' : `P${player + 1} connected`).filter(Boolean);
+      const label = names.length ? 'Gamepads: ' + names.join(' · ') : '';
+      if (gamepadStatus.textContent !== label) gamepadStatus.textContent = label;
+    }
+    p2Toggle.addEventListener('click', () => {
+      const enabled = controllerP2.hidden;
+      if (!enabled) releaseTouch(1);
+      controllerP2.hidden = !enabled;
+      controllers.classList.toggle('dual', enabled);
+      playDeck.classList.toggle('dual-mode', enabled);
+      p2Toggle.setAttribute('aria-pressed', String(enabled));
+    });
+    shelfToggle.addEventListener('click', () => {
+      const open = showcasePanel.classList.toggle('is-open');
+      shelfToggle.setAttribute('aria-expanded', String(open));
+      if (open) showcasePanel.scrollIntoView({ block: 'nearest' });
+    });
 
     function mountRom(bytes, name, fromUserGesture, fileKey = '') {
       const info = parseRomHeader(bytes);
@@ -1047,6 +1172,8 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         activeRomName = '';
         activeRomFile = '';
         activeMapperLabel = '';
+        activeRomBytes = null;
+        downloadRomBtn.disabled = true;
         updateInsertedCart();
         releaseAllButtons();
         clearAudioBuffer();
@@ -1071,6 +1198,8 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       downloadRomBtn.disabled = false;
       activeMapperLabel = info.label;
       updateInsertedCart();
+      showcasePanel.classList.remove('is-open');
+      shelfToggle.setAttribute('aria-expanded', 'false');
       pauseBtn.setAttribute('aria-pressed', 'false');
       pauseBtn.textContent = 'Pause';
       playOverlay.hidden = true;
@@ -1080,7 +1209,8 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       if (fromUserGesture) ensureAudio();
       ensureLoop();
       setStatus(`Playing: ${name} (${info.label})`);
-      canvas.focus();
+      canvas.focus({ preventScroll: true });
+      playDeck.scrollIntoView({ block: 'nearest' });
       return true;
     }
 
@@ -1090,6 +1220,7 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       pauseBtn.setAttribute('aria-pressed', String(paused));
       pauseBtn.textContent = paused ? 'Resume' : 'Pause';
       if (paused) {
+        releaseAllButtons();
         clearAudioBuffer();
         setStatus(`Paused: ${activeRomName}`, 'warn');
       } else {
@@ -1111,8 +1242,13 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         setStatus('ROM exceeds the 4 MiB browser limit.', 'error');
         return;
       }
-      const buf = await file.arrayBuffer();
-      mountRom(new Uint8Array(buf), file.name, fromUserGesture, file.name);
+      const {epoch} = beginLoad();
+      try {
+        const buf = await file.arrayBuffer();
+        if (epoch === loadEpoch) mountRom(new Uint8Array(buf), file.name, fromUserGesture, file.name);
+      } catch (err) {
+        if (epoch === loadEpoch) setStatus('Could not read ROM: ' + err.message, 'error');
+      }
     }
 
     function isSafeRomUrl(raw) {
@@ -1129,21 +1265,39 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         setStatus('Invalid ROM URL (only relative, http, or https URLs are allowed).', 'error');
         return;
       }
+      const {epoch, signal} = beginLoad();
       setStatus(`Loading ${displayName}…`, 'warn');
       try {
-        const resp = await fetch(rawUrl);
+        const resp = await fetch(rawUrl, {signal});
         if (!resp.ok) {
           throw new Error(`HTTP ${resp.status}`);
         }
-        const buf = await resp.arrayBuffer();
-        if (expectedHash && globalThis.crypto?.subtle) {
-          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+        if (Number(resp.headers.get('content-length')) > MAX_ROM_BYTES) throw new Error('ROM exceeds the 4 MiB browser limit.');
+        const reader = resp.body?.getReader();
+        if (!reader) throw new Error('ROM response has no body.');
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          total += value.length;
+          if (total > MAX_ROM_BYTES) { await reader.cancel(); throw new Error('ROM exceeds the 4 MiB browser limit.'); }
+          chunks.push(value);
+        }
+        const bytes = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+        if (expectedHash) {
+          if (!globalThis.crypto?.subtle) throw new Error('A secure context is required to verify this showcase ROM.');
+          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
           const hex = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
           if (hex !== expectedHash) throw new Error('Showcase ROM checksum mismatch');
         }
-        const key = fileKey || decodeURIComponent(rawUrl.split('?')[0].split('/').pop() || '');
-        mountRom(new Uint8Array(buf), displayName, fromUserGesture, key);
+        if (epoch !== loadEpoch) return;
+        const key = fileKey || decodeURIComponent(new URL(rawUrl, location.href).pathname.split('/').pop() || '');
+        mountRom(bytes, displayName, fromUserGesture, key);
       } catch (err) {
+        if (epoch !== loadEpoch) return;
         setStatus(`Failed to load ${displayName}: ${err.message}`, 'error');
       }
     }
@@ -1318,18 +1472,19 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         togglePause();
         return;
       }
-      const btnName = CODE_TO_BTN[e.code];
+      if (paused || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (tag === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space')) return;
+      const btnName = P2_KEYS[e.code] || CODE_TO_BTN[e.code];
       if (!btnName) return;
       e.preventDefault();
       ensureAudio();
-      setButtonState(btnName, `key:${e.code}`, true);
+      setButtonState(btnName, `key:${e.code}`, true, P2_KEYS[e.code] ? 1 : 0);
     });
 
     window.addEventListener('keyup', (e) => {
-      const btnName = CODE_TO_BTN[e.code];
+      const btnName = P2_KEYS[e.code] || CODE_TO_BTN[e.code];
       if (!btnName) return;
-      e.preventDefault();
-      setButtonState(btnName, `key:${e.code}`, false);
+      setButtonState(btnName, `key:${e.code}`, false, P2_KEYS[e.code] ? 1 : 0);
     });
 
     window.addEventListener('blur', releaseAllButtons);
@@ -1340,24 +1495,23 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
     // On-screen controller buttons with multi-touch pointer capture
     document.querySelectorAll('[data-btn]').forEach((btn) => {
       const name = btn.dataset.btn;
+      const player = Number(btn.closest('[data-player]').dataset.player);
       const press = (e) => {
-        if (!romLoaded) return;
+        if (!romLoaded || paused) return;
         e.preventDefault();
         if (activeBtnPointers.has(btn)) return;
         activeBtnPointers.set(btn, e.pointerId);
         try {
           btn.setPointerCapture?.(e.pointerId);
         } catch { /* ignore */ }
-        btn.classList.add('active');
         ensureAudio();
-        setButtonState(name, `ptr:${e.pointerId}`, true);
+        setButtonState(name, `ptr:${e.pointerId}`, true, player);
       };
       const release = (e) => {
         const pid = activeBtnPointers.get(btn);
         if (pid === undefined || (e.pointerId !== undefined && e.pointerId !== pid)) return;
         activeBtnPointers.delete(btn);
-        btn.classList.remove('active');
-        setButtonState(name, `ptr:${pid}`, false);
+        setButtonState(name, `ptr:${pid}`, false, player);
       };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
@@ -1442,6 +1596,7 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         if (!resp.ok) return;
         const data = await resp.json();
         if (!Array.isArray(data.games) || data.games.length === 0) return;
+        manifestGames = data.games.filter(g => typeof g.file === 'string' && /^[\w.-]+\.nes$/i.test(g.file));
         gamesGrid.innerHTML = '';
         let idx = 0;
         for (const g of data.games) {
@@ -1464,6 +1619,7 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
         releases.textContent = 'Tagged releases';
         compatNote.appendChild(releases);
         showcasePanel.hidden = false;
+        shelfToggle.hidden = false;
       } catch {
         // Optional manifest absent in standalone mode.
       }
@@ -1473,6 +1629,7 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
     try {
       wasmExports = await init();
       emu = new NesEmulator(44100);
+      ensureLoop();
       setStatus('WASM ready — pick a cartridge or load any .nes ROM');
       if (pendingRom) {
         showPendingOverlay(pendingRom.name, pendingRom.label);
@@ -1482,12 +1639,23 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       console.error(err);
     }
 
-    loadManifest();
+    await loadManifest();
 
     const romUrl = new URLSearchParams(location.search).get('rom');
     if (romUrl) {
-      const name = decodeURIComponent(romUrl.split('?')[0].split('/').pop() || 'game.nes');
-      fetchAndLoadRom(romUrl, name, false, name);
+      try {
+        const url = new URL(romUrl, location.href);
+        const name = decodeURIComponent(url.pathname.split('/').pop() || 'game.nes');
+        if (!isSafeRomUrl(romUrl)) throw new Error('unsupported protocol');
+        const hosted = manifestGames.find(g => {
+          const canonical = new URL('./roms/' + encodeURIComponent(g.file), location.href);
+          return canonical.origin === url.origin && canonical.pathname === url.pathname;
+        });
+        const expected = hosted && /^[a-f0-9]{64}$/.test(hosted.sha256) ? hosted.sha256 : '';
+        fetchAndLoadRom(romUrl, hosted?.title || name, false, name, expected);
+      } catch {
+        setStatus('Invalid ROM URL.', 'error');
+      }
     }
   </script>
 </body>

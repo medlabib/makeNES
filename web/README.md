@@ -7,7 +7,7 @@ Static WebAssembly NES player deployed to GitHub Pages via [`.github/workflows/p
 - Direct ROM launching via `?rom=<url>` (relative, `http:`, or `https:`), file picker, drag-and-drop, or one-click showcase cartridges (`roms/manifest.json`).
 - Reads iNES 1.0 and NES 2.0 cartridges, including the makeNES showcase games plus the UxROM Starlight Paws variant (`nrom`, `uxrom`, `mmc3`, and `unrom512` / Mapper 30 with 32 KB CHR-RAM).
 - Native `256×240` pixel-art rendering (`image-rendering: pixelated`), fixed-timestep 60.0988 Hz pacing, and inline WebAudio `AudioWorklet` playback.
-- Keyboard controls (`WASD` or Arrow keys, `J`/`Z` = B, `K`/`X` = A, `Space`/`Shift` = Select, `Enter` = Start, `P` = Pause) plus multi-touch on-screen buttons, `Mute`, `Pause`, hard `Reset`, `Scanlines` toggle, and `Fullscreen`.
+- Keyboard controls (`WASD` or Arrow keys, `J`/`Z` = B, `K`/`X` = A, `Space`/`Shift` = Select, `Enter` = Start, `P` = Pause) plus two independent multi-touch on-screen controllers and up to two standard browser gamepads. P2 keyboard uses numpad 8/2/4/6, 1/3 for B/A, 0 for Select, and Numpad Enter for Start. Includes `Mute`, `Pause`, hard `Reset`, `Scanlines` toggle, and `Fullscreen`.
 
 ## Supported Mappers
 
@@ -45,6 +45,8 @@ cargo build --locked --manifest-path web/emu/Cargo.toml --target wasm32-unknown-
 wasm-bindgen --target web --no-typescript --out-dir web --out-name nes-emulator \
   web/emu/target/wasm32-unknown-unknown/release/makenes_web_emu.wasm
 ```
+
+Pages runs both a Node WASM smoke test against every generated cartridge and Chromium tests covering independent controller ports, responsive player layout, pause/reset, local downloads, and hosted-ROM checksum validation before deployment. These smoke tests complement the strict native campaign validation; they do not prove full browser campaign completion.
 
 Download the current cartridge with **Download ROM**, or use the collection ZIP and SHA-256 list linked in the manifest. The player checks hosted ROM hashes in secure contexts (HTTPS or localhost). Pages builds are labeled `build_only`; the [release workflow](../.github/workflows/release.yml) produces separate campaign-verified artifacts. Neither establishes physical hardware compatibility.
 

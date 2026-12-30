@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ver
 
 ## [Unreleased]
 
+### Browser player
+
+- Add independent player-two input, gamepad support, compact dual controllers and a collapsible cartridge shelf. Bound ROM downloads and verify hosted deep links against their manifest hashes.
+- Gate Pages on native WASM smoke tests and real Chromium player regressions.
+
 ### Agent authoring (P17)
 
 - Discover native genres, mappers and schemas through `makenes_capabilities`; preflight resolved maps, rules, budgets and lint with `makenes_check` before compiling.
