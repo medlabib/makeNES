@@ -117,6 +117,34 @@ NesEmulator.prototype.set_button = function(p,b,on) { window.testCalls.push([p,b
   assert.ok(!(await page.locator('#play-btn').isVisible()));
   await page.goto(origin+'/?rom='+encodeURIComponent('%bad'));
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Invalid ROM URL'));
+  // Confirm the browser drives actual native game state, not just wrapper calls.
+  const football = manifest.games.find(g => g.genre === 'football');
+  assert.ok(football, 'Missing native football showcase');
+  await page.goto(origin+'/?rom='+encodeURIComponent('roms/'+football.file));
+  await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Ready:'));
+  await page.locator('#play-btn').tap();
+  await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing:'));
+  // The native title selector is an 8x8 cursor at x=72; y=105 for 1P,
+  // y=121 for 2P. The light cursor pixels contrast against the blue title.
+  const cursorAt = y => {
+    const pixels = document.querySelector('#nes_canvas').getContext('2d').getImageData(72,y,8,8).data;
+    let light = 0;
+    for (let i=0; i<pixels.length; i+=4) if (pixels[i]>170 && pixels[i+1]>150) light++;
+    return light >= 5;
+  };
+  await page.waitForFunction(cursorAt,105);
+  await page.keyboard.down('Space');
+  await page.waitForFunction(cursorAt,121);
+  await page.keyboard.up('Space');
+  const title = await page.evaluate(() => [...document.querySelector('#nes_canvas').getContext('2d').getImageData(8,40,240,56).data]);
+  await page.keyboard.down('Enter');
+  await page.waitForFunction(before => {
+    const now = document.querySelector('#nes_canvas').getContext('2d').getImageData(8,40,240,56).data;
+    let changed=0;
+    for(let i=0;i<now.length;i+=4) if(now[i]!==before[i] || now[i+1]!==before[i+1] || now[i+2]!==before[i+2]) changed++;
+    return changed>2000;
+  },title);
+  await page.keyboard.up('Enter');
   const desktop = await browser.newPage({viewport:{width:1440,height:900}});
   desktop.on('pageerror',err=>errors.push(err.message));
   await desktop.goto(origin);
@@ -129,5 +157,5 @@ NesEmulator.prototype.set_button = function(p,b,on) { window.testCalls.push([p,b
   await desktop.setViewportSize({width:1024,height:600});
   await bounds(desktop,'1024×600 dual');
   assert.deepEqual(errors,[]);
-  console.log('PASS Chromium: live WASM frames, compact controllers, both input ports, gamepad disconnect, library, pause/reset, download, hosted hash and invalid file/URL');
+  console.log('PASS Chromium: live WASM frames, compact controllers, both input ports, gamepad disconnect, library, pause/reset, download, hosted hash, invalid file/URL and native 2P football selection/start');
 } finally { await browser?.close(); server.close(); }
