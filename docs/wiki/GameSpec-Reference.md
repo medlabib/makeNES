@@ -197,3 +197,13 @@ The exit remains sealed until the foes are defeated. `room_cols`, when set,
 must be 1. `screens` does not widen a tactical map, and speed presets and
 real-time combat mechanics are rejected. See the in-development
 [Iron Causeway example](../../examples/iron_causeway/).
+
+### Overhead run-and-gun (P22)
+
+Select `genre: "run-and-gun"`. Select on the title enables simultaneous
+two-controller play. Each player uses the D-pad, A to fire, B to switch
+between rifle and short-range cannon. The first player leads room transitions;
+the second regroups in the same room, with independent input, shots and health.
+Defeat foes before reaching X. Real-time slash/vehicle abilities and the
+`defeat_boss` objective are not supported because the engine uses its own
+projectile combat and clear-foes rule. See [Signal Patrol](../../examples/signal_patrol/).

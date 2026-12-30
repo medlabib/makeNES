@@ -354,16 +354,16 @@ fn resolve_tool_genre(raw: Option<&Value>, dbg_text: Option<&str>) -> Result<Str
     if let Some(v) = raw {
         let g = v
             .as_str()
-            .ok_or_else(|| "field 'genre' must be a string ('platformer', 'top-down', 'shmup', 'racing', 'fighting', 'pseudo3d', 'football', 'basketball', 'jrpg', or 'tactics')".to_string())?;
+            .ok_or_else(|| "field 'genre' must be a string ('platformer', 'top-down', 'shmup', 'racing', 'fighting', 'pseudo3d', 'football', 'basketball', 'jrpg', 'tactics', or 'run-and-gun')".to_string())?;
         if !spec::NATIVE_GENRES.contains(&g) {
-            return Err(format!("invalid genre '{g}' (expected platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball, jrpg, or tactics)"));
+            return Err(format!("invalid genre '{g}' (expected platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball, jrpg, tactics, or run-and-gun)"));
         }
         return Ok(g.to_string());
     }
     dbg_text
         .and_then(validate::infer_genre_from_dbg)
         .map(String::from)
-        .ok_or_else(|| "missing required 'genre' (platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball, jrpg, or tactics); could not infer genre from .dbg metadata".into())
+        .ok_or_else(|| "missing required 'genre' (platformer, top-down, shmup, racing, fighting, pseudo3d, football, basketball, jrpg, tactics, or run-and-gun); could not infer genre from .dbg metadata".into())
 }
 
 fn capabilities() -> Value {
@@ -391,7 +391,7 @@ fn capabilities() -> Value {
             "maps":"Use makenes_check to obtain the exact pre-override input maps as level_data, then edit and feed those to makenes_build.",
             "verification":"Static preflight is not proof of playability. Build, validate strictly and replay real controller inputs."
         },
-        "not_native":["multi-hero party JRPG","multi-unit grid tactics","run-and-gun","scrolling beat-em-up","arbitrary uploaded mechanics"],
+        "not_native":["multi-hero party JRPG","multi-unit grid tactics","side-view run-and-gun","scrolling beat-em-up","arbitrary uploaded mechanics"],
         "extension":"New genres require a native 6502 engine with compiler and emulator acceptance; no runtime script interpreter.",
         "schemas": {
             "game-spec": serde_json::from_str::<Value>(include_str!("../docs/game-spec.schema.json")).unwrap(),

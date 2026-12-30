@@ -138,6 +138,9 @@ pub fn parse_dbg_symbols(dbg: &str) -> BTreeMap<String, u32> {
 /// Infer the ROM genre from unique engine RAM symbols in an `ld65` `.dbg` file.
 pub fn infer_genre_from_dbg(dbg: &str) -> Option<&'static str> {
     let syms = parse_dbg_symbols(dbg);
+    if syms.contains_key("rg_shots_p2") {
+        return Some("run-and-gun");
+    }
     if syms.contains_key("tactics_turns") {
         return Some("tactics");
     }
@@ -529,6 +532,11 @@ local max_oam = 0");
     append_timing_observer(&mut lua, syms);
 
     let input_body = match genre {
+        "run-and-gun" => r#"  if f >= 8 and f <= 10 then inp.select = true end
+  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 95 then inp.right = true; inp.a = true end
+  if f >= 105 and f <= 135 then inp.down = true; inp.a = true end
+  if f >= 145 then inp.left = true; inp.a = true end"#,
         "tactics" => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 95 and f % 8 == 0 then inp.right = true end
   if f >= 35 and f % 8 == 4 then inp.a = true end
@@ -999,6 +1007,11 @@ pub fn validate_rom_with_mesen(
                 if moved_l { "pass" } else { "fail" },
                 format!("x: {:?} -> {:?}", m.x_right, m.x_left),
             ));
+        } else if genre == "run-and-gun" {
+            let fired = m.shots_fired.unwrap_or(0) > 0;
+            checks.push(check("emu_fire", if fired { "pass" } else { "fail" }, format!("shots={:?}", m.shots_fired)));
+            let p2_ok = m.joy2_seen.unwrap_or(0) != 0;
+            checks.push(check("emu_2p_input", if p2_ok { "pass" } else { "fail" }, format!("joy2_seen={:?}", m.joy2_seen)));
         } else if genre == "tactics" {
             let aligned = m.x_right.is_some_and(|x| x % 16 == 0)
                 && m.y_down.is_some_and(|y| y % 16 == 0);

@@ -531,12 +531,14 @@ pub fn build_rom_with_tools(
             fs::write(workdir.join(name), bytes).map_err(crate::io_err)
         };
         write("engine.s", asm_src.as_bytes())?;
-        if matches!(spec.genre.as_str(), "jrpg" | "tactics") {
+        if matches!(spec.genre.as_str(), "jrpg" | "tactics" | "run-and-gun") {
             write("topdown.s", include_bytes!("../asm/topdown.s"))?;
             if spec.genre == "jrpg" {
                 write("jrpg_runtime.inc", include_bytes!("../asm/jrpg_runtime.inc"))?;
-            } else {
+            } else if spec.genre == "tactics" {
                 write("tactics_runtime.inc", include_bytes!("../asm/tactics_runtime.inc"))?;
+            } else {
+                write("rungun_runtime.inc", include_bytes!("../asm/rungun_runtime.inc"))?;
             }
         }
         write("story_runtime.inc", STORY_RUNTIME_INC.as_bytes())?;

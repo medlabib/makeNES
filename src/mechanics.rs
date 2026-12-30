@@ -99,6 +99,10 @@ impl Mechanics {
         use EnemyBehavior::*;
         use Interaction::*;
         use Objective::*;
+        if genre == "run-and-gun" && (self.ability.is_some()
+            || matches!(self.objective, Some(DefeatBoss))) {
+            return Err("run-and-gun uses native projectile weapons and cleared-room exits, not real-time slash abilities or defeat_boss".into());
+        }
         if genre == "tactics" && (self.ability.is_some() || self.enemy_behavior.is_some()
             || matches!(self.objective, Some(DefeatBoss)) || !self.boss_phases.is_empty()
             || self.solid_chasers.is_some()) {

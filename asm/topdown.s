@@ -177,6 +177,31 @@ tactics_target_y: .res 1
 tactics_old_x: .res 1
 tactics_old_y: .res 1
 .endif
+.ifdef RUNGUN_NATIVE
+joy2_cur:     .res 1
+rg_pad2_prev: .res 1
+rg_pad2_new:  .res 1
+rg_p2x:       .res 1
+rg_p2y:       .res 1
+rg_p2face:    .res 1
+rg_p2hp:      .res 1
+rg_p2inv:     .res 1
+rg_old_x:     .res 1
+rg_old_y:     .res 1
+rg_save_x:    .res 1
+rg_save_y:    .res 1
+rg_weapon:    .res 2
+rg_bullet_x:  .res 2
+rg_bullet_y:  .res 2
+rg_bullet_t:  .res 2
+rg_bullet_dir: .res 2
+rg_bullet_damage: .res 2
+rg_bullet_speed: .res 2
+rg_slot:      .res 1
+rg_band_index: .res 1
+shots_fired:   .res 1
+rg_shots_p2:   .res 1
+.endif
 
 .ifdef COLLECT_GOAL
 items_left: .res 1
@@ -226,6 +251,9 @@ vfx_y:    .res MAX_VFX
 hiscore:  .res 4
 str_buf:  .res 12
 story_flags: .res 8
+.ifdef RUNGUN_NATIVE
+rg_bands: .res 32
+.endif
 
 .segment "LEVEL"
 level_ram: .res 1024
@@ -278,6 +306,9 @@ reset:
     jsr goto_title
 main_loop:
     jsr read_pad
+.ifdef RUNGUN_NATIVE
+    jsr rungun_read_pad2
+.endif
     ; Non-blocking palette fade-in tick
     lda fade_level
     beq @no_fade
@@ -750,6 +781,7 @@ read_pad:
     lda pad
     sta pad_prev
     ldx #0
+.ifndef RUNGUN_NATIVE
     lda state
     cmp #ST_PLAY
     bne @rp
@@ -757,6 +789,7 @@ read_pad:
     beq @rp
     ldx cur_player
 @rp:
+.endif
     lda #1
     sta JOY1
     sta pad
@@ -1423,6 +1456,12 @@ start_pressed:
     sta interact_cnt
     sta kill_cnt
     sta npc_scored
+.ifdef RUNGUN_NATIVE
+    sta shots_fired
+    sta rg_shots_p2
+    sta rg_weapon
+    sta rg_weapon+1
+.endif
 .ifdef TACTICS_NATIVE
     sta tactics_turns
     sta tactics_charge
@@ -1598,6 +1637,11 @@ start_level:
     lda #4
     sta fade_t
     jsr load_entities
+.ifdef RUNGUN_NATIVE
+    lda #START_LIVES
+    sta rg_p2hp
+    jsr rungun_enter_room
+.endif
     ; Switch to boss theme immediately if player spawns in boss room
     ldx boss_idx
     cpx #$FF
@@ -2059,6 +2103,9 @@ room_mod_col:
 .endif
 
 enter_room:
+.ifdef RUNGUN_NATIVE
+    jsr rungun_enter_room
+.endif
     ; Clear active fireballs when changing rooms and toggle boss music
     lda #0
     sta eb_alive
@@ -2413,6 +2460,9 @@ play_frame:
 .elseif .defined(TACTICS_NATIVE)
     jsr tactics_foes_remain
     bcs @drop_chk
+.elseif .defined(RUNGUN_NATIVE)
+    jsr rungun_foes_remain
+    bcs @drop_chk
 .endif
 .ifdef COLLECT_GOAL
     lda items_left
@@ -2475,6 +2525,9 @@ play_frame:
 .ifdef TACTICS_NATIVE
     jsr tactics_enemy_turn
 .else
+.ifdef RUNGUN_NATIVE
+    jsr rungun_tick
+.endif
     jsr update_entities
 .ifndef JRPG_NATIVE
     jsr update_fireballs
@@ -2591,6 +2644,8 @@ check_interact:
     rts
 .elseif .defined(TACTICS_NATIVE)
     jmp tactics_attack
+.elseif .defined(RUNGUN_NATIVE)
+    rts
 .else
     ; Start visible directional sword slash
     lda #10
@@ -3413,12 +3468,14 @@ hurt_player:
     lda #SFX_DIE
     jmp play_sfx
 @die:
+.ifndef RUNGUN_NATIVE
     lda two_player
     beq @d_st
     lda cur_player
     eor #1
     sta cur_player
 @d_st:
+.endif
     lda #ST_DYING
     sta state
     lda #90
@@ -3776,6 +3833,9 @@ draw_sprites:
     sta tmp+3
     jsr draw16
 @slash:
+.ifdef RUNGUN_NATIVE
+    jsr rungun_draw_coop
+.endif
     lda atk_t
     beq @drop
     ldy oam_i
@@ -3996,13 +4056,20 @@ draw_sprites:
     beq @done
     jmp @el
 @done:
+.ifdef RUNGUN_NATIVE
+    jmp rungun_prune_oam
+.else
     rts
+.endif
 
 .ifdef JRPG_NATIVE
 .include "jrpg_runtime.inc"
 .endif
 .ifdef TACTICS_NATIVE
 .include "tactics_runtime.inc"
+.endif
+.ifdef RUNGUN_NATIVE
+.include "rungun_runtime.inc"
 .endif
 .include "mechanics.inc"
 .include "story_runtime.inc"

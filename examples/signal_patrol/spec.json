@@ -1,0 +1,30 @@
+{
+  "title": "SIGNAL PATROL",
+  "genre": "run-and-gun",
+  "theme": "citadel",
+  "story_line": "RESTORE THE FRONTIER SIGNAL",
+  "ending_text": "THE SIGNAL IS CLEAR",
+  "player": {
+    "sprite": "robot",
+    "abilities": [
+      "move4",
+      "shoot",
+      "weapon_switch",
+      "simultaneous_2p"
+    ]
+  },
+  "enemies": [
+    "beetle"
+  ],
+  "collectibles": [
+    "gem"
+  ],
+  "levels": 1,
+  "screens": 2,
+  "mapper": "nrom",
+  "mirroring": "horizontal",
+  "seed": 411,
+  "rules": {
+    "lives": 3
+  }
+}

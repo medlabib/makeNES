@@ -283,6 +283,15 @@ fn plan_inner(idea: &str, seed: Option<u64>, genre: Option<&str>) -> GameSpec {
         s.collectibles = vec!["gem".into()];
         s.mirroring = "horizontal".into();
         s.screens = 2;
+    } else if select("run-and-gun", lower.contains("run-and-gun") || lower.contains("run and gun")) {
+        s.genre = "run-and-gun".into();
+        s.theme = "citadel".into();
+        s.player.sprite = "robot".into();
+        s.player.abilities = vec!["move4".into(), "shoot".into(), "weapon_switch".into(), "simultaneous_2p".into()];
+        s.enemies = vec!["beetle".into()];
+        s.collectibles = vec!["gem".into()];
+        s.mirroring = "horizontal".into();
+        s.screens = 2;
     } else if select("football", words.iter().any(|w| ["football", "gridiron", "tecmo", "touchdown", "quarterback", "nfl"].contains(&w.as_str()))) {
         s.genre = "football".into();
         s.mapper = "mmc3".into();

@@ -371,6 +371,13 @@ pub struct StoryTemplate {
 pub fn template_story(genre: &str, levels: u8) -> StoryTemplate {
     let last = levels.clamp(1, 16);
     let (hook, end_ok, speaker, intro, finale) = match genre {
+        "run-and-gun" => (
+            "RESTORE THE FRONTIER SIGNAL",
+            "THE SIGNAL IS CLEAR",
+            "CONTROL",
+            "CLEAR THE RELAY STATIONS. WATCH YOUR PARTNER AND RESTORE THE SIGNAL.",
+            "ALL RELAYS REPORT CLEAR. THE FRONTIER IS SAFE.",
+        ),
         "tactics" => (
             "CROSS THE IRON CAUSEWAY",
             "THE CAUSEWAY IS OPEN",

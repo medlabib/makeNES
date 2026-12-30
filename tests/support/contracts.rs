@@ -378,3 +378,32 @@ fn tactics_native_grid_turns_and_single_room_contract() {
     assert!(output.bytes > 100);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn native_run_and_gun_independent_second_controller() {
+    let dir = tmp_dir("rungun");
+    let sp: spec::GameSpec = serde_json::from_str(include_str!("../../examples/signal_patrol/spec.json")).unwrap();
+    assert_eq!(spec::plan("overhead run-and-gun", Some(411)).genre, "run-and-gun");
+    let mut invalid = sp.clone();
+    invalid.mechanics = Some(serde_json::from_value(json!({"ability":"wide_slash"})).unwrap());
+    assert!(invalid.validate().unwrap_err().contains("native projectile weapons"));
+    assert_eq!(story::template_story("run-and-gun", 1).story_line, "RESTORE THE FRONTIER SIGNAL");
+    let map = include_str!("../../examples/signal_patrol/levels.txt");
+    let levels = level::Level::parse_many(map, "run-and-gun").unwrap();
+    assert_eq!(levels[0].to_ascii("run-and-gun").trim(), map.trim());
+    let out = build::build_rom(&sp, Some(levels.clone()), None).unwrap();
+    assert_eq!(out.rom, build::build_rom(&sp, Some(levels), None).unwrap().rom);
+    assert_eq!(validate::infer_genre_from_dbg(&out.dbg), Some("run-and-gun"));
+    let rom = dir.join("signal.nes");
+    fs::write(&rom, &out.rom).unwrap();
+    fs::write(rom.with_extension("dbg"), &out.dbg).unwrap();
+    let replay = validate::parse_replay(include_str!("../../examples/signal_patrol/campaign.json")).unwrap();
+    let result = validate::validate_replay(&rom, Some(&out.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    let mut report = validate::validate_rom(&rom, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), None).unwrap();
+    validate::enforce_strict_validation(&mut report);
+    assert!(report.passed, "{:?}", report.checks);
+    let output = preview::capture_preview(&rom, &dir.join("preview.png"), preview::PreviewFormat::Png, "run-and-gun", 1, None).unwrap();
+    assert!(output.bytes > 100);
+    let _ = fs::remove_dir_all(dir);
+}
