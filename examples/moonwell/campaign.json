@@ -1,0 +1,114 @@
+{
+  "frames": 300,
+  "inputs": [
+    {
+      "from": 15,
+      "to": 20,
+      "buttons": [
+        "start"
+      ]
+    },
+    {
+      "from": 35,
+      "to": 80,
+      "buttons": [
+        "right"
+      ]
+    },
+    {
+      "from": 100,
+      "to": 103,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 110,
+      "to": 113,
+      "buttons": [
+        "b"
+      ]
+    },
+    {
+      "from": 120,
+      "to": 123,
+      "buttons": [
+        "select"
+      ]
+    },
+    {
+      "from": 130,
+      "to": 133,
+      "buttons": [
+        "a"
+      ]
+    },
+    {
+      "from": 142,
+      "to": 270,
+      "buttons": [
+        "right"
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "frame": 90,
+      "symbol": "state",
+      "equals": 8
+    },
+    {
+      "frame": 90,
+      "symbol": "battle_turns",
+      "equals": 0
+    },
+    {
+      "frame": 106,
+      "symbol": "battle_turns",
+      "equals": 1
+    },
+    {
+      "frame": 106,
+      "symbol": "lives",
+      "equals": 2
+    },
+    {
+      "frame": 117,
+      "symbol": "battle_tonics",
+      "equals": 1
+    },
+    {
+      "frame": 126,
+      "symbol": "battle_guard",
+      "equals": 1
+    },
+    {
+      "frame": 139,
+      "symbol": "battle_wins",
+      "equals": 1
+    },
+    {
+      "frame": 139,
+      "symbol": "battle_turns",
+      "equals": 4
+    },
+    {
+      "frame": 139,
+      "symbol": "state",
+      "equals": 1
+    },
+    {
+      "frame": 295,
+      "symbol": "level",
+      "equals": 1
+    }
+  ],
+  "expect": {
+    "level_at_least": 1,
+    "state_in": [
+      6
+    ],
+    "max_lag": 0,
+    "max_sprites": 8
+  }
+}

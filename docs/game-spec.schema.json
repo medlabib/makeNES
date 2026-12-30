@@ -21,7 +21,8 @@
         "fighting",
         "pseudo3d",
         "football",
-        "basketball"
+        "basketball",
+        "jrpg"
       ]
     },
     "theme": {
@@ -716,8 +717,14 @@
           "flag_req": {
             "description": "Required story flag (0..63); cannot be used on a new-game intro.",
             "anyOf": [
-              { "type": "integer", "minimum": 0, "maximum": 63 },
-              { "type": "null" }
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "flag_set": {
@@ -1309,15 +1316,27 @@
           "enemy_fire_interval": {
             "description": "Shmup only. Repeat-fire interval for non-boss enemies in gameplay ticks. The first shot retains its native delay.",
             "anyOf": [
-              { "type": "integer", "minimum": 24, "maximum": 180 },
-              { "type": "null" }
+              {
+                "type": "integer",
+                "minimum": 24,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "collect_goal": {
             "description": "Optional stage-specific pickup quota (platformer or top-down). A stage containing a boss cannot use it.",
             "anyOf": [
-              { "type": "integer", "minimum": 1, "maximum": 99 },
-              { "type": "null" }
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "enemy_behavior": {

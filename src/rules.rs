@@ -134,7 +134,7 @@ pub fn validate_rules(spec: &GameSpec) -> Result<(), String> {
         ("shot_clock", r.shot_clock.is_some(), &["basketball"][..]),
         ("td_points", r.td_points.is_some(), &["football"][..]),
     ] {
-        if set && !genres.contains(&spec.genre.as_str()) {
+        if set && !genres.contains(&crate::engine::map_genre(&spec.genre)) {
             return Err(format!(
                 "rules.{field} is not supported by genre '{}'; supported: {}",
                 spec.genre, genres.join(", ")

@@ -213,7 +213,7 @@ fn emit_data_inc(
     s.push('\n');
     s.push_str(&crate::story::emit_story_inc(spec)?);
 
-    let title_row: u8 = match spec.genre.as_str() {
+    let title_row: u8 = match crate::engine::map_genre(&spec.genre) {
         "platformer" => 8,
         "top-down" | "shmup" => 4,
         _ => 2,
@@ -415,7 +415,7 @@ pub(crate) fn prepare_campaign(
     if spec.level_themes.len() > levels.len() {
         authoring_notes.push("level_themes entries beyond the compiled level count are unused".into());
     }
-    if spec.genre != "top-down" {
+    if crate::engine::map_genre(&spec.genre) != "top-down" {
         if spec.room_cols.is_some() {
             authoring_notes.push("room_cols is only used by top-down rooms".into());
         }
@@ -503,7 +503,7 @@ pub fn build_rom_with_tools(
         if is_m4 {
             let _ = writeln!(config_inc, "CHR_BANKS = {chr_banks}");
         }
-        if spec.genre == "top-down" {
+        if crate::engine::map_genre(&spec.genre) == "top-down" {
             let _ = writeln!(config_inc, "MAX_ENT = {}", crate::level::TD_MAX_ENTITIES);
         }
         if spec.stage_overrides.iter().any(|stage| stage.song.is_some()) {
@@ -528,6 +528,10 @@ pub fn build_rom_with_tools(
             fs::write(workdir.join(name), bytes).map_err(crate::io_err)
         };
         write("engine.s", asm_src.as_bytes())?;
+        if spec.genre == "jrpg" {
+            write("topdown.s", include_bytes!("../asm/topdown.s"))?;
+            write("jrpg_runtime.inc", include_bytes!("../asm/jrpg_runtime.inc"))?;
+        }
         write("story_runtime.inc", STORY_RUNTIME_INC.as_bytes())?;
         write("mechanics.inc", MECHANICS_INC.as_bytes())?;
         write("stage_a_common.inc", STAGE_A_COMMON_INC.as_bytes())?;

@@ -214,7 +214,7 @@ pub fn analyze_story_graph_for_levels(spec: &GameSpec, num_levels: usize, max_ro
     let mut issues = Vec::new();
     let mut reachable_flags = [false; 64];
     let mut req_flags = [false; 64];
-    let is_topdown = spec.genre == "top-down";
+    let is_topdown = crate::engine::map_genre(&spec.genre) == "top-down";
 
     if !is_topdown && !spec.dialogues.is_empty() {
         issues.push(StoryIssue {
@@ -371,6 +371,13 @@ pub struct StoryTemplate {
 pub fn template_story(genre: &str, levels: u8) -> StoryTemplate {
     let last = levels.clamp(1, 16);
     let (hook, end_ok, speaker, intro, finale) = match genre {
+        "jrpg" => (
+            "RESTORE THE MOONWELL",
+            "THE WELL SHINES AGAIN",
+            "KEEPER",
+            "THE WELL HAS GONE DARK. DEFEAT THE FOES AND RESTORE THE LIGHT.",
+            "THE LAST GUARDIAN FALLS. MOONLIGHT RETURNS!",
+        ),
         "top-down" => (
             "SEAL THE ANCIENT VAULT",
             "LIGHT RETURNS TO THE KEEP",
@@ -414,7 +421,7 @@ pub fn template_story(genre: &str, levels: u8) -> StoryTemplate {
             "EVERY STAR IS HOME. DAWN BREAKS IN PEACE!",
         ),
     };
-    let dialogues = if genre == "top-down" {
+    let dialogues = if crate::engine::map_genre(genre) == "top-down" {
         vec![
             DialogueEntry {
                 room: 0,

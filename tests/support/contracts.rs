@@ -220,7 +220,7 @@ fn p17_agent_authoring_contract_and_inline_maps() {
     assert_eq!(caps["schemas"]["game-spec"]["properties"]["genre"]["enum"], caps["native_genres"]);
     assert_eq!(caps["mapper_limits"]["nrom"]["max_stages"], 4);
     assert_eq!(caps["genre_contracts"]["pseudo3d"]["mapper"], "mmc3");
-    assert_eq!(caps["genre_contracts"].as_object().unwrap().len(), 8);
+    assert_eq!(caps["genre_contracts"].as_object().unwrap().len(), spec::NATIVE_GENRES.len());
     for entry in makenes::engine::ENGINES {
         let selected = makenes::engine::get(entry.genre).unwrap();
         assert_eq!(selected.assembly, entry.assembly);
@@ -228,7 +228,7 @@ fn p17_agent_authoring_contract_and_inline_maps() {
         assert_eq!(caps["genre_contracts"][entry.genre]["assembly"], entry.assembly_path);
         assert_eq!(caps["genre_contracts"][entry.genre]["example"], entry.example);
     }
-    assert!(makenes::engine::get("jrpg").is_err());
+    assert!(makenes::engine::get("unsupported-engine").is_err());
     for &genre in spec::NATIVE_GENRES {
         let planned = payload(call("makenes_plan",json!({"idea":"football dungeon", "seed":31,"genre":genre})));
         let sp: spec::GameSpec = serde_json::from_value(planned).unwrap();
@@ -236,12 +236,12 @@ fn p17_agent_authoring_contract_and_inline_maps() {
         assert_eq!(sp.seed, 31);
         sp.validate().unwrap();
     }
-    assert!(spec::plan_for_genre("night", None, "jrpg").is_err());
-    assert_eq!(call("makenes_plan",json!({"idea":"test","genre":"jrpg"}))["isError"],true);
+    assert!(spec::plan_for_genre("night", None, "unsupported-engine").is_err());
+    assert_eq!(call("makenes_plan",json!({"idea":"test","genre":"unsupported-engine"}))["isError"],true);
     assert!(cli::run_args(&os(&["makenes","plan","--idea","dungeon","--genre","pseudo3d","-o",dir.join("plan.json").to_str().unwrap()])).unwrap());
     let plan: spec::GameSpec = serde_json::from_str(&fs::read_to_string(dir.join("plan.json")).unwrap()).unwrap();
     assert_eq!((&*plan.genre,&*plan.mapper),("pseudo3d","mmc3"));
-    assert!(cli::run_args(&os(&["makenes","plan","--idea","test","--genre","jrpg"])).is_err());
+    assert!(cli::run_args(&os(&["makenes","plan","--idea","test","--genre","unsupported-engine"])).is_err());
 
     let sp = spec::plan("cat platformer 1 level",Some(13));
     let pre = payload(call("makenes_check", json!({"spec":sp})));
@@ -268,7 +268,7 @@ fn p17_agent_authoring_contract_and_inline_maps() {
     let direct = payload(call("makenes_build",json!({"idea":"football","genre":"platformer","output":"explicit.nes"})));
     assert_eq!(direct["genre"],"platformer");
     assert!(cli::run_args(&os(&["makenes","build","--idea","dungeon","--genre","platformer","-o",dir.join("cli-explicit.nes").to_str().unwrap()])).unwrap());
-    assert!(cli::run_args(&os(&["makenes","build","--idea","test","--genre","jrpg"])).is_err());
+    assert!(cli::run_args(&os(&["makenes","build","--idea","test","--genre","unsupported-engine"])).is_err());
 
     for args in [
         json!({}),
@@ -288,7 +288,7 @@ fn p17_agent_authoring_contract_and_inline_maps() {
         json!({"spec":sp,"genre":"platformer","output":"bad.nes"}),
         json!({"spec":sp,"assets":5,"output":"bad.nes"}),
         json!({"spec":sp,"music":false,"output":"bad.nes"}),
-        json!({"idea":"cat","genre":"jrpg","output":"bad.nes"}),
+        json!({"idea":"cat","genre":"unsupported-engine","output":"bad.nes"}),
         json!({"spec":sp,"level_data":false,"output":"bad.nes"}),
         json!({"spec":sp,"levels":"../map.txt","output":"bad.nes"}),
         json!({"spec":sp,"levels":"map.txt","level_data":text,"output":"bad.nes"}),
@@ -296,5 +296,42 @@ fn p17_agent_authoring_contract_and_inline_maps() {
         assert_eq!(call("makenes_build",args)["isError"],true);
     }
     assert!(!dir.join("bad.nes").exists());
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn jrpg_distinct_native_encounter_and_authoring_contract() {
+    let dir = tmp_dir("jrpg");
+    let sp: spec::GameSpec = serde_json::from_str(include_str!("../../examples/moonwell/spec.json")).unwrap();
+    assert_eq!(spec::plan("turn-based rpg 1 level", Some(741)).genre, "jrpg");
+    let planned = spec::plan_for_genre("short cavern", Some(741), "jrpg").unwrap();
+    planned.validate().unwrap();
+    assert_eq!(planned.mirroring, "horizontal");
+    assert_eq!(story::template_story("jrpg", 1).story_line, "RESTORE THE MOONWELL");
+    let mut unsupported = sp.clone();
+    unsupported.mechanics = Some(serde_json::from_value(json!({"ability":"wide_slash"})).unwrap());
+    assert!(unsupported.validate().unwrap_err().contains("JRPG encounters"));
+    let generated = level::Level::generate_for_genre("jrpg", 1, 0, 2, true);
+    generated.validate_for_genre("jrpg").unwrap();
+    let map = include_str!("../../examples/moonwell/levels.txt");
+    let levels = level::Level::parse_many(map, "jrpg").unwrap();
+    assert_eq!(levels[0].to_ascii("jrpg").trim(), map.trim());
+    assert!(level::lint_levels_for_genre(&levels, "jrpg", None).is_empty());
+    let out = build::build_rom(&sp, Some(levels.clone()), None).unwrap();
+    let again = build::build_rom(&sp, Some(levels), None).unwrap();
+    assert_eq!(out.rom, again.rom);
+    assert_eq!(validate::infer_genre_from_dbg(&out.dbg), Some("jrpg"));
+    assert!(validate::parse_dbg_symbols(&out.dbg).contains_key("battle_turns"));
+    let rom = dir.join("moonwell.nes");
+    fs::write(&rom, &out.rom).unwrap();
+    fs::write(rom.with_extension("dbg"), &out.dbg).unwrap();
+    let replay = validate::parse_replay(include_str!("../../examples/moonwell/campaign.json")).unwrap();
+    let result = validate::validate_replay(&rom, Some(&out.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    let mut report = validate::validate_rom(&rom, Some(&out.dbg), Some(&sp), Some(out.bg_tiles), None).unwrap();
+    validate::enforce_strict_validation(&mut report);
+    assert!(report.passed, "{:?}", report.checks);
+    let output = preview::capture_preview(&rom, &dir.join("preview.png"), preview::PreviewFormat::Png, "jrpg", 1, None).unwrap();
+    assert!(output.bytes > 100);
     let _ = fs::remove_dir_all(dir);
 }

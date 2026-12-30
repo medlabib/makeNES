@@ -99,6 +99,11 @@ impl Mechanics {
         use EnemyBehavior::*;
         use Interaction::*;
         use Objective::*;
+        if genre == "jrpg" && (self.ability.is_some()
+            || matches!(self.objective, Some(DefeatBoss)) || !self.boss_phases.is_empty()) {
+            return Err("JRPG encounters do not support real-time abilities, defeat_boss or boss_phases; clear foes and reach X".into());
+        }
+        let genre = crate::engine::map_genre(genre);
         let adventure = matches!(genre, "platformer" | "top-down");
         let action = adventure || genre == "shmup";
         if let Some(a) = self.ability {

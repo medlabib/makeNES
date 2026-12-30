@@ -182,7 +182,7 @@ fn read_text(path: &Path) -> Result<String, String> {
 }
 
 fn validate_genre(genre: &str) -> Result<(), String> {
-    if ["platformer", "top-down", "shmup", "racing", "fighting", "pseudo3d", "football", "basketball"].contains(&genre) {
+    if crate::engine::NATIVE_GENRES.contains(&genre) {
         Ok(())
     } else {
         Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, fighting, pseudo3d, football, or basketball)"))
@@ -259,7 +259,7 @@ pub fn run_args(args: &[OsString]) -> Result<bool, String> {
             };
             if let (false, Some(g)) = (from_idea, genre) {
                 sp.genre = g;
-                sp.mirroring = if sp.genre == "top-down" { "horizontal" } else { "vertical" }.into();
+                sp.mirroring = if crate::engine::map_genre(&sp.genre) == "top-down" { "horizontal" } else { "vertical" }.into();
             }
             if let Some(m) = mapper {
                 sp.mapper = m;

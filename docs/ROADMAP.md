@@ -132,7 +132,21 @@ Release verification compares all eleven showcase ROMs against the [P16 golden S
 
 ## Next native expansions (planned, not advertised)
 
-P19: finish browser regression acceptance and extend layout and real-game multiplayer proof. P20–P23: investigate native two-button JRPG, single-unit grid tactics, run-and-gun co-op and scrolling brawler engines; each requires its own native 6502 implementation, original authored example and verified controller campaign. Existing football, basketball and fighting already have native engines and should be improved rather than duplicated.
+P19: browser regression acceptance, including real native Gridiron Blitz two-controller selection and Start, passed in [the browser workflow](https://github.com/medlabib/makeNES/actions/runs/52842404237).
+
+- P20: native single-hero turn-based JRPG. Scope: room exploration, encounter state, attack/guard/tonic, escalating experience, and cleared-stage exit. Acceptance: deterministic ROM and controller-only campaign.
+- P21: native single-unit grid tactics, discrete moves and alternating action turns.
+- P22: native run-and-gun co-op, two independent controllers and ranged combat.
+- P23: native scrolling brawler, traversal and close-range combat gates.
+- P24: genre-aware authoring controls and precise diagnostics.
+- P25: richer authored campaigns and enemy/pickup progression.
+- P26: independent difficulty and balance evidence across the new modes.
+- P27: agent-friendly capability discovery, examples and replay recipes.
+- P28: browser player support for accepted new engines.
+- P29: hardware budget, deterministic build and replay regression matrix.
+- P30: documentation, release packaging and final independent acceptance.
+
+Each new engine must have its own 6502 gameplay, an original authored example and a passing controller campaign before it is promoted as an accepted showcase. Existing football, basketball and fighting already have native engines and should be improved rather than duplicated.
 
 ## Evidence required for completion
 

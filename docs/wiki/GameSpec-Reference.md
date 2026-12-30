@@ -175,3 +175,15 @@ For a short football game decided by two six-point touchdowns, use `"rules": {"t
 
 Select `mapper: "uxrom"` or pass `--mapper uxrom` for an explicit classic UNROM-style board target. It holds up to 16 stages with fixed 128 KiB PRG, 8 KiB CHR-RAM and header-selected mirroring. It supports seven genres including sports (without MMC3-only DMC samples, CHR swaps or battery saves). Pseudo3d still requires MMC3. The planner recognizes `uxrom`, `mapper2` and `mapper 2`; existing automatic mapper selection is unchanged.
 
+
+### Single-hero turn-based encounter engine (P20)
+
+Select `genre: "jrpg"` explicitly. It uses the top-down 16-column room
+format, but compiles a distinct encounter runtime: D-pad exploration,
+contact to enter a battle, A attack, B tonic, Select guard. Defeating foes
+earns experience and tonics. Clear the enemies and reach X to advance.
+Experience increases attack strength after three wins in the current session.
+Real-time abilities, `defeat_boss` objectives and `boss_phases` are rejected;
+use the room exit and the clear-foes rule instead. This is a single-hero,
+not party-based, RPG. The in-development [Moonwell example](../../examples/moonwell/)
+has a controller-only acceptance replay.

@@ -192,7 +192,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
         bg_used[idx] = true;
     }
 
-    let backdrop_tiles = match spec.genre.as_str() {
+    let backdrop_tiles = match crate::engine::map_genre(&spec.genre) {
         "top-down" => &art::BG_TOPDOWN,
         "shmup" => &art::BG_SHMUP,
         _ => &art::BG_PLATFORMER,
@@ -217,7 +217,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     let mut mt_bl = [0u8; art::MT_COUNT];
     let mut mt_br = [0u8; art::MT_COUNT];
 
-    let (metatile_art, mt_col, base_mt_pal): ([&str; 12], [u8; art::MT_COUNT], [u8; art::MT_COUNT]) = match spec.genre.as_str() {
+    let (metatile_art, mt_col, base_mt_pal): ([&str; 12], [u8; art::MT_COUNT], [u8; art::MT_COUNT]) = match crate::engine::map_genre(&spec.genre) {
         "top-down" => (
             [
                 art::BRICK,
@@ -337,7 +337,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     for (i, art_str) in metatile_art.iter().enumerate() {
         let mt_id = i + 1;
         let quads = if mt_id == 6
-            && matches!(spec.genre.as_str(), "platformer" | "top-down")
+            && matches!(crate::engine::map_genre(&spec.genre), "platformer" | "top-down")
             && overrides.and_then(|o| o.item_tiles).is_some()
         {
             overrides.unwrap().item_tiles.unwrap()
@@ -472,7 +472,7 @@ pub fn build_chr(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<
     spr_used += 8;
 
     // Dedicated sport sprite tiles ($B8..=$BC) written only for football/basketball.
-    if matches!(spec.genre.as_str(), "football" | "basketball") {
+    if matches!(crate::engine::map_genre(&spec.genre), "football" | "basketball") {
         for (i, art_str) in [
             art::SPR_FB_BALL_ART,
             art::SPR_BB_BALL_ART,

@@ -121,7 +121,7 @@ impl GameSpec {
         if let Some(required) = engine.required_mapper.filter(|required| self.mapper != *required) {
             return Err(format!("{} requires mapper '{required}' for its native engine", self.genre));
         }
-        if ["top-down", "racing", "fighting"].contains(&self.genre.as_str()) {
+        if ["top-down", "racing", "fighting"].contains(&crate::engine::map_genre(&self.genre)) {
             if !["horizontal", "vertical"].contains(&self.mirroring.as_str()) {
                 return Err("mirroring must be 'horizontal' or 'vertical'".into());
             }
@@ -262,7 +262,16 @@ fn plan_inner(idea: &str, seed: Option<u64>, genre: Option<&str>) -> GameSpec {
     };
 
     let select = |native: &str, inferred: bool| genre.map_or(inferred, |g| g == native);
-    if select("football", words.iter().any(|w| ["football", "gridiron", "tecmo", "touchdown", "quarterback", "nfl"].contains(&w.as_str()))) {
+    if select("jrpg", words.iter().any(|w| w == "jrpg") || lower.contains("turn-based rpg")) {
+        s.genre = "jrpg".into();
+        s.theme = "cave".into();
+        s.player.sprite = "knight".into();
+        s.player.abilities = vec!["move4".into(), "attack_turn".into(), "guard".into(), "tonic".into()];
+        s.enemies = vec!["ghost".into()];
+        s.collectibles = vec!["gem".into()];
+        s.mirroring = "horizontal".into();
+        s.screens = 2;
+    } else if select("football", words.iter().any(|w| ["football", "gridiron", "tecmo", "touchdown", "quarterback", "nfl"].contains(&w.as_str()))) {
         s.genre = "football".into();
         s.mapper = "mmc3".into();
         s.theme = "grass".into();
@@ -380,7 +389,7 @@ fn plan_inner(idea: &str, seed: Option<u64>, genre: Option<&str>) -> GameSpec {
     if words.iter().any(|w| ["long", "epic", "huge", "big"].contains(&w.as_str())) {
         s.screens = 8;
     } else if words.iter().any(|w| ["short", "tiny", "quick", "small", "simple"].contains(&w.as_str())) {
-        s.screens = if s.genre == "top-down" { 2 } else { 3 };
+        s.screens = if crate::engine::map_genre(&s.genre) == "top-down" { 2 } else { 3 };
     }
 
     let quoted = idea.split('"').nth(1).filter(|q| !q.trim().is_empty());

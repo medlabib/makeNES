@@ -1,0 +1,31 @@
+{
+  "title": "MOONWELL",
+  "genre": "jrpg",
+  "theme": "cave",
+  "story_line": "RESTORE THE MOONWELL",
+  "ending_text": "THE WELL SHINES AGAIN",
+  "player": {
+    "sprite": "knight",
+    "abilities": [
+      "move4",
+      "attack_turn",
+      "guard",
+      "tonic"
+    ]
+  },
+  "enemies": [
+    "ghost"
+  ],
+  "collectibles": [
+    "gem"
+  ],
+  "levels": 1,
+  "screens": 2,
+  "mapper": "nrom",
+  "mirroring": "horizontal",
+  "seed": 741,
+  "rules": {
+    "lives": 3,
+    "speed_preset": "normal"
+  }
+}

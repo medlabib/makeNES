@@ -33,9 +33,15 @@ native_engines! {
     "pseudo3d" => ("asm/pseudo3d.s", "procedural IRQ road; grids do not define road geometry", "games/neon_horizon", Some("mmc3")),
     "football" => ("asm/football.s", "at least 32 columns; native football", "games/gridiron_blitz", None),
     "basketball" => ("asm/basketball.s", "at least 32 columns; native basketball", "games/hoop_dynasty", None),
+    "jrpg" => ("asm/jrpg.s", "whole 16-column rooms; required X exit; at most 8 foes; contact starts turn-based encounters", "examples/moonwell", None),
 }
 
 pub fn get(genre: &str) -> Result<&'static Engine, String> {
     ENGINES.iter().find(|engine| engine.genre == genre)
         .ok_or_else(|| format!("unknown native engine '{genre}'"))
+}
+
+/// Map/art compatibility is not runtime dispatch: variants still link their own entry assembly.
+pub fn map_genre(genre: &str) -> &str {
+    if genre == "jrpg" { "top-down" } else { genre }
 }

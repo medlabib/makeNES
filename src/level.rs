@@ -182,7 +182,7 @@ impl Level {
 
     /// Geometry and required markers shared by both authoring formats.
     pub fn validate_for_genre(&self, genre: &str) -> Result<(), String> {
-        let exit = match genre {
+        let exit = match crate::engine::map_genre(genre) {
             "platformer" => Some(MT_EXIT),
             "top-down" => {
                 if !self.cols().is_multiple_of(16) {
@@ -221,7 +221,7 @@ impl Level {
     /// - football: `.` turf, `|` yard line, `-` hash, `Z`/`X` endzone, `W`/`#` wall, `G` goalpost, `M` midfield.
     /// - basketball: `.` hardwood, `#` crowd, `W` wall, `K` key, `|` line, `H`/`X` hoop.
     pub fn parse_for_genre(text: &str, genre: &str) -> Result<Level, String> {
-        let genre = if genre == "pseudo3d" { "racing" } else { genre };
+        let genre = if genre == "pseudo3d" { "racing" } else { crate::engine::map_genre(genre) };
         if !["platformer", "top-down", "shmup", "racing", "fighting", "football", "basketball"].contains(&genre) {
             return Err(format!("unknown genre '{genre}' (expected platformer, top-down, shmup, racing, fighting, pseudo3d, football, or basketball)"));
         }
@@ -238,7 +238,7 @@ impl Level {
         if cols > MAX_COLS {
             return Err(format!("level is {cols} columns wide, max {MAX_COLS} (8 screens)"));
         }
-        let empty = match genre {
+        let empty = match crate::engine::map_genre(genre) {
             "football" => FB_TURF,
             "basketball" => BB_WOOD,
             _ => MT_EMPTY,
@@ -354,7 +354,7 @@ impl Level {
         }
         if ["shmup", "fighting", "football", "basketball"].contains(&genre) {
             if lv.start.0 == 255 {
-                lv.start = match genre {
+                lv.start = match crate::engine::map_genre(genre) {
                     "fighting" => (4, 11),
                     "football" => (8, 7),
                     "basketball" => (6, 8),
@@ -378,7 +378,7 @@ impl Level {
     }
 
     pub fn generate_for_genre(genre: &str, seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
-        match genre {
+        match crate::engine::map_genre(genre) {
             "top-down" => Self::generate_topdown(seed, idx, screens, enemies),
             "shmup" => Self::generate_shmup(seed, idx, screens, enemies),
             "racing" | "pseudo3d" => Self::generate_racing(seed, idx),
@@ -1104,7 +1104,7 @@ pub fn lint_topdown_with_rooms(lv: &Level, level_index: usize, room_cols: Option
 }
 
 fn tile_to_char(genre: &str, mt: u8) -> char {
-    match genre {
+    match crate::engine::map_genre(genre) {
         "top-down" => match mt {
             TD_WALL => '#',
             TD_WATER => '~',
@@ -1258,7 +1258,7 @@ impl Level {
         enemies: bool,
     ) -> Level {
         let is_final = idx + 1 >= total_levels.max(1);
-        match genre {
+        match crate::engine::map_genre(genre) {
             "football" => Self::generate_football(seed, idx),
             "basketball" => Self::generate_basketball(seed, idx),
             "racing" | "pseudo3d" => Self::generate_racing(seed, idx),
@@ -1361,7 +1361,7 @@ pub fn lint_campaign(
 ) -> Vec<LevelIssue> {
     let mut issues = mechanics.map_or_else(Vec::new, |m| m.level_issues(levels));
     for (i, lv) in levels.iter().enumerate() {
-        match genre {
+        match crate::engine::map_genre(genre) {
             "platformer" => issues.extend(lint_platformer_with_rules(
                 lv, i, rules.unwrap_or(&GameRules::default()), mechanics,
             )),

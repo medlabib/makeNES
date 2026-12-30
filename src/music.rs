@@ -151,7 +151,7 @@ fn make_song(tempo: u8, lead: &str, harm: &str, bass: &str, drum: &str) -> SongS
 
 /// Built-in 64-step A/B 3-song packs (`main`, `alt`, `boss`) per genre.
 pub fn default_music_for_genre(genre: &str) -> MusicSpec {
-    match genre {
+    match crate::engine::map_genre(genre) {
         "football" => MusicSpec {
             main: make_song(
                 6,

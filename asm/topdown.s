@@ -43,6 +43,9 @@ ST_PAUSE  = 4
 ST_DIALOG   = 5
 ST_END      = 6
 ST_CUTSCENE = 7
+.ifdef JRPG_NATIVE
+ST_BATTLE = 8
+.endif
 
 ; MAX_ENT is emitted in config.inc from the compiler's stage limit.
 MAX_EB    = 2
@@ -158,6 +161,13 @@ dlg_ptr:      .res 2
 dlg_more:     .res 1
 cut_idx:      .res 1
 score:        .res 4
+.ifdef JRPG_NATIVE
+battle_enemy: .res 1
+battle_wins:  .res 1
+battle_tonics: .res 1
+battle_guard: .res 1
+battle_turns: .res 1
+.endif
 
 .ifdef COLLECT_GOAL
 items_left: .res 1
@@ -271,6 +281,13 @@ main_loop:
     sta fade_dirty
 @no_fade:
     lda state
+.ifdef JRPG_NATIVE
+    cmp #ST_BATTLE
+    bne @jrpg_no_battle
+    jsr jrpg_battle_frame
+    jmp @done
+@jrpg_no_battle:
+.endif
     cmp #ST_PLAY
     bne @not_play
     lda pad_new
@@ -329,6 +346,7 @@ main_loop:
 @not_die:
     cmp #ST_TITLE
     bne @not_title
+.ifndef JRPG_NATIVE
     lda pad_new
     and #PAD_SELECT
     beq @tspr
@@ -336,6 +354,7 @@ main_loop:
     eor #1
     sta two_player
 @tspr:
+.endif
 .ifdef MAPPER_4
     jsr sram_continue_pressed
     bcc @draw_title
@@ -1393,6 +1412,12 @@ start_pressed:
     sta interact_cnt
     sta kill_cnt
     sta npc_scored
+.ifdef JRPG_NATIVE
+    sta battle_wins
+    sta battle_turns
+    lda #2
+    sta battle_tonics
+.endif
     jsr clear_story_flags
     lda #START_LIVES
     sta lives
@@ -1405,6 +1430,10 @@ start_pressed:
     bcc @go_lvl
     rts
 @continue:
+.ifdef JRPG_NATIVE
+    lda #2
+    sta battle_tonics
+.endif
     lda #START_LIVES
     sta lives
     lda #0
@@ -1621,7 +1650,11 @@ load_entities:
     beq @hp_boss
     cmp #$40
     beq @hp_guard
+.ifdef JRPG_NATIVE
+    lda #2
+.else
     lda #1
+.endif
     jmp @set_hp
 @hp_guard:
     lda #3
@@ -2322,6 +2355,9 @@ play_frame:
     jsr queue_clear_tile
     ldx #2
     jsr add_score
+.ifdef JRPG_NATIVE
+    jsr jrpg_reward_tonic
+.endif
 .ifdef COLLECT_GOAL
     lda items_left
     beq @collected
@@ -2349,6 +2385,10 @@ play_frame:
 @n7:
     cmp #5
     bne @drop_chk
+.ifdef JRPG_NATIVE
+    jsr jrpg_foes_remain
+    bcs @drop_chk
+.endif
 .ifdef COLLECT_GOAL
     lda items_left
     bne @drop_chk
@@ -2408,7 +2448,9 @@ play_frame:
     rts
 @ents:
     jsr update_entities
+.ifndef JRPG_NATIVE
     jsr update_fireballs
+.endif
 @dlg_out:
     jmp draw_sprites
 
@@ -2516,6 +2558,9 @@ check_interact:
     beq @slash
     rts
 @slash:
+.ifdef JRPG_NATIVE
+    rts
+.else
     ; Start visible directional sword slash
     lda #10
     sta atk_t
@@ -2704,6 +2749,7 @@ check_interact:
     jmp @e
 @ci_done:
     rts
+.endif
 
 try_interact:
     jsr class_at
@@ -3060,6 +3106,7 @@ update_entities:
 @hit_j:
     jmp @hit
 @boss:
+.ifndef JRPG_NATIVE
     ; Dungeon Guardian Boss: fires aimed orb every 50 frames and chases slowly
     dec e_cd,x
     bne @bmove
@@ -3071,6 +3118,7 @@ update_entities:
 .endif
     sta e_cd,x
     jsr spawn_boss_fireball
+.endif
 @bmove:
     lda frame
     and #2
@@ -3176,7 +3224,11 @@ update_entities:
     jmp @next
 @hurt_p:
 .endif
+.ifdef JRPG_NATIVE
+    jmp jrpg_begin_battle
+.else
     jmp hurt_player
+.endif
 @next:
     inx
     cpx #MAX_ENT
@@ -3608,6 +3660,13 @@ draw_hud:
 .endif
 
 draw_sprites:
+.ifdef JRPG_NATIVE
+    lda state
+    cmp #ST_BATTLE
+    bne @jrpg_normal_sprites
+    jmp jrpg_draw_battle
+@jrpg_normal_sprites:
+.endif
     jsr hide_sprites
     jsr draw_hud
     lda state
@@ -3908,6 +3967,9 @@ draw_sprites:
 @done:
     rts
 
+.ifdef JRPG_NATIVE
+.include "jrpg_runtime.inc"
+.endif
 .include "mechanics.inc"
 .include "story_runtime.inc"
 .include "mmc3_runtime.inc"

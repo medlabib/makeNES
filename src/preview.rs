@@ -54,6 +54,7 @@ fn build_preview_lua(
     } else {
         let sc = 36usize;
         let move_input = match genre {
+            "jrpg" => "if f >= 32 then inp.right = true end\n  if f >= 32 and f % 8 == 0 then inp.select = true end\n  if f >= 32 and f % 8 == 4 then inp.a = true end",
             "top-down" => "if f >= 32 and f <= 60 then inp.right = true end\n  if f >= 61 then inp.down = true end",
             "shmup" => "if f >= 32 then inp.right = true; inp.a = true end",
             "racing" => "if f >= 30 then inp.a = true end\n  if f >= 60 and f <= 74 then inp.left = true end",

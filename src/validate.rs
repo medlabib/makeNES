@@ -138,6 +138,9 @@ pub fn parse_dbg_symbols(dbg: &str) -> BTreeMap<String, u32> {
 /// Infer the ROM genre from unique engine RAM symbols in an `ld65` `.dbg` file.
 pub fn infer_genre_from_dbg(dbg: &str) -> Option<&'static str> {
     let syms = parse_dbg_symbols(dbg);
+    if syms.contains_key("jrpg_battle_frame") {
+        return Some("jrpg");
+    }
     if syms.contains_key("road_dist") {
         return Some("pseudo3d");
     }
@@ -523,6 +526,13 @@ local max_oam = 0");
     append_timing_observer(&mut lua, syms);
 
     let input_body = match genre {
+        "jrpg" => r#"  if f >= 15 and f <= 20 then inp.start = true end
+  if f >= 35 and f <= 60 then inp.right = true end
+  if f >= 65 and f <= 95 then inp.down = true end
+  if f >= 105 and f <= 130 then inp.left = true end
+  if f >= 135 then inp.up = true end
+  if f >= 35 and f % 8 == 0 then inp.select = true end
+  if f >= 35 and f % 8 == 4 then inp.a = true end"#,
         "top-down" => r#"  if f >= 15 and f <= 20 then inp.start = true end
   if f >= 35 and f <= 60 then inp.right = true end
   if f >= 65 and f <= 95 then inp.down = true end
@@ -981,6 +991,13 @@ pub fn validate_rom_with_mesen(
                 if moved_l { "pass" } else { "fail" },
                 format!("x: {:?} -> {:?}", m.x_right, m.x_left),
             ));
+        } else if genre == "jrpg" {
+            // The controller campaign proves turns and victories; smoke only samples
+            // exploration because authored encounters can legitimately halt movement.
+            let traveled = matches!((m.y0, m.y_down), (Some(a), Some(b)) if b != a)
+                || m.interact_cnt.unwrap_or(0) > 0;
+            checks.push(check("emu_explore_or_encounter", if traveled { "pass" } else { "fail" },
+                format!("y={:?} -> {:?}, interactions={:?}", m.y0, m.y_down, m.interact_cnt)));
         } else if genre == "top-down" {
             let moved_d = matches!((m.y0, m.y_down), (Some(a), Some(b)) if b > a);
             checks.push(check(
