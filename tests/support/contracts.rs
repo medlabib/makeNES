@@ -286,6 +286,8 @@ fn p17_agent_authoring_contract_and_inline_maps() {
     }
     for args in [
         json!({"spec":sp,"genre":"platformer","output":"bad.nes"}),
+        json!({"spec":sp,"assets":5,"output":"bad.nes"}),
+        json!({"spec":sp,"music":false,"output":"bad.nes"}),
         json!({"idea":"cat","genre":"jrpg","output":"bad.nes"}),
         json!({"spec":sp,"level_data":false,"output":"bad.nes"}),
         json!({"spec":sp,"levels":"../map.txt","output":"bad.nes"}),

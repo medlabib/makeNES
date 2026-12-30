@@ -6,8 +6,8 @@ import { resolve, sep, extname } from 'node:path';
 import { chromium } from 'playwright';
 const root = resolve(process.argv[2] || '_site');
 const manifest = JSON.parse(await readFile(resolve(root,'roms/manifest.json'),'utf8'));
-const rom = manifest.games.find(g => g.genre === 'platformer' && g.mapper === 'nrom');
-assert.ok(rom, 'Missing NROM platformer');
+const rom = manifest.games.find(g => g.genre === 'platformer');
+assert.ok(rom, 'Missing platformer showcase');
 const files = {'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm','.json':'application/json','.nes':'application/octet-stream'};
 const server = createServer(async (req,res) => {
   try {
