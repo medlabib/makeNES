@@ -406,6 +406,10 @@
     .cart-btn[data-genre="pseudo3d"]   { --lbl-a: #6a1f6b; --lbl-b: #180c2e; --lbl-accent: #38f9d7; }
     .cart-btn[data-genre="football"]   { --lbl-a: #1d5c34; --lbl-b: #0d2718; --lbl-accent: #ffd166; }
     .cart-btn[data-genre="basketball"] { --lbl-a: #8a4318; --lbl-b: #2b150c; --lbl-accent: #ffd166; }
+    .cart-btn[data-genre="jrpg"]       { --lbl-a: #423c83; --lbl-b: #13152b; --lbl-accent: #9eeaff; }
+    .cart-btn[data-genre="tactics"]    { --lbl-a: #5f5330; --lbl-b: #221e12; --lbl-accent: #f8e295; }
+    .cart-btn[data-genre="run-and-gun"] { --lbl-a: #345b45; --lbl-b: #10251d; --lbl-accent: #f5ba68; }
+    .cart-btn[data-genre="brawler"]    { --lbl-a: #87364c; --lbl-b: #32111f; --lbl-accent: #ffd48d; }
 
     .cart-btn:hover {
       transform: translateY(-4px);
@@ -1555,7 +1559,7 @@ registerProcessor('nes-audio-processor', NesAudioProcessor);
       art.setAttribute('viewBox', '0 0 16 16');
       art.setAttribute('class', 'cart-art');
       art.setAttribute('aria-hidden', 'true');
-      art.innerHTML = GENRE_ICON_PATHS[genre] || GENRE_ICON_PATHS.platformer;
+      art.innerHTML = GENRE_ICON_PATHS[genre] || GENRE_ICON_PATHS[({'jrpg':'top-down','tactics':'top-down','run-and-gun':'shmup','brawler':'fighting'})[genre]] || GENRE_ICON_PATHS.platformer;
       top.append(codeEl, art);
 
       const title = document.createElement('span');

@@ -15,6 +15,8 @@ GENRES = {
     "shmup": "Shoot 'em up", "racing": "Top-down racing",
     "fighting": "Fighting", "pseudo3d": "Pseudo-3D racing",
     "football": "Football", "basketball": "Basketball",
+    "jrpg": "Turn-based RPG", "tactics": "Grid tactics",
+    "run-and-gun": "Co-op run-and-gun", "brawler": "Scrolling brawler",
 }
 MAPPERS = {"nrom": "NROM", "uxrom": "UxROM", "mmc3": "MMC3", "unrom512": "UNROM 512"}
 
@@ -38,6 +40,10 @@ def render(site, template):
         seen.add(name)
         stem = name.removesuffix(".nes")
         source = "starlight_paws" if stem == "starlight_paws_uxrom" else stem
+        source_path = game.get("source", f"games/{source}")
+        if not isinstance(source_path, str) or not re.fullmatch(r"(?:games|examples)/[a-z0-9_]+", source_path):
+            raise ValueError(f"Unexpected source path: {source_path!r}")
+        source = source_path.split("/")[-1]
         title = html.escape(game["title"], quote=True)
         genre = html.escape(GENRES.get(game["genre"], game["genre"]), quote=True)
         mapper = html.escape(MAPPERS.get(game["mapper"], game["mapper"]), quote=True)
@@ -56,7 +62,7 @@ def render(site, template):
         <div class="game-body">
           <h2>{title}</h2>
           <p class="mapper">{genre} · {mapper}</p>
-          <div class="links"><a class="play" href="index.html?rom={rom}">Play</a><a href="{rom}" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/{commit}/games/{source}">Source</a></div>
+          <div class="links"><a class="play" href="index.html?rom={rom}">Play</a><a href="{rom}" download>ROM</a><a href="https://github.com/medlabib/makeNES/tree/{commit}/{source_path}">Source</a></div>
         </div>
       </article>""")
     if not cards or template.count(MARKER) != 1:

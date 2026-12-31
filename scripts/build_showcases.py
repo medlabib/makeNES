@@ -71,13 +71,20 @@ def main():
         toolchain["mesen_sha256"] = sha256(mesen)
     showcases = [(spec.parent, spec.parent.name, None) for spec in sorted((ROOT / "games").glob("*/spec.json"))]
     showcases.append((ROOT / "games/starlight_paws", "starlight_paws_uxrom", "uxrom"))
+    # Curated native expansion examples; do not accidentally publish development fixtures.
+    for name in ("moonwell", "iron_causeway", "signal_patrol", "brass_ward"):
+        showcases.append((ROOT / "examples" / name, name, None))
     games = []
     with tempfile.TemporaryDirectory(prefix="makenes-showcases-") as scratch:
         for directory, name, mapper in sorted(showcases, key=lambda x: x[1]):
             spec_path = directory / "spec.json"
             spec = json.loads(spec_path.read_text(encoding="utf-8"))
             rom = output / f"{name}.nes"
-            cmd = [str(binary), "build", "--spec", str(spec_path), "--assets", str(directory / "assets"), "--music", str(directory / "music.json")]
+            cmd = [str(binary), "build", "--spec", str(spec_path)]
+            if (directory / "assets").is_dir():
+                cmd += ["--assets", str(directory / "assets")]
+            if (directory / "music.json").is_file():
+                cmd += ["--music", str(directory / "music.json")]
             if (directory / "levels.txt").is_file():
                 cmd += ["--levels", str(directory / "levels.txt")]
             if mapper:
@@ -120,6 +127,7 @@ def main():
             rom.with_suffix(".dbg").unlink(missing_ok=True)
             games.append({
                 "file": rom.name,
+                "source": directory.relative_to(ROOT).as_posix(),
                 "title": spec["title"] + (" (UXROM)" if mapper else ""),
                 "genre": spec["genre"],
                 "mapper": mapper or spec["mapper"],
