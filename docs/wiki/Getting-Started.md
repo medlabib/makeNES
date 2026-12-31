@@ -126,6 +126,18 @@ cargo run --locked -- build \
   --strict --replay games/moonbound/campaign.json
 ```
 
+## Build a new native style
+
+The four expansion examples are in `examples/moonwell`, `examples/iron_causeway`, `examples/signal_patrol` and `examples/brass_ward`. Each includes a spec, an authored map and an input-only campaign. For example:
+
+```bash
+cargo run --locked -- build --spec examples/signal_patrol/spec.json \
+  --levels examples/signal_patrol/levels.txt --output signal_patrol.nes \
+  --strict --replay examples/signal_patrol/campaign.json
+```
+
+The examples use built-in tiles and audio unless you provide custom assets and music. Run `cargo test --locked --test coverage_extra native_expansion_` for the strict mapper and balance tests.
+
 ## Playing Generated ROMs
 
 Open any generated `.nes` file in Mesen 2, FCEUX, or Nestopia, or print flash-cart instructions with:
@@ -137,7 +149,7 @@ cargo run -- flash games/solar_drift/solar_drift.nes --target everdrive
 
 ## Reproducible showcase collections
 
-CI, Pages and release workflows pin Ubuntu 26.04, Rust 1.101.0 and cc65 package 2.19-2build1. CI and release also use Mesen 2.1.1 (the download is SHA-256 verified by setup). Local setup can use another platform, but byte-identical hashes across machines require matching compiler inputs and tools. The runner image itself may receive OS updates.
+CI, Pages and release workflows pin Ubuntu 26.04, Rust 1.101.0 and cc65 package 2.19-2build1. CI, release and the native Pages acceptance gate also use Mesen 2.1.1 (the download is SHA-256 verified by setup). Local setup can use another platform, but byte-identical hashes across machines require matching compiler inputs and tools. The runner image itself may receive OS updates.
 
 ```bash
 cargo build --locked --release
@@ -145,7 +157,7 @@ python3 scripts/build_showcases.py --output release_dist --verify
 (cd release_dist && sha256sum -c SHA256SUMS.txt)
 ```
 
-The collection contains nine authored games, including Moonbound, and a second Starlight Paws build using `--mapper uxrom`: ten ROMs in total. It records exact tool versions, source commit, ROM sizes and SHA-256 values in `manifest.json` and uses a timestamp-normalized ZIP. `--verify` requires each real campaign to finish under strict emulator checks and a byte-identical second build. Verified collections include a JSON report for each ROM. The manifest links it by hash and records the replay hash, observed frames, peak logic and NMI cycles, sprite and OAM counts, cumulative lag and rendered-stage mask. The replay must observe play in every authored stage. GitHub Pages produces the same ROM inputs without Mesen and labels its manifest `build_only`; main and tag Actions artifacts are `strict_campaign`. An explicit `v*` tag or a deliberate version change in `release-request.json` requests publication; ordinary pushes only upload CI artifacts. The release tag, Cargo package, plugin manifests and `server.json` version must agree. The main-branch request creates the tag at the verified commit, never at a moving branch head. Existing releases are not overwritten. [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest) provides versioned ROMs, the manifest, checksums and the ZIP containing reports. No automated result attests physical hardware.
+The source collection contains ten original games, a second Starlight Paws build using `--mapper uxrom`, and four native expansion examples: fifteen ROMs in total. It records exact tool versions, source commit, ROM sizes and SHA-256 values in `manifest.json` and uses a timestamp-normalized ZIP. `--verify` requires each real campaign to finish under strict emulator checks and a byte-identical second build. Verified collections include a JSON report for each ROM. The manifest links it by hash and records the replay hash, observed frames, peak logic and NMI cycles, sprite and OAM counts, cumulative lag and rendered-stage mask. The replay must observe play in every authored stage. GitHub Pages builds the same ROM inputs and labels its manifest `build_only`; it separately gates deployment on native controller regressions, the served WASM pair, and Chromium. Main and tag release Actions artifacts are `strict_campaign`. An explicit `v*` tag or a deliberate version change in `release-request.json` requests publication; ordinary pushes only upload CI artifacts. The release tag, Cargo package, plugin manifests and `server.json` version must agree. The main-branch request creates the tag at the verified commit, never at a moving branch head. Existing releases are not overwritten. [GitHub Releases](https://github.com/medlabib/makeNES/releases/latest) provides versioned ROMs, the manifest, checksums and the ZIP containing reports. No automated result attests physical hardware.
 
 
 ### Maintaining a versioned release

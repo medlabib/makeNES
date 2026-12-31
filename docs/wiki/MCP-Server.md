@@ -43,6 +43,9 @@ The `makenes_playtest` tool and strict `makenes_validate` replays apply the [who
 
 | Tool | Required Args | Description |
 |---|---|---|
+| `makenes_capabilities` | None | List the twelve native genre contracts, maps, mapper limits, controller mechanics and schemas |
+| `makenes_example` | `genre` | Retrieve an editable original spec, inline level map and replay; source-only, not validation evidence |
+| `makenes_check` | `spec` | Static-only preflight with exact maps, authoring diagnostics and resource audits |
 | `makenes_plan` | `idea` | Keyword/rule starter planner that drafts `GameSpec` JSON from a short idea |
 | `makenes_build` | `output` + (`idea` xor `spec`) | Build a deterministic `.nes` ROM (and sibling `.dbg`) from authored `spec` JSON or a starter-planner `idea` (optional `assets`, `levels`, `music`); includes `level_issues`/`story_issues` when present |
 | `makenes_validate` | `rom` (plus `genre` when no `.dbg` allows inference) | Run static, CRT, visual, `emu_audio`, and headless Mesen 2 checks (optional `dbg`, `genre` enum, `replay`, `screenshot`, `strict` boolean) |
@@ -51,9 +54,9 @@ The `makenes_playtest` tool and strict `makenes_validate` replays apply the [who
 | `makenes_inspect` | `rom` | Linked ROM and debug map inspection (optional `dbg`, `prefix`, `offset`, `limit`). Returns hashes, segment sizes, static checks and a paginated RAM symbol list. |
 | `makenes_playtest` | `rom`, `replay` | Run a deterministic replay with mandatory hardware limits, structured assertion results and exact-frame PNG snapshots (optional `dbg`, expected hashes and `snapshots`). Requires Mesen and a debug map. |
 | `makenes_story` | `spec`, `template`, or `wrap` | Lint a `GameSpec` story graph (`spec`), generate a multi-act starter template (`template`), or preview `26x3` word wrapping (`wrap`) |
-| `makenes_level` | Optional `spec` object or `genre`, plus `lint` for an existing file | Generate ASCII/JSON levels for any of the 8 genres or lint an existing level file inside `--root` (optional `output` writes inside `--root`) |
+| `makenes_level` | Optional `spec` object or `genre`, plus `lint` for an existing file | Generate ASCII/JSON levels for any of the 12 genres or lint an existing level file inside `--root` (optional `output` writes inside `--root`) |
 
-Both modern discovery and legacy initialization include the same authoring and verification guidance. Each tool advertises parameter descriptions, applicable defaults and advisory MCP annotations. Plan, audit, inspect and story are read-only. Build, preview, validate, playtest and level may write output files; existing files at the chosen output paths may be replaced. Use separate output paths to preserve source artifacts, ROMs and debug maps. All tools operate on the local workspace.
+Both modern discovery and legacy initialization include the same authoring and verification guidance. Each tool advertises parameter descriptions, applicable defaults and advisory MCP annotations. Capabilities, example, check, plan, audit, inspect and story are read-only. Build, preview, validate, playtest and level may write output files; existing files at the chosen output paths may be replaced. Use separate output paths to preserve source artifacts, ROMs and debug maps. All tools operate on the local workspace.
 
 Successful tool calls return compact JSON in the text content block to keep token use low; preview may also return an image content block. A malformed request or operational failure returns `isError: true`. A completed lint, validation or replay can instead return `isError: false` with `passed: false` and diagnostics. Inspect the payload, not just the RPC status. Use `strict: true` to require runtime verification with makeNES debug symbols and fail on warnings. Replay JSON supports `inputs_p2` for the second controller.
 
@@ -63,7 +66,7 @@ Successful tool calls return compact JSON in the text content block to keep toke
 - Level: supply `spec` for contextual linting or generation, or `genre` alone, never both. With neither, the genre is platformer. A `lint` path selects read-only lint mode and ignores generation options and output. Generation defaults to 3 levels, 4 screens per stage, seed 1, and ASCII (`txt`); the count and seed are independent of the spec. Levels clamp to 1–16, screens to 2–8; the top-down `room_cols` override clamps to 1–4. Without `output`, generated content is returned inline. Generation returns the issues even when it writes the map.
 - Preview: omitted format follows the output extension (PNG if none); explicitly set `format: "strip"` for a PNG contact sheet. Requested frames default to 12; PNG captures one, GIF clamps the count to 2–60 and strip to 2–16. Fewer frames may actually be captured. Preview does not evaluate replay watches or assertions; use playtest for exact-frame observations.
 
-`makenes_validate` and `makenes_preview` do not default to `platformer`: when `genre` is omitted, they infer it from unique symbols in a debug map (explicit `dbg` for validation, otherwise the sibling `.dbg` file) (`coyote`, `interact_cnt`, `shots_fired`, `race_lap`, `fight_hp1`, `road_dist`, `fb_down`, `bb_owner`) or return an error.
+`makenes_validate` and `makenes_preview` do not default to `platformer`: when `genre` is omitted, they infer it from unique symbols in a debug map (explicit `dbg` for validation, otherwise the sibling `.dbg` file) (including `coyote`, `interact_cnt`, `shots_fired`, `race_lap`, `fight_hp1`, `road_dist`, `fb_down`, `bb_owner`, and dedicated expansion engine symbols) or return an error.
 
 ## Inspect a replay
 

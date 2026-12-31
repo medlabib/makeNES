@@ -20,3 +20,14 @@ makeNES is a native compiler, not a collection of prebuilt ROMs or a runtime scr
 - NTSC measured logic update limit 29,780 CPU cycles; full NMI including DMA and RTI limit 2,273; rendered NMI must finish before pre-render starts. See [hardware guide](HARDWARE.md) for the timing observer and its limitations.
 
 A passing boot or static preflight does not prove an engine is playable. Complete a native controller replay and check the precise linked ROM. Physical-console verification requires separate hardware evidence.
+
+## Native expansion acceptance
+
+The four original expansion examples demonstrate different native mechanics while using compatible map/rendering code: single-hero JRPG, one-grid tactics, shared-room overhead co-op action, and side-view brawler. Their source recipes are available from `makenes_example`. To check their real cartridge builds and controller timelines across the four cartridge formats:
+
+```bash
+cargo test --locked --test coverage_extra native_expansion_
+cargo test --locked --test coverage_extra native_jrpg_two_stage_campaign_preserves_experience
+```
+
+The matrix requires deterministic linked ROMs, a complete campaign, rendering in every stage, zero lag, the authored OAM budget, no more than eight sprites per scanline, and measured NTSC logic/NMI deadlines. It does not establish physical NES compatibility. The browser gallery uses the same source recipes and runs the authored inputs on the served WASM core, while strict release reports come from Mesen.
