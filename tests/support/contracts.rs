@@ -444,3 +444,21 @@ fn brawler_native_melee_guard_scroll_and_clear_gate() {
     assert!(output.bytes > 100);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn new_native_mechanics_deny_conflicting_objectives() {
+    for (genre, invalid) in [
+        ("jrpg", json!({"objective":"defeat_boss"})),
+        ("jrpg", json!({"boss_phases":[{"hp":3,"attack_ticks":30}]})),
+        ("tactics", json!({"objective":"defeat_boss"})),
+        ("tactics", json!({"solid_chasers":true})),
+        ("run-and-gun", json!({"objective":"defeat_boss"})),
+        ("brawler", json!({"objective":"defeat_boss"})),
+    ] {
+        let mut sp = spec::plan_for_genre("native", Some(1), genre).unwrap();
+        sp.mechanics = Some(serde_json::from_value(invalid).unwrap());
+        assert!(sp.validate().is_err());
+        sp.mechanics = Some(Default::default());
+        sp.validate().unwrap();
+    }
+}

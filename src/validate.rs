@@ -1032,8 +1032,8 @@ pub fn validate_rom_with_mesen(
         } else if genre == "jrpg" {
             // The controller campaign proves turns and victories; smoke only samples
             // exploration because authored encounters can legitimately halt movement.
-            let traveled = matches!((m.y0, m.y_down), (Some(a), Some(b)) if b != a)
-                || m.interact_cnt.unwrap_or(0) > 0;
+            let encountered = m.interact_cnt.unwrap_or(0) > 0;
+            let traveled = matches!((m.y0, m.y_down), (Some(a), Some(b)) if b != a) || encountered;
             checks.push(check("emu_explore_or_encounter", if traveled { "pass" } else { "fail" },
                 format!("y={:?} -> {:?}, interactions={:?}", m.y0, m.y_down, m.interact_cnt)));
         } else if genre == "top-down" {

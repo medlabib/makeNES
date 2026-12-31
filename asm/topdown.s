@@ -199,6 +199,7 @@ rg_bullet_damage: .res 2
 rg_bullet_speed: .res 2
 rg_slot:      .res 1
 rg_band_index: .res 1
+rg_bands: .res 32
 shots_fired:   .res 1
 rg_shots_p2:   .res 1
 .endif
@@ -251,9 +252,6 @@ vfx_y:    .res MAX_VFX
 hiscore:  .res 4
 str_buf:  .res 12
 story_flags: .res 8
-.ifdef RUNGUN_NATIVE
-rg_bands: .res 32
-.endif
 
 .segment "LEVEL"
 level_ram: .res 1024
