@@ -522,3 +522,96 @@ fn native_expansion_authoring_controls_and_bundled_recipes() {
     }
     let _ = fs::remove_dir_all(dir);
 }
+
+
+// A campaign must pass on the actual linked cartridge, not merely the default mapper.
+#[test]
+fn native_expansion_mapper_matrix() {
+    let dir = tmp_dir("native_mapper_matrix");
+    for genre in ["jrpg", "tactics", "run-and-gun", "brawler"] {
+        let engine = makenes::engine::get(genre).unwrap();
+        for mapper in ["nrom", "uxrom", "unrom512", "mmc3"] {
+            let mut sp: spec::GameSpec = serde_json::from_str(engine.example_spec).unwrap();
+            sp.mapper = mapper.into();
+            let maps = level::Level::parse_many(engine.example_level.unwrap(), genre).unwrap();
+            let out = build::build_rom(&sp, Some(maps.clone()), None).unwrap_or_else(|error| panic!("{genre}/{mapper}: {error}"));
+            let repeated = build::build_rom(&sp, Some(maps), None).unwrap();
+            assert_eq!(out.rom, repeated.rom, "{genre}/{mapper} is not reproducible");
+            assert_eq!(validate::infer_genre_from_dbg(&out.dbg), Some(genre));
+            let rom = dir.join(format!("{genre}-{mapper}.nes"));
+            fs::write(&rom, &out.rom).unwrap();
+            fs::write(rom.with_extension("dbg"), &out.dbg).unwrap();
+            let mut replay = validate::parse_replay(engine.example_replay).unwrap();
+            replay.expect.require_hardware(sp.sprite_budget);
+            let result = validate::validate_replay(&rom, Some(&out.dbg), &replay).unwrap();
+            assert_eq!(result.status, "pass", "{genre}/{mapper}: {result:?}");
+            let metrics = result.replay_metrics.unwrap();
+            assert_eq!(metrics.frames, replay.frames, "{genre}/{mapper}");
+            assert_eq!(metrics.runtime.played_levels_mask, (1u16 << sp.levels) - 1, "{genre}/{mapper}");
+            assert!(metrics.runtime.min_vblank_slack_dots.is_some_and(|dots| dots >= 0), "{genre}/{mapper}");
+        }
+    }
+    let _ = fs::remove_dir_all(dir);
+}
+
+// Verify difficulty constants actually become live NES RAM, including zero-stock JRPGs.
+#[test]
+fn native_expansion_balance_ram_evidence() {
+    let dir = tmp_dir("native_balance");
+    for genre in ["jrpg", "tactics", "run-and-gun", "brawler"] {
+        let engine = makenes::engine::get(genre).unwrap();
+        let mut sp: spec::GameSpec = serde_json::from_str(engine.example_spec).unwrap();
+        let mut rules = sp.rules.take().unwrap_or_default();
+        rules.enemy_hp = Some(4);
+        if genre == "jrpg" {
+            rules.starting_tonics = Some(0);
+        }
+        sp.rules = Some(rules);
+        let maps = level::Level::parse_many(engine.example_level.unwrap(), genre).unwrap();
+        let out = build::build_rom(&sp, Some(maps), None).unwrap();
+        let rom = dir.join(format!("{genre}.nes"));
+        fs::write(&rom, &out.rom).unwrap();
+        fs::write(rom.with_extension("dbg"), &out.dbg).unwrap();
+        let mut replay = validate::parse_replay(r#"{"frames":38,"inputs":[{"from":15,"to":20,"buttons":["start"]}],"assertions":[{"frame":35,"symbol":"e_hp","equals":4}]}"#).unwrap();
+        if genre == "jrpg" {
+            replay.assertions.push(validate::ReplayAssertion { frame:35, symbol:"battle_tonics".into(), equals:0 });
+        }
+        replay.expect.require_hardware(sp.sprite_budget);
+        let result = validate::validate_replay(&rom, Some(&out.dbg), &replay).unwrap();
+        assert_eq!(result.status, "pass", "{genre}: {result:?}");
+    }
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn native_jrpg_two_stage_campaign_preserves_experience() {
+    let dir = tmp_dir("jrpg_two_stages");
+    let engine = makenes::engine::get("jrpg").unwrap();
+    let mut sp: spec::GameSpec = serde_json::from_str(engine.example_spec).unwrap();
+    sp.levels = 2;
+    let first = engine.example_level.unwrap();
+    // Stage two changes an off-path wall and the exit position, without changing the encounter.
+    let second = first.replacen("#..............#", "#.............##", 1)
+        .replace("#.P....F....X..#", "#.P....F.....X.#");
+    let maps = level::Level::parse_many(&format!("{}\n---\n{}", first.trim_end(), second), "jrpg").unwrap();
+    let out = build::build_rom(&sp, Some(maps), None).unwrap();
+    let rom = dir.join("journey.nes");
+    fs::write(&rom, &out.rom).unwrap();
+    fs::write(rom.with_extension("dbg"), &out.dbg).unwrap();
+    let mut replay = validate::parse_replay(engine.example_replay).unwrap();
+    let mut second_inputs = replay.inputs.clone();
+    for segment in &mut second_inputs {
+        segment.from += 300;
+        segment.to += 300;
+    }
+    replay.inputs.extend(second_inputs);
+    replay.frames = 600;
+    replay.expect.level_at_least = Some(2);
+    replay.assertions.push(validate::ReplayAssertion { frame:595, symbol:"battle_wins".into(), equals:2 });
+    replay.assertions.push(validate::ReplayAssertion { frame:595, symbol:"level".into(), equals:2 });
+    replay.expect.require_hardware(sp.sprite_budget);
+    let result = validate::validate_replay(&rom, Some(&out.dbg), &replay).unwrap();
+    assert_eq!(result.status, "pass", "{result:?}");
+    assert_eq!(result.replay_metrics.unwrap().runtime.played_levels_mask, 3);
+    let _ = fs::remove_dir_all(dir);
+}

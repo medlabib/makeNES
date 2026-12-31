@@ -130,7 +130,7 @@ Release verification compares all eleven showcase ROMs against the [P16 golden S
 - Bound ROM downloads and reject stale responses; check official hosted deep-link hashes before launching.
 - Gate Pages on the served WASM core smoke test and Chromium tests using the actual compiled ROMs. The browser smoke is not a full campaign test.
 
-## Next native expansions (planned, not advertised)
+## P19–P30 — Native expansion and acceptance
 
 P19: browser regression acceptance, including real native Gridiron Blitz two-controller selection and Start, passed in [the browser workflow](https://github.com/medlabib/makeNES/actions/runs/52842404237).
 
@@ -142,9 +142,9 @@ P19: browser regression acceptance, including real native Gridiron Blitz two-con
 - P25: richer authored campaigns and enemy/pickup progression (implementation: deterministic staged encounter starters).
 - P26: independent difficulty and balance evidence across the new modes (implementation: bounded ordinary foe HP and JRPG tonic stock).
 - P27: agent-friendly capability discovery, examples and replay recipes (implementation: bundled `makenes_example` for all native engines).
-- P28: browser player support for accepted new engines.
-- P29: hardware budget, deterministic build and replay regression matrix.
-- P30: documentation, release packaging and final independent acceptance.
+- P28: include the four new original examples in the source-linked showcase collection; gate Pages on real controller campaigns and replay their input timelines in the browser core, including a differential P2 check.
+- P29: full controller and strict timing/OAM matrix for the four expansion engines on NROM, UxROM, UNROM 512 and MMC3; live difficulty RAM assertions and a two-stage JRPG experience regression.
+- P30: update discovery and documentation, generate the verified collection with strict campaign reports, retain the eleven P16 hashes, and verify CI and Pages before claiming completion.
 
 Each new engine must have its own 6502 gameplay, an original authored example and a passing controller campaign before it is promoted as an accepted showcase. Existing football, basketball and fighting already have native engines and should be improved rather than duplicated.
 

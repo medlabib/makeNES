@@ -46,7 +46,8 @@ jobs:
       - name: Install Mesen 2.1.1
         run: ./scripts/setup.sh
       - name: Gate new native cartridges on controller campaigns
-        run: cargo test --locked --test coverage_extra contracts:: -- --nocapture
+        run: |
+          cargo test --locked --test coverage_extra contracts:: -- --nocapture
       - name: Build makenes release binary
         run: cargo build --locked --release
       - name: Assemble GitHub Pages site
