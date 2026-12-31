@@ -88,7 +88,7 @@ See [CLI Reference](docs/wiki/CLI-Reference.md) and [Level Format](docs/wiki/Lev
 
 ## Use with Your AI Agent
 
-Call `makenes_capabilities` to discover the twelve native engines and seven authoring schemas. Select a genre explicitly with `makenes_plan.genre` or `makenes plan --genre top-down --idea "underground village"`. Call `makenes_example` with a genre to retrieve an editable original spec, map and input replay. Agents can write their own levels, run `makenes_check` to see the compiler's static diagnostics and exact generated map JSON, then pass the revised maps as `level_data` to `makenes_build`. Static checks don't replace strict Mesen controller replays. To extend the actual native engine set, see [Adding a native NES engine](docs/NATIVE-ENGINES.md). For 16-bit games, see the sister project [makeSNES](https://github.com/medlabib/makeSNES).
+Call `makenes_capabilities` to discover the twelve native engines and seven authoring schemas. Select a genre explicitly with `makenes_plan.genre` or `makenes plan --genre top-down --idea "underground village"`. Call `makenes_example` with a genre to retrieve an editable original spec, map and input replay. Agents can write their own levels, run `makenes_check` to see the compiler's static diagnostics and exact generated map JSON, then pass the revised maps as `level_data` to `makenes_build`. The live resource ledger reports tile, RAM, mapper-bank and sampled runtime headroom throughout the agent loop. Use `makenes_check` with `link_probe: true` for exact linked allocation without saving a ROM, and `makenes_compare_budget` to compare iterations. [Learn how to read budget evidence](docs/wiki/MCP-Server.md#live-hardware-budget-p31p35). Static checks don't replace strict Mesen controller replays. To extend the actual native engine set, see [Adding a native NES engine](docs/NATIVE-ENGINES.md). For 16-bit games, see the sister project [makeSNES](https://github.com/medlabib/makeSNES).
 
 Clone the repository and open it in Claude Code, OpenAI Codex, xAI Grok Build or Google Gemini CLI. Each has project instructions and an MCP configuration. Trust or enable the server in your client as needed. The browser links start a design conversation; building and testing still require an agent with access to the repository and toolchain.
 
@@ -251,7 +251,7 @@ For the 6502 engines, memory layout, cartridge banking, shared runtime and APU/D
 - A short smoke test checks boot, controls, rendering and audio. A complete campaign replay additionally checks the authored victory path and frame-by-frame hardware budgets. The release collection records the results with ROM and replay hashes.
 - Console testing is still manual. Emulator evidence does not establish physical NES or Famicom compatibility.
 
-The [roadmap](docs/ROADMAP.md) records the work through P30 and its acceptance criteria. The [original genre and story analysis](docs/GENRE_AND_STORY_ANALYSIS.md) explains the earlier design decisions.
+The [roadmap](docs/ROADMAP.md) records the work through P35 and its acceptance criteria. The [original genre and story analysis](docs/GENRE_AND_STORY_ANALYSIS.md) explains the earlier design decisions.
 
 ## Repository Structure
 
@@ -305,4 +305,3 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT
 ## License
 
 Licensed under the [MIT License](LICENSE) © 2026 [medlabib](https://github.com/medlabib).
-

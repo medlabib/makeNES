@@ -1,5 +1,5 @@
 //! Read-only compiler resource accounting and agent preflight.
-use crate::{build, chr, music, png_import::AssetOverrides, spec::GameSpec, validate};
+use crate::{budget::Budget, build, chr, level::Level, music, png_import::AssetOverrides, spec::GameSpec, validate};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -26,13 +26,22 @@ pub fn segment_sizes(dbg: &str) -> BTreeMap<String, usize> {
 
 /// Validate exactly the CHR and music compiler inputs without invoking an assembler.
 pub fn audit(spec: &GameSpec, overrides: Option<&AssetOverrides>) -> Result<Value, String> {
-    audit_for_levels(spec, overrides, usize::from(spec.levels))
+    let (mut audit, budget) = audit_for_levels(spec, overrides, usize::from(spec.levels), None)?;
+    audit["budget"] = json!(budget);
+    Ok(audit)
 }
 
-pub(crate) fn audit_for_levels(spec: &GameSpec, overrides: Option<&AssetOverrides>, count: usize) -> Result<Value, String> {
+pub(crate) fn audit_for_levels(spec: &GameSpec, overrides: Option<&AssetOverrides>, count: usize, maps: Option<&[Level]>) -> Result<(Value, Budget), String> {
     spec.validate()?;
     crate::stage::validate_count(&spec.stage_overrides, count)?;
-    let chr = chr::build_chr(spec, overrides)?;
+    // Static campaign checks can describe a smaller authored budget deficit.
+    // The standalone audit retains the original strict error contract.
+    let mut tile_spec = spec.clone();
+    if maps.is_some() {
+        tile_spec.tile_budget = 256;
+    }
+    let chr = chr::build_chr(&tile_spec, overrides)?;
+    let budget = Budget::for_spec(spec, count, chr.bg_tiles_used, chr.spr_tiles_used, maps);
     let palettes = chr::build_level_palettes(spec, overrides, count)?;
     let music = spec.music.clone().unwrap_or_else(|| music::default_music_for_genre(&spec.genre));
     let compiled = music::compile_music(&music, &spec.genre)?;
@@ -44,8 +53,8 @@ pub(crate) fn audit_for_levels(spec: &GameSpec, overrides: Option<&AssetOverride
     let stage_song_bytes = stage_songs.as_ref().map_or(0, Vec::len);
     let music_bytes = stage_song_bytes + 2 * music::NOTE_NAMES.len() + 2 + 3 + 24 + 3 * 4 * 64
         + compiled.win_jingle.len() + compiled.die_jingle.len() + compiled.oneup_jingle.len();
-    Ok(json!({
-        "passed": true,
+    Ok((json!({
+        "passed": chr.bg_tiles_used <= usize::from(spec.tile_budget),
         "genre": spec.genre,
         "mapper": spec.mapper,
         "bg_tiles_used": chr.bg_tiles_used,
@@ -66,7 +75,7 @@ pub(crate) fn audit_for_levels(spec: &GameSpec, overrides: Option<&AssetOverride
             "stage_song_table_bytes": stage_song_bytes,
             "stage_songs": stage_songs
         }
-    }))
+    }), budget))
 }
 
 /// Inspect a linked ROM and page through symbol names usable by replay watches.
@@ -96,6 +105,7 @@ pub fn inspect(rom: &[u8], dbg: &str, prefix: &str, offset: usize, limit: usize)
         "chr_rom_bytes": usize::from(rom[5]) * 8192,
         "genre": validate::infer_genre_from_dbg(dbg),
         "linked_segment_bytes": segments,
+        "budget": Budget::for_rom(rom, Some(dbg)),
         "checks": checks,
         "symbols": page,
         "matching_symbols": matching.len(),

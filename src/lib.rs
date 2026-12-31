@@ -1,6 +1,7 @@
 pub mod art;
 pub mod art_gen;
 pub mod build;
+pub mod budget;
 pub mod chr;
 pub mod cli;
 pub mod engine;

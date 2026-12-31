@@ -25,7 +25,7 @@ All file arguments go through `resolve_in_root`: paths escaping `--root`, contai
 
 - `makenes_capabilities` returns native genre contracts, mapper budgets and all seven schemas. Each genre contract identifies the actual linked assembly path. This is the implemented engine catalog, not a promise of arbitrary mechanics.
 - `makenes_plan` accepts an optional explicit `genre`. This chooses native engine defaults before applying the usual idea/theme/seed heuristics.
-- `makenes_check` accepts a GameSpec, optional sandboxed `assets` and `music`, plus either sandboxed `levels` or inline `level_data` (ASCII text, JSON level object, or JSON array). It returns the exact pre-override map JSON, actual stage count/widths, compiler diagnostics, and asset/music audit. It does not invoke ca65 or Mesen and writes no files. `passed` refers to static diagnostics only; structural and compiler errors return a tool error.
+- `makenes_check` accepts a GameSpec, optional sandboxed `assets` and `music`, plus either sandboxed `levels` or inline `level_data` (ASCII text, JSON level object, or JSON array). It returns the exact pre-override map JSON, actual stage count/widths, compiler diagnostics, and asset/music audit. By default it does not invoke ca65 or Mesen and writes no files. Set `link_probe: true` to run an isolated temporary assembly/link; no ROM or debug file is saved to the workspace. `passed` refers to static diagnostics only; structural and compiler errors return a tool error.
 - `makenes_build` also accepts `level_data`, or explicit `genre` with `idea`. Reuse the check response's `spec` and `level_data` (and the same asset overrides) to build. With authored maps, their count retains the existing precedence over `GameSpec.levels`; stage overrides and mapper limits are checked against that count.
 
 `tools/list` exposes the full [GameSpec v1](../game-spec.schema.json) wherever a GameSpec is accepted, and the [replay schema](../replay.schema.json) with a 7200-frame MCP cap. Use the compiler for contextual validation. Unknown authored JSON fields and unsupported rules are errors.
@@ -45,7 +45,8 @@ The `makenes_playtest` tool and strict `makenes_validate` replays apply the [who
 |---|---|---|
 | `makenes_capabilities` | None | List the twelve native genre contracts, maps, mapper limits, controller mechanics and schemas |
 | `makenes_example` | `genre` | Retrieve an editable original spec, inline level map and replay; source-only, not validation evidence |
-| `makenes_check` | `spec` | Static-only preflight with exact maps, authoring diagnostics and resource audits |
+| `makenes_check` | `spec` | Static preflight with exact maps, authoring diagnostics and resource audits; optional temporary link probe |
+| `makenes_compare_budget` | `before`, `after` | Compare two versioned resource ledgers, returning signed cost and margin deltas for like evidence |
 | `makenes_plan` | `idea` | Keyword/rule starter planner that drafts `GameSpec` JSON from a short idea |
 | `makenes_build` | `output` + (`idea` xor `spec`) | Build a deterministic `.nes` ROM (and sibling `.dbg`) from authored `spec` JSON or a starter-planner `idea` (optional `assets`, `levels`, `music`); includes `level_issues`/`story_issues` when present |
 | `makenes_validate` | `rom` (plus `genre` when no `.dbg` allows inference) | Run static, CRT, visual, `emu_audio`, and headless Mesen 2 checks (optional `dbg`, `genre` enum, `replay`, `screenshot`, `strict` boolean) |
@@ -135,3 +136,70 @@ Use it to understand native mechanics, then change the title, assets, rules,
 maps and story; run `makenes_check`, `makenes_build`, and
 `makenes_playtest`. `makenes_capabilities` includes the actual compiler
 entry point, map family, and new engine-specific controller contract.
+
+## Live hardware budget (P31–P35)
+
+The `budget` field has the same [versioned contract](../budget.schema.json) in
+`makenes_audit`, `makenes_check`, `makenes_build`, `makenes_inspect`,
+`makenes_playtest` and `makenes_validate`. The planner continues to return an
+editable GameSpec rather than mixing report metadata into a compiler input.
+Read the ledger after each edit, not only when the assembler rejects a game.
+
+Each resource has `used`, `limit`, signed `remaining`, `unit`, `evidence`,
+`status`, and an optional resource-specific `recommendation`. Negative
+remaining values are deficits. A tight resource is at 80% or more of its
+limit. Zero lag is a separate zero-limit check. Null means unknown, not zero.
+
+| Evidence | Meaning |
+|---|---|
+| `compiled` | Actual pattern occupancy from the CHR compiler and authored tile limit. Sprite-pattern occupancy is **not** freely allocatable sprite art; the engine uses a fixed layout. |
+| `reserved` | Native RAM reservations: 256 bytes of DMA OAM and 1,024 bytes for the level buffer. The stack page is also reserved, never included in general-purpose RAM capacity. |
+| `lower_bound` | Minimum known stage payload in a cartridge bank; no exact remaining value. |
+| `estimated` | Per-switch-bank stage payload based on the prepared maps, 1,024-byte encoding, entity pairs plus terminator, and CHR-RAM upload data where applicable. Other fixed code and data require linking. |
+| `linked` | Segment sizes from an ld65 map: separate zero page and BSS (256 bytes each), reserved level/OAM, switch banks and CODE/RODATA capacity before reserved vectors (and MMC3 DMC area). This is allocation, not measured stack use. |
+| `measured` | Peaks from an identified complete controller replay with samples: logic/NMI cycles, scanline sprites, visible OAM and cumulative lag NMIs. |
+| `unknown` | The tool does not have evidence for this resource yet. |
+
+### Design while the constraints are live
+
+1. Start from `makenes_example`, modify the spec and inline maps, then call
+   `makenes_check`. Inspect `budget.resources`, especially tile and predicted
+   bank costs. A smaller authored tile limit can return `passed: false` with
+   a structured deficit; malformed inputs and physical compilation failures
+   remain tool errors.
+2. Call the same check with `link_probe: true` while deciding on mechanics and
+   assets. It assembles and links in a private temporary directory, returns
+   exact linked headroom and ROM/debug hashes, then removes the directory.
+   No output paths are accepted, no emulator runs, and nothing is saved in the
+   game workspace. A failed link returns `passed: false`, `link_error` and the
+   static budget instead of invented linked values. The default remains
+   assembler-free. For example:
+   
+   ```json
+   {"spec":{"title":"TEST","genre":"platformer"},"link_probe":true}
+   ```
+
+3. Save the returned budget object, change your authored inputs, and run the
+   same check again. Pass the two budget objects as `before` and `after` to
+   `makenes_compare_budget`. A positive `used_delta` means more resource
+   consumption; a negative `remaining_delta` means less headroom. Mapper layout,
+   unit and evidence must match. Lower bounds and unknown values do not produce
+   numeric deltas. Caller-provided reports are not independently verified.
+4. Build the accepted spec. The ROM SHA from a matching link probe and build
+   should agree. Inspect to see the linked RAM allocation again; the debug map
+   cannot recover compiler-only art counts or the authored sprite budget. Use
+   the earlier build ledger for those values. Do not infer free stack bytes,
+   spare SRAM, or additional freely allocatable graphics from these numbers.
+5. Run the same full controller replay with `makenes_playtest`. The ledger
+   includes the hash of the exact replay specification (including effective
+   expectations), completed-frame count, ROM hash and debug-map hash. Missing
+   metrics or incomplete replays leave runtime margins unknown. Set a tighter
+   `expect.max_oam` when the author chose a smaller sprite budget. Runtime
+   deltas require matching complete replay hashes; change the replay and the
+   comparison is intentionally nonnumeric. Finish with strict validation.
+
+Recommendations are deterministic suggestions on tight/over-limit resources;
+they never rewrite a GameSpec, relax hardware ceilings, or guarantee that a
+suggested optimization will fix a scene. Runtime evidence is scoped to the
+sampled replay, not all possible input sequences or physical NES operation.
+A linked map supplied by a caller is descriptive, not proof that it is authentic.

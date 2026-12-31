@@ -107,6 +107,11 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
     assert_eq!(first["check"]["replay_metrics"]["frames"], 240);
     assert_eq!(first["check"]["replay_metrics"]["level"], 1);
     assert_eq!(first["check"]["replay_metrics"]["lag"], 0);
+    assert_eq!(first["budget"]["rom_sha256"], first["sha256"]);
+    assert_eq!(first["budget"]["replay_complete"], true);
+    assert_eq!(first["budget"]["resources"]["lag_nmis"]["used"], 0);
+    assert_eq!(first["budget"]["resources"]["logic_cycles"]["evidence"], "measured");
+    assert_eq!(first["budget"]["resources"]["logic_cycles"]["used"], first["check"]["replay_metrics"]["runtime"]["max_logic_cycles"]);
     assert_ne!(first["snapshots"][0]["sha256"], first["snapshots"][1]["sha256"]);
     let png = fs::read(dir.join("shots/locked.png")).unwrap();
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
@@ -122,6 +127,9 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
     assert_eq!(first["sha256"], second["sha256"]);
     assert_eq!(first["check"], second["check"]);
     assert_eq!(first["snapshots"], second["snapshots"]);
+    let compared = success(&dir, "makenes_compare_budget", json!({"before":first["budget"],"after":second["budget"]}));
+    assert_eq!(compared["same_replay"], true);
+    assert_eq!(compared["resources"]["logic_cycles"]["used_delta"], 0);
 
     // Changing the debug map alone must invalidate a prior inspection.
     let debug_path = dir.join("sky.dbg");
@@ -140,6 +148,9 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
     assert_eq!(failure["check"]["assertion_results"][0]["actual"], 2);
     assert_eq!(failure["check"]["assertion_results"][0]["expected"], 0);
     assert_eq!(failure["check"]["assertion_results"][0]["passed"], false);
+    let compared = success(&dir, "makenes_compare_budget", json!({"before":first["budget"],"after":failure["budget"]}));
+    assert_eq!(compared["same_replay"], false);
+    assert_eq!(compared["resources"]["logic_cycles"]["used_delta"], Value::Null);
 
     let mut changed = sp;
     changed["mechanics"]["animation"]["player_ticks"] = json!(16);
@@ -199,6 +210,8 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
     assert_eq!(payload["passed"], false);
     assert_eq!(payload["snapshots"], json!([]));
     assert!(payload["check"]["replay_metrics"].is_null());
+    assert_eq!(payload["budget"]["replay_complete"], false);
+    assert_eq!(payload["budget"]["resources"]["logic_cycles"]["used"], Value::Null);
     assert_eq!(fs::read(dir.join("shots/locked.png")).unwrap(), png);
 
     let raw = validate::parse_replay(r#"{"frames":1}"#).unwrap();
@@ -219,4 +232,111 @@ fn input_budget_and_snapshot_failures_are_bounded() {
     assert!(validate::parse_replay(&raw.to_string()).unwrap_err().contains("1024 input segments"));
     let raw = json!({"frames":1,"inputs":[{"from":1,"to":1,"buttons":["a","a","a","a","a","a","a","a","a"]}]});
     assert!(validate::parse_replay(&raw.to_string()).unwrap_err().contains("8 buttons"));
+}
+
+#[test]
+fn agent_live_budget_probe_and_comparison() {
+    let dir = tmp_dir("live_budget");
+    let map = include_str!("../../examples/sky-steps.txt");
+    let caps = success(&dir, "makenes_capabilities", json!({}));
+    assert_eq!(caps["resource_budget"]["version"], 1);
+    assert_eq!(caps["schemas"]["budget"]["properties"]["version"]["const"], 1);
+    for mapper in ["nrom", "uxrom", "unrom512", "mmc3"] {
+        let mut sp = sky();
+        sp["mapper"] = json!(mapper);
+        let audit = success(&dir, "makenes_audit", json!({"spec":sp}));
+        let checked = success(&dir, "makenes_check", json!({"spec":sp,"level_data":map}));
+        let budget = &checked["budget"];
+        let r = &budget["resources"];
+        assert_eq!(r["background_tiles"]["used"], audit["bg_tiles_used"]);
+        assert_eq!(r["background_tiles"]["evidence"], "compiled");
+        assert_eq!(r["zero_page_bytes"]["remaining"], Value::Null);
+        assert_eq!(r["bss_bytes"]["evidence"], "unknown");
+        assert_eq!(r["level_ram_bytes"]["used"], 1024);
+        assert_eq!(r["oam_ram_bytes"]["remaining"], 0);
+        assert_eq!(r["logic_cycles"]["used"], Value::Null);
+        let linked = success(&dir, "makenes_check", json!({"spec":sp,"level_data":map,"link_probe":true}));
+        assert_eq!(linked["verification"], "linked-only", "{linked}");
+        assert_eq!(linked["link_error"], Value::Null);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "link probe persisted files");
+        let linked_budget = &linked["budget"];
+        let linked_r = &linked_budget["resources"];
+        for key in ["zero_page_bytes", "bss_bytes", "fixed_prg_bytes", "level_ram_bytes", "oam_ram_bytes"] {
+            assert_eq!(linked_r[key]["evidence"], "linked");
+            let used = linked_r[key]["used"].as_i64().unwrap();
+            let limit = linked_r[key]["limit"].as_i64().unwrap();
+            assert_eq!(linked_r[key]["remaining"], limit - used);
+        }
+        if mapper != "nrom" {
+            assert_eq!(audit["budget"]["resources"]["prg_bank_0_bytes"]["evidence"], "lower_bound");
+            assert_eq!(r["prg_bank_0_bytes"]["evidence"], "estimated");
+            assert_eq!(linked_r["prg_bank_0_bytes"]["used"], r["prg_bank_0_bytes"]["used"]);
+        } else {
+            assert_eq!(r["fixed_prg_bytes"]["evidence"], "lower_bound");
+            assert_eq!(r["fixed_prg_bytes"]["remaining"], Value::Null);
+        }
+        let built = success(&dir, "makenes_build", json!({"spec":sp,"level_data":map,"output":"probe.nes"}));
+        assert_eq!(built["sha256"], linked_budget["rom_sha256"]);
+        let inspected = success(&dir, "makenes_inspect", json!({"rom":"probe.nes"}));
+        assert_eq!(built["budget"]["resources"]["bss_bytes"], inspected["budget"]["resources"]["bss_bytes"]);
+        assert_eq!(inspected["budget"]["resources"]["background_tiles"]["used"], Value::Null);
+        let rom = fs::read(dir.join("probe.nes")).unwrap();
+        let no_dbg = makenes::budget::Budget::for_rom(&rom, None).unwrap();
+        assert!(no_dbg.resources["bss_bytes"].used.is_none());
+        let partial = makenes::budget::Budget::for_rom(&rom, Some("")).unwrap();
+        assert!(partial.resources["fixed_prg_bytes"].used.is_none());
+        if mapper != "nrom" {
+            assert!(partial.resources["prg_bank_0_bytes"].used.is_none());
+        }
+        fs::remove_file(dir.join("probe.nes")).unwrap();
+        fs::remove_file(dir.join("probe.dbg")).unwrap();
+
+        let mut tighter = sp;
+        tighter["tile_budget"] = json!(1);
+        let deficit = success(&dir, "makenes_check", json!({"spec":tighter,"level_data":map,"link_probe":true}));
+        assert_eq!(deficit["passed"], false);
+        assert!(deficit["link_error"].as_str().unwrap().contains("exceeds budget"));
+        assert_eq!(deficit["budget"]["resources"]["background_tiles"]["status"], "over");
+        assert!(deficit["budget"]["resources"]["background_tiles"]["remaining"].as_i64().unwrap() < 0);
+        assert!(deficit["budget"]["resources"]["background_tiles"]["recommendation"].is_string());
+        let comparison = success(&dir, "makenes_compare_budget", json!({"before":budget,"after":deficit["budget"]}));
+        assert_eq!(comparison["resources"]["background_tiles"]["used_delta"], 0);
+        assert_eq!(comparison["resources"]["background_tiles"]["remaining_delta"], 1 - r["background_tiles"]["limit"].as_i64().unwrap());
+        assert_eq!(comparison["resources"]["logic_cycles"]["comparable"], false);
+        assert_eq!(comparison["resources"]["logic_cycles"]["used_delta"], Value::Null);
+        let different = success(&dir, "makenes_compare_budget", json!({"before":budget,"after":linked_budget}));
+        assert_eq!(different["resources"]["level_ram_bytes"]["comparable"], false);
+        let mut bad = budget.clone();
+        bad["version"] = json!(99);
+        rejected(&dir, "makenes_compare_budget", json!({"before":bad,"after":budget}), "mapper layouts");
+        let mut bad = budget.clone();
+        bad["resources"]["x".repeat(65)] = r["background_tiles"].clone();
+        rejected(&dir, "makenes_compare_budget", json!({"before":bad,"after":budget}), "resource limits");
+        let mut more = budget.clone();
+        for i in 0..65 {
+            more["resources"][format!("extra_{i}")] = r["background_tiles"].clone();
+        }
+        rejected(&dir, "makenes_compare_budget", json!({"before":budget,"after":more}), "resource limits");
+        let mut extra = budget.clone();
+        extra["resources"]["other"] = r["background_tiles"].clone();
+        let comparison = success(&dir, "makenes_compare_budget", json!({"before":budget,"after":extra}));
+        assert!(comparison["resources"].get("other").is_none());
+    }
+    rejected(&dir, "makenes_check", json!({"spec":sky(),"link_probe":42}), "must be a boolean");
+    rejected(&dir, "makenes_compare_budget", json!({"before":{}}), "invalid budget comparison");
+    assert!(makenes::budget::Budget::for_rom(&[], None).is_none());
+    let mut external = vec![0u8;16+32768+8192];
+    external[0..4].copy_from_slice(b"NES\x1a");
+    external[4] = 2;
+    external[5] = 1;
+    external[6] = 0x40;
+    assert!(makenes::budget::Budget::for_rom(&external,None).is_none());
+    let mut external = vec![0u8;16+32768];
+    external[0..4].copy_from_slice(b"NES\x1a");
+    external[4] = 2;
+    external[6] = 0xe0;
+    external[7] = 0x18;
+    external[11] = 9;
+    assert!(makenes::budget::Budget::for_rom(&external,None).is_none());
+    let _ = fs::remove_dir_all(dir);
 }

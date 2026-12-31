@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "makeNES resource budget v1",
+  "description": "A tool-returned resource ledger. Unknown usage and lower-bound margins are null. Linked data describes the supplied map; measured values cover only the identified complete replay.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "mapper": {
+      "enum": [
+        0,
+        2,
+        4,
+        30
+      ]
+    },
+    "prg_banks_16k": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 32
+    },
+    "rom_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "dbg_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "replay_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "replay_complete": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "replay_frames": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "min_vblank_slack_dots": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "resources": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "maxLength": 64
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "unit": {
+            "enum": [
+              "bytes",
+              "tiles",
+              "cycles",
+              "sprites",
+              "frames"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "used": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "remaining": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "evidence": {
+            "enum": [
+              "compiled",
+              "reserved",
+              "estimated",
+              "lower_bound",
+              "linked",
+              "measured",
+              "unknown"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "tight",
+              "over",
+              "lower_bound",
+              "unknown"
+            ]
+          },
+          "recommendation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "unit",
+          "limit",
+          "used",
+          "remaining",
+          "evidence",
+          "status",
+          "recommendation"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "mapper",
+    "prg_banks_16k",
+    "rom_sha256",
+    "dbg_sha256",
+    "replay_sha256",
+    "replay_complete",
+    "replay_frames",
+    "min_vblank_slack_dots",
+    "resources"
+  ]
+}

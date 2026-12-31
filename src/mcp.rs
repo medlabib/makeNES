@@ -80,7 +80,7 @@ pub const MCP_SUPPORTED_VERSIONS: &[&str] = &[
     "2024-11-05",
 ];
 
-const MCP_INSTRUCTIONS: &str = "Native, deterministic NES cartridge compiler over local stdio. Discover native engines and schemas with makenes_capabilities and retrieve an editable native example with makenes_example, author GameSpec JSON and exact maps, and preflight with makenes_check. Use the starter planner only for scaffolding. Audit assets and music, lint story and levels, build the ROM and sibling debug map, inspect symbols and hashes, then run targeted controller replays and strict validation. Use paths inside the configured workspace and choose separate output files. Read passed/checks and diagnostics; a build or preview alone is not runtime or physical-hardware verification.";
+const MCP_INSTRUCTIONS: &str = "Native, deterministic NES cartridge compiler over local stdio. Discover native engines and schemas with makenes_capabilities and retrieve an editable native example with makenes_example, author GameSpec JSON and exact maps, and preflight with makenes_check. Use the starter planner only for scaffolding. Read the resource budget in each check, audit, build, inspect and replay response. Use link_probe=true on makenes_check for exact linked headroom without saving a cartridge; compare resource ledgers with makenes_compare_budget. Unknown or estimated budgets are not runtime proof. Audit assets and music, lint story and levels, build the ROM and sibling debug map, inspect symbols and hashes, then run targeted controller replays and strict validation. Use paths inside the configured workspace and choose separate output files. Read passed/checks and diagnostics; a build or preview alone is not runtime or physical-hardware verification.";
 
 fn tool_definitions() -> Value {
     let game_schema: Value = serde_json::from_str(include_str!("../docs/game-spec.schema.json")).unwrap();
@@ -106,7 +106,7 @@ fn tool_definitions() -> Value {
             {
                 "name": "makenes_build",
                 "title": "Build an NES cartridge",
-                "description": "Compile an authored GameSpec (preferred) or starter idea into a native deterministic NES ROM and sibling .dbg map. Exactly one of spec or idea is required. Returns output path, bytes, SHA-256, mapper, genre, stage/tile counts, authoring notes and level/story diagnostics or issues. A successful build is not emulator verification: inspect issues and run makenes_validate with strict=true. Both output files can replace existing files.",
+                "description": "Compile an authored GameSpec (preferred) or starter idea into a native deterministic NES ROM and sibling .dbg map. Exactly one of spec or idea is required. Returns output path, bytes, SHA-256, mapper, genre, stage/tile counts, a linked resource budget, authoring notes and level/story diagnostics or issues. A successful build is not emulator verification: inspect issues and run makenes_validate with strict=true. Both output files can replace existing files.",
                 "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
@@ -136,7 +136,7 @@ fn tool_definitions() -> Value {
             {
                 "name": "makenes_validate",
                 "title": "Validate a cartridge",
-                "description": "Check a compiled ROM statically and with headless Mesen 2, optionally replaying controller inputs. Returns a JSON report with passed and checks; a completed check failure is passed=false, not necessarily a tool error. Set strict=true for runtime evidence without warnings, including whole-replay hardware limits when a replay is supplied. Use makenes_playtest for targeted assertions and exact-frame snapshots; use makenes_preview for visual capture.",
+                "description": "Check a compiled ROM statically and with headless Mesen 2, optionally replaying controller inputs. Returns a JSON report with passed, checks and a resource budget (runtime measurements when a complete replay is supplied); a completed check failure is passed=false, not necessarily a tool error. Set strict=true for runtime evidence without warnings, including whole-replay hardware limits when a replay is supplied. Use makenes_playtest for targeted assertions and exact-frame snapshots; use makenes_preview for visual capture.",
                 "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
@@ -197,7 +197,7 @@ fn tool_definitions() -> Value {
             {
                 "name": "makenes_audit",
                 "title": "Audit authored assets and music",
-                "description": "Preflight a GameSpec using the same CHR, palette and music compilers as makenes_build, without assembling or writing a ROM. Returns passed=true with tile budgets, per-stage palettes, tempos and compiled music table sizes; invalid inputs are tool errors. Audit does not prove linker fit, level reachability or runtime behavior. Use makenes_build then strict validation for those.",
+                "description": "Preflight a GameSpec using the same CHR, palette and music compilers as makenes_build, without assembling or writing a ROM. Returns passed=true with resource headroom, tile budgets, per-stage palettes, tempos and compiled music table sizes; invalid inputs are tool errors. Audit does not prove linker fit, level reachability or runtime behavior. Use makenes_build then strict validation for those.",
                 "annotations": { "readOnlyHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
@@ -213,7 +213,7 @@ fn tool_definitions() -> Value {
             {
                 "name": "makenes_inspect",
                 "title": "Inspect a linked ROM and debug map",
-                "description": "Read a linked ROM and its debug map without running an emulator. Returns sha256, dbg_sha256, ROM/PRG/CHR sizes, mapper, inferred genre, linked segment bytes, static checks, and paginated RAM symbol candidates (name/address), matching_symbols and next_offset (null at end). Some candidates are assembler constants; choose known RAM labels. Use these hashes and labels for makenes_playtest; a debug hash identifies the supplied map, not independent proof that it matches the ROM.",
+                "description": "Read a linked ROM and its debug map without running an emulator. Returns sha256, dbg_sha256, ROM/PRG/CHR sizes, mapper, inferred genre, linked segment bytes, a resource budget, static checks, and paginated RAM symbol candidates (name/address), matching_symbols and next_offset (null at end). Some candidates are assembler constants; choose known RAM labels. Use these hashes and labels for makenes_playtest; a debug hash identifies the supplied map, not independent proof that it matches the ROM.",
                 "annotations": { "readOnlyHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
@@ -231,7 +231,7 @@ fn tool_definitions() -> Value {
             {
                 "name": "makenes_playtest",
                 "title": "Playtest a deterministic replay",
-                "description": "Run a bounded two-controller replay in Mesen 2 with assertions, RAM watches and mandatory cumulative lag, CPU/NMI, OAM, scanline and palette limits. Requires a ROM and matching debug map. Returns passed, sha256, dbg_sha256, check (metrics, samples, assertion results) and snapshot paths, bytes and hashes. A completed failed expectation returns passed=false with observations; malformed inputs, stale hashes or unavailable Mesen are tool errors. Does not replace final strict validation.",
+                "description": "Run a bounded two-controller replay in Mesen 2 with assertions, RAM watches and mandatory cumulative lag, CPU/NMI, OAM, scanline and palette limits. Requires a ROM and matching debug map. Returns passed, sha256, dbg_sha256, check (metrics, samples, assertion results), hash-bound resource headroom and snapshot paths, bytes and hashes. A completed failed expectation returns passed=false with observations; malformed inputs, stale hashes or unavailable Mesen are tool errors. Does not replace final strict validation.",
                 "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
                 "inputSchema": {
                     "type": "object",
@@ -330,7 +330,7 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "makenes_capabilities", "title": "Discover native game capabilities",
-                "description": "Read the implemented NES engine catalog, mapper limits, authoring choices, and six machine-readable schemas.",
+                "description": "Read the implemented NES engine catalog, mapper limits, authoring choices, and seven machine-readable schemas.",
                 "annotations": { "readOnlyHint": true, "openWorldHint": false },
                 "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
             },
@@ -342,15 +342,25 @@ fn tool_definitions() -> Value {
             },
             {
                 "name": "makenes_check", "title": "Preflight an authored game",
-                "description": "Run the compiler's static campaign and asset/music checks and return exact input maps, diagnostics and effective stage count. No assembler, emulator, or output writes.",
+                "description": "Run static campaign and asset/music checks and return exact input maps, diagnostics, effective stage count and resource headroom. Default uses no assembler; link_probe=true performs an isolated temporary build for exact RAM and PRG allocations. No output files or emulator.",
                 "annotations": { "readOnlyHint": true, "openWorldHint": false },
                 "inputSchema": { "type": "object", "properties": {
                     "spec": game_schema,
                     "levels": { "type": "string", "description": "Optional sandboxed level file; mutually exclusive with level_data." },
                     "level_data": { "type": ["string", "object", "array"], "description": "Optional inline ASCII or JSON campaign; mutually exclusive with levels." },
                     "assets": { "type": "string", "description": "Optional sandboxed PNG assets path, as in makenes_build." },
-                    "music": { "type": "string", "description": "Optional sandboxed music JSON, as in makenes_build." }
+                    "music": { "type": "string", "description": "Optional sandboxed music JSON, as in makenes_build." },
+                    "link_probe": { "type": "boolean", "default": false, "description": "Temporarily assemble and link the exact inputs; returns linked headroom without writing any workspace ROM or debug files." }
                 }, "required": ["spec"], "additionalProperties": false, "not": {"required": ["levels", "level_data"]} }
+            },
+            {
+                "name": "makenes_compare_budget", "title": "Compare resource costs between iterations",
+                "description": "Compare two tool-returned budget objects. Returns signed used/remaining deltas for matching evidence and mapper layout; runtime comparisons require the same complete replay. Caller-supplied ledgers are not independent verification.",
+                "annotations": {"readOnlyHint":true,"openWorldHint":false},
+                "inputSchema": {"type":"object","properties": {
+                    "before":{"type":"object","description":"Previous budget object from an audit, check, build, inspect or playtest response."},
+                    "after":{"type":"object","description":"New budget object from the same evidence type and mapper layout."}
+                },"required":["before","after"],"additionalProperties":false}
             }
         ]
     })
@@ -398,6 +408,7 @@ fn capabilities() -> Value {
         "level_rows": level::ROWS,
         "max_level_cols": level::MAX_COLS,
         "limits": {"tile_budget":256,"oam_sprites":64,"sprites_per_scanline":8,"logic_cpu_cycles":29780,"nmi_cpu_cycles":2273},
+        "resource_budget": {"version":crate::budget::VERSION,"tools":["makenes_audit","makenes_check","makenes_build","makenes_inspect","makenes_playtest","makenes_validate"],"evidence":["compiled","reserved","estimated","lower_bound","linked","measured","unknown"],"link_probe":"Optional exact temporary link in makenes_check; no workspace output","compare":"makenes_compare_budget compares like evidence; unknown values are null."},
         "genre_contracts": contracts,
         "authoring": {
             "starter":"Use makenes_plan.genre or an explicit GameSpec. makenes_example returns original editable source and replay for every native engine.",
@@ -413,7 +424,8 @@ fn capabilities() -> Value {
             "rules": serde_json::from_str::<Value>(include_str!("../docs/rules.schema.json")).unwrap(),
             "mechanics": serde_json::from_str::<Value>(include_str!("../docs/mechanics.schema.json")).unwrap(),
             "music": serde_json::from_str::<Value>(include_str!("../docs/music.schema.json")).unwrap(),
-            "replay": serde_json::from_str::<Value>(include_str!("../docs/replay.schema.json")).unwrap()
+            "replay": serde_json::from_str::<Value>(include_str!("../docs/replay.schema.json")).unwrap(),
+            "budget": serde_json::from_str::<Value>(include_str!("../docs/budget.schema.json")).unwrap()
         }
     })
 }
@@ -436,7 +448,7 @@ fn check_tool(root: &Path, args: &Value) -> Result<Value, String> {
     let mut sp: spec::GameSpec = serde_json::from_value(args.get("spec").cloned().ok_or("missing required 'spec'")?)
         .map_err(|e| format!("invalid spec: {e}"))?;
     for key in args.as_object().ok_or("expected object")?.keys() {
-        if !["spec", "levels", "level_data", "assets", "music"].contains(&key.as_str()) {
+        if !["spec", "levels", "level_data", "assets", "music", "link_probe"].contains(&key.as_str()) {
             return Err(format!("unknown check field '{key}'"));
         }
     }
@@ -445,16 +457,33 @@ fn check_tool(root: &Path, args: &Value) -> Result<Value, String> {
             return Err(format!("field '{key}' must be a string"));
         }
     }
+    let probe = match args.get("link_probe") {
+        None => false,
+        Some(value) => value.as_bool().ok_or("field 'link_probe' must be a boolean")?,
+    };
     load_music_override(root, args.get("music").and_then(Value::as_str), &mut sp)?;
     let overrides = load_asset_overrides(root, args.get("assets").and_then(Value::as_str), &sp)?;
     let (levels, source) = build::resolve_levels(&sp, level_argument(root, args, &sp.genre)?)?;
     // Return the exact inputs, not post-override spawn tags; rebuilding re-applies the same rules.
     let maps: Vec<_> = levels.iter().map(level::Level::to_json_obj).collect();
-    let campaign = build::prepare_campaign(&sp, levels, source)?;
-    let audit = crate::iteration::audit_for_levels(&sp, overrides.as_ref(), campaign.levels.len())?;
+    let campaign = build::prepare_campaign(&sp, levels.clone(), source)?;
+    let (audit, mut budget) = crate::iteration::audit_for_levels(&sp, overrides.as_ref(), campaign.levels.len(), Some(&campaign.levels))?;
+    let mut link_error = None;
+    let mut verification = "static-only";
+    if probe {
+        match build::build_rom_with_assets(&sp, Some(levels), overrides.as_ref(), None) {
+            Ok(out) => {
+                budget.apply_link(&out.rom, &out.dbg);
+                verification = "linked-only";
+            }
+            Err(error) => link_error = Some(error),
+        }
+    }
     Ok(json!({
-        "passed": campaign.issues.is_empty() && campaign.story_diagnostics.is_empty(),
-        "verification": "static-only",
+        "passed": campaign.issues.is_empty() && campaign.story_diagnostics.is_empty() && audit["passed"] == true && link_error.is_none(),
+        "verification": verification,
+        "budget": budget,
+        "link_error": link_error,
         "spec": sp,
         "level_data": maps,
         "level_source": source,
@@ -643,8 +672,12 @@ fn playtest_tool(root: &Path, args: &Value) -> Result<Value, String> {
             captures.push(json!({"frame":snap.frame,"output":snap.output,"bytes":bytes.len(),"sha256":build::sha256_hex(&bytes)}));
         }
     }
+    let mut budget = crate::budget::Budget::for_rom(&rom, Some(&dbg));
+    if let Some(budget) = &mut budget {
+        budget.apply_replay(result.replay_metrics.as_ref(), &replay);
+    }
     Ok(json!({"passed":result.status == "pass","sha256":sha,"dbg_sha256":dbg_sha,
-        "check":result,"snapshots":captures}))
+        "check":result,"snapshots":captures,"budget":budget}))
 }
 
 fn example_tool(args: &Value) -> Result<Value, String> {
@@ -665,11 +698,24 @@ fn example_tool(args: &Value) -> Result<Value, String> {
     }))
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompareBudgetArgs {
+    before: crate::budget::Budget,
+    after: crate::budget::Budget,
+}
+
+fn compare_budget_tool(args: &Value) -> Result<Value, String> {
+    let req: CompareBudgetArgs = serde_json::from_value(args.clone()).map_err(|e| format!("invalid budget comparison: {e}"))?;
+    crate::budget::compare(&req.before, &req.after)
+}
+
 fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
     match name {
         "makenes_capabilities" => ok_text(capabilities()),
         "makenes_example" => example_tool(args).map_or_else(err_text, ok_text),
         "makenes_check" => check_tool(root, args).map_or_else(err_text, ok_text),
+        "makenes_compare_budget" => compare_budget_tool(args).map_or_else(err_text, ok_text),
         "makenes_audit" => audit_tool(root, args).map_or_else(err_text, ok_text),
         "makenes_inspect" => inspect_tool(root, args).map_or_else(err_text, ok_text),
         "makenes_playtest" => playtest_tool(root, args).map_or_else(err_text, ok_text),
@@ -750,7 +796,10 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                     if let Err(e) = fs::write(&dbg_path, &out.dbg) {
                         return err_text(format!("write {}: {e}", dbg_path.display()));
                     }
+                    let mut budget = crate::budget::Budget::for_spec(&sp, out.levels, out.bg_tiles, out.spr_tiles, None);
+                    budget.apply_link(&out.rom, &out.dbg);
                     let mut payload = json!({
+                        "budget": budget,
                         "output": output,
                         "bytes": out.rom.len(),
                         "sha256": out.sha256,
@@ -839,7 +888,18 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
                 }
                 Ok(rep)
             }) {
-                Ok(rep) => ok_text(serde_json::to_value(rep).unwrap()),
+                Ok(rep) => {
+                    let mut budget = crate::read_bytes_bounded(&rom_path, crate::MAX_ROM_FILE_BYTES).ok()
+                        .and_then(|rom| crate::budget::Budget::for_rom(&rom, dbg_text.as_deref()))
+                        .filter(|budget| rep.checks.iter().any(|check| check.name == "rom_sha256" && budget.rom_sha256.as_deref() == Some(check.detail.as_str())));
+                    if let (Some(budget), Some(replay)) = (&mut budget, &replay_spec) {
+                        let metrics = rep.checks.iter().find_map(|check| check.replay_metrics.as_ref());
+                        budget.apply_replay(metrics, replay);
+                    }
+                    let mut payload = serde_json::to_value(rep).unwrap();
+                    payload["budget"] = json!(budget);
+                    ok_text(payload)
+                }
                 Err(e) => err_text(e),
             }
         }

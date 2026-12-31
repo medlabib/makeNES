@@ -152,3 +152,25 @@ Each new engine must have its own 6502 gameplay, an original authored example an
 
 Every change must retain the project's existing test and coverage gates. A new engine capability needs a focused behavior test. A showcase is campaign-complete only with a repeatable controller replay reaching its actual victory ending, not merely a passed boot or movement check. Physical hardware claims require console evidence.
 
+## P31–P35 — Resource-aware agent iteration
+
+- **P31:** One versioned resource ledger in audit, check, build, inspect,
+  playtest and validation responses. Each resource carries limit, used, signed
+  headroom, evidence and status; unknown values are explicit.
+- **P32:** Static tile and mapper bank accounting using the actual packed stage
+  maps, plus an optional isolated temporary link probe for zero-page, BSS,
+  fixed PRG and switch-bank allocations. Default static preflight stays
+  assembler-free; a failed probe retains the static report.
+- **P33:** Read-only budget comparison tool, with signed deltas only for
+  comparable evidence and identical mapper layouts. Replay deltas require
+  matching complete replay hashes.
+- **P34:** Deterministic recommendations for specific tight or over-budget
+  resources. Missing evidence stays unknown; no automatic changes to cartridge
+  code, constraints or creative decisions.
+- **P35:** Publish the machine-readable budget schema and MCP discovery,
+  document the authoring loop, and gate on tests for all four mapper layouts,
+  negative headroom, probe/build hash identity, malformed inputs, runtime
+  comparison and incomplete replay behavior.
+
+See [live hardware budget](wiki/MCP-Server.md#live-hardware-budget-p31p35).
+Keep strict Mesen acceptance and the P16 cartridge hashes unchanged.
