@@ -217,3 +217,14 @@ stomps and ranged B attacks are disabled. Clear all foes before reaching X.
 The stage must have a continuous solid bottom floor and at most six total
 entities, and it cannot use `drop_through` or `defeat_boss`.
 See [Brass Ward](../../examples/brass_ward/).
+
+### Encounter and melee balance controls
+
+`rules.enemy_hp` (1–6) overrides ordinary enemy HP in the JRPG, tactics,
+run-and-gun and brawler engines. Without it, difficulty changes ordinary HP:
+JRPG/tactics use 1/2/3 on easy/normal/hard; run-and-gun/brawler use 1/1/2.
+Explicit guards and bosses retain their native HP. `rules.starting_tonics`
+(0–9, default 2) controls the JRPG's opening and continue stock.
+Other genres reject these fields. The starter room generator progressively
+adds encounters by stage for JRPG and run-and-gun. Authored maps remain
+the preferred way to create individual campaigns.

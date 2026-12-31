@@ -61,6 +61,12 @@ pub struct GameRules {
     /// First team to reach this score wins a sports match.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub match_points: Option<u8>,
+    /// Ordinary foe HP override for native encounter, tactics, run-and-gun or brawler modes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enemy_hp: Option<u8>,
+    /// Starting tonic stock for the single-hero JRPG.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub starting_tonics: Option<u8>,
 }
 
 fn check_range(val: Option<u8>, lo: u8, hi: u8, name: &str) -> Result<(), String> {
@@ -88,6 +94,14 @@ pub fn validate_rules(spec: &GameSpec) -> Result<(), String> {
     };
     check_enum(r.difficulty.as_deref(), &["easy", "normal", "hard"], "difficulty")?;
     check_range(r.lives, 1, 9, "lives")?;
+    check_range(r.enemy_hp, 1, 6, "enemy_hp")?;
+    check_range(r.starting_tonics, 0, 9, "starting_tonics")?;
+    if r.enemy_hp.is_some() && !matches!(spec.genre.as_str(), "jrpg" | "tactics" | "run-and-gun" | "brawler") {
+        return Err("rules.enemy_hp is only supported by jrpg, tactics, run-and-gun and brawler".into());
+    }
+    if r.starting_tonics.is_some() && spec.genre != "jrpg" {
+        return Err("rules.starting_tonics is only supported by jrpg".into());
+    }
     check_range(r.player_hp, 1, 5, "player_hp")?;
     check_range(r.win_score_thousands, 1, 9, "win_score_thousands")?;
     check_range(r.gravity, 0x28, 0x78, "gravity")?;
@@ -206,6 +220,17 @@ pub fn emit_rules_config(spec: &GameSpec) -> String {
     let td_pts = r.td_points.unwrap_or(7);
 
     let mut out = String::new();
+    if matches!(spec.genre.as_str(), "jrpg" | "tactics" | "run-and-gun" | "brawler") {
+        let baseline: u8 = if matches!(spec.genre.as_str(), "jrpg" | "tactics") { 2 } else { 1 };
+        let default_foe = match diff {
+            "easy" => baseline.saturating_sub(1).max(1),
+            "hard" => baseline + 1,
+            _ => baseline,
+        };
+        let enemy_hp = r.enemy_hp.unwrap_or(default_foe);
+        let _ = writeln!(out, "NATIVE_FOE_HP = {enemy_hp}");
+        let _ = writeln!(out, "START_TONICS = {}", r.starting_tonics.unwrap_or(2));
+    }
     let _ = writeln!(out, "START_LIVES = {lives}");
     let _ = writeln!(out, "START_HP = {hp}");
     let _ = writeln!(out, "WIN_SCORE_THOUS = {win_score}");

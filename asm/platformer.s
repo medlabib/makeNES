@@ -2220,6 +2220,9 @@ spawn_check_col:
     lda #1
     sta e_alive,x
     sta e_dir,x
+.ifdef BRAWLER_NATIVE
+    lda #NATIVE_FOE_HP
+.endif
     sta e_hp,x
     lda #0
     sta e_flash,x

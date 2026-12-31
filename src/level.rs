@@ -396,6 +396,9 @@ impl Level {
         if genre == "brawler" {
             return Self::generate_brawler(seed, idx, screens, enemies);
         }
+        if matches!(genre, "jrpg" | "run-and-gun") {
+            return Self::generate_encounter_rooms(genre, seed, idx, screens, enemies);
+        }
         match crate::engine::map_genre(genre) {
             "top-down" => Self::generate_topdown(seed, idx, screens, enemies),
             "shmup" => Self::generate_shmup(seed, idx, screens, enemies),
@@ -405,6 +408,25 @@ impl Level {
             "basketball" => Self::generate_basketball(seed, idx),
             _ => Self::generate(seed, idx, screens, enemies),
         }
+    }
+
+    /// Progressive encounters in a room campaign; authored maps remain independent.
+    pub fn generate_encounter_rooms(genre: &str, seed: u64, idx: usize, screens: usize, enemies: bool) -> Level {
+        let mut lv = Self::generate_topdown(seed, idx, screens, false);
+        let rooms = lv.cols() / 16;
+        if enemies {
+            let count = (2 + idx).min(TD_MAX_ENTITIES).min(rooms * 2);
+            for n in 0..count {
+                let room = n % rooms;
+                let c = room * 16 + if n < rooms { 8 } else { 12 };
+                let row = if n < rooms { 7 } else { 11 };
+                lv.grid[c][row] = TD_FLOOR;
+                let kind = if n + 1 == count && idx >= 2 { 0x40 } else if genre == "jrpg" { 0x80 } else { 0 };
+                lv.ents.push((c as u8, row as u8 | kind));
+            }
+            lv.ents.sort();
+        }
+        lv
     }
 
     /// Scrolling fight corridor with deterministic hazards kept above a continuous floor.
@@ -1325,6 +1347,9 @@ impl Level {
         if genre == "brawler" {
             return Self::generate_brawler(seed, idx, screens, enemies);
         }
+        if matches!(genre, "jrpg" | "run-and-gun") {
+            return Self::generate_encounter_rooms(genre, seed, idx, screens, enemies);
+        }
         let is_final = idx + 1 >= total_levels.max(1);
         match crate::engine::map_genre(genre) {
             "football" => Self::generate_football(seed, idx),
@@ -1433,7 +1458,21 @@ pub fn lint_campaign(
             "platformer" => issues.extend(lint_platformer_with_rules(
                 lv, i, rules.unwrap_or(&GameRules::default()), mechanics,
             )),
-            "top-down" => issues.extend(lint_topdown_with_rooms(lv, i, room_cols)),
+            "top-down" => {
+                issues.extend(lint_topdown_with_rooms(lv, i, room_cols));
+                if matches!(genre, "jrpg" | "tactics" | "run-and-gun") {
+                    for &(col, packed_row) in &lv.ents {
+                        let row = usize::from(packed_row & 0x0f);
+                        let c = usize::from(col);
+                        if matches!(TD_COLLISION[lv.grid[c][row] as usize], 1 | 6 | 8 | 9) {
+                            issues.push(LevelIssue {
+                                level: i, kind: "foe_spawn_blocked", col: c, row,
+                                message: "clear-foes objective: enemy spawns inside solid terrain; move the entity onto a passable tile".into(),
+                            });
+                        }
+                    }
+                }
+            },
             "racing" | "pseudo3d" => {
                 let (sc, sr) = (lv.start.0 as usize, lv.start.1 as usize);
                 if sc < lv.cols() && sr < ROWS && lv.grid[sc][sr] == RC_WALL {

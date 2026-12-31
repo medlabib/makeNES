@@ -1044,6 +1044,32 @@
                 }
               ],
               "description": "Supported genres: football, basketball. Compiler enforces cross-field constraints."
+            },
+            "enemy_hp": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 6
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ordinary foe HP for jrpg, tactics, run-and-gun and brawler."
+            },
+            "starting_tonics": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "JRPG starting tonic stock."
             }
           }
         },

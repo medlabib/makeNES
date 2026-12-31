@@ -1502,6 +1502,8 @@ fn engines_story_level_art_and_rules_coverage() {
         shot_clock: Some(18),
         td_points: Some(6),
         match_points: None,
+        enemy_hp: None,
+        starting_tonics: None,
     });
     assert!(sp.validate().unwrap_err().contains("speed_preset"));
     let cfg_easy = rules::emit_rules_config(&sp);

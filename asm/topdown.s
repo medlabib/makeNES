@@ -1467,7 +1467,7 @@ start_pressed:
 .ifdef JRPG_NATIVE
     sta battle_wins
     sta battle_turns
-    lda #2
+    lda #START_TONICS
     sta battle_tonics
 .endif
     jsr clear_story_flags
@@ -1483,7 +1483,7 @@ start_pressed:
     rts
 @continue:
 .ifdef JRPG_NATIVE
-    lda #2
+    lda #START_TONICS
     sta battle_tonics
 .endif
     lda #START_LIVES
@@ -1707,8 +1707,8 @@ load_entities:
     beq @hp_boss
     cmp #$40
     beq @hp_guard
-.if .defined(JRPG_NATIVE) .or .defined(TACTICS_NATIVE)
-    lda #2
+.if .defined(JRPG_NATIVE) .or .defined(TACTICS_NATIVE) .or .defined(RUNGUN_NATIVE)
+    lda #NATIVE_FOE_HP
 .else
     lda #1
 .endif

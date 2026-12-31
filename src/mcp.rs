@@ -80,7 +80,7 @@ pub const MCP_SUPPORTED_VERSIONS: &[&str] = &[
     "2024-11-05",
 ];
 
-const MCP_INSTRUCTIONS: &str = "Native, deterministic NES cartridge compiler over local stdio. Discover native engines and schemas with makenes_capabilities, author GameSpec JSON and exact maps, and preflight with makenes_check. Use the starter planner only for scaffolding. Audit assets and music, lint story and levels, build the ROM and sibling debug map, inspect symbols and hashes, then run targeted controller replays and strict validation. Use paths inside the configured workspace and choose separate output files. Read passed/checks and diagnostics; a build or preview alone is not runtime or physical-hardware verification.";
+const MCP_INSTRUCTIONS: &str = "Native, deterministic NES cartridge compiler over local stdio. Discover native engines and schemas with makenes_capabilities and retrieve an editable native example with makenes_example, author GameSpec JSON and exact maps, and preflight with makenes_check. Use the starter planner only for scaffolding. Audit assets and music, lint story and levels, build the ROM and sibling debug map, inspect symbols and hashes, then run targeted controller replays and strict validation. Use paths inside the configured workspace and choose separate output files. Read passed/checks and diagnostics; a build or preview alone is not runtime or physical-hardware verification.";
 
 fn tool_definitions() -> Value {
     let game_schema: Value = serde_json::from_str(include_str!("../docs/game-spec.schema.json")).unwrap();
@@ -335,6 +335,12 @@ fn tool_definitions() -> Value {
                 "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
             },
             {
+                "name": "makenes_example", "title": "Retrieve a native engine example",
+                "description": "Return a bundled original GameSpec, inline level map (null for procedural tracks), and controller-only replay to study or modify. Read-only; examples may require optional local assets to reproduce release hashes. No ROM or verification is produced.",
+                "annotations": { "readOnlyHint": true, "openWorldHint": false },
+                "inputSchema": {"type":"object", "properties":{"genre":{"type":"string","enum":spec::NATIVE_GENRES,"description":"Native engine whose original source and replay are requested."}}, "required":["genre"], "additionalProperties":false}
+            },
+            {
                 "name": "makenes_check", "title": "Preflight an authored game",
                 "description": "Run the compiler's static campaign and asset/music checks and return exact input maps, diagnostics and effective stage count. No assembler, emulator, or output writes.",
                 "annotations": { "readOnlyHint": true, "openWorldHint": false },
@@ -371,7 +377,15 @@ fn capabilities() -> Value {
         let mut contract = json!({
             "assembly": engine.assembly_path,
             "map": engine.map_contract,
-            "example": engine.example
+            "example": engine.example,
+            "map_family": crate::engine::map_genre(engine.genre),
+            "native_controls": match engine.genre {
+                "jrpg" => json!({"model":"encounter-turns","players":1,"dpad":"explore","a":"attack/interact","b":"tonic","select":"guard","exit":"clear foes"}),
+                "tactics" => json!({"model":"grid-turns","players":1,"dpad":"one tile per press","a":"adjacent attack/interact","b":"guard","exit":"clear foes"}),
+                "run-and-gun" => json!({"model":"real-time","players":2,"simultaneous":true,"dpad":"independent move","a":"fire","b":"weapon switch","select":"2P title toggle","exit":"clear foes"}),
+                "brawler" => json!({"model":"real-time","players":1,"dpad":"scrolling move/down guard","a":"jump","b":"melee combo","exit":"clear foes"}),
+                _ => json!({"model":"native","details":"See bundled example and genre documentation"})
+            }
         });
         if let Some(mapper) = engine.required_mapper {
             contract["mapper"] = json!(mapper);
@@ -386,7 +400,7 @@ fn capabilities() -> Value {
         "limits": {"tile_budget":256,"oam_sprites":64,"sprites_per_scanline":8,"logic_cpu_cycles":29780,"nmi_cpu_cycles":2273},
         "genre_contracts": contracts,
         "authoring": {
-            "starter":"Use makenes_plan.genre or an explicit GameSpec.",
+            "starter":"Use makenes_plan.genre or an explicit GameSpec. makenes_example returns original editable source and replay for every native engine.",
             "mechanics":"Use supported rules, mechanics and stage_overrides. player.abilities is descriptive.",
             "maps":"Use makenes_check to obtain the exact pre-override input maps as level_data, then edit and feed those to makenes_build.",
             "verification":"Static preflight is not proof of playability. Build, validate strictly and replay real controller inputs."
@@ -633,9 +647,28 @@ fn playtest_tool(root: &Path, args: &Value) -> Result<Value, String> {
         "check":result,"snapshots":captures}))
 }
 
+fn example_tool(args: &Value) -> Result<Value, String> {
+    let fields = args.as_object().ok_or("expected object")?;
+    if fields.len() != 1 || !fields.contains_key("genre") {
+        return Err("provide exactly one field: genre".into());
+    }
+    let genre = resolve_tool_genre(args.get("genre"), None)?;
+    let engine = crate::engine::get(&genre)?;
+    Ok(json!({
+        "genre": genre,
+        "source_path": engine.example,
+        "spec": serde_json::from_str::<Value>(engine.example_spec).unwrap(),
+        "level_data": engine.example_level,
+        "replay": serde_json::from_str::<Value>(engine.example_replay).unwrap(),
+        "verification": "source-example-only",
+        "note": "Run preflight, build and controller replay yourself; optional local assets may affect release hashes."
+    }))
+}
+
 fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
     match name {
         "makenes_capabilities" => ok_text(capabilities()),
+        "makenes_example" => example_tool(args).map_or_else(err_text, ok_text),
         "makenes_check" => check_tool(root, args).map_or_else(err_text, ok_text),
         "makenes_audit" => audit_tool(root, args).map_or_else(err_text, ok_text),
         "makenes_inspect" => inspect_tool(root, args).map_or_else(err_text, ok_text),

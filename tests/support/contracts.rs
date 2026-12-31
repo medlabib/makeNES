@@ -462,3 +462,63 @@ fn new_native_mechanics_deny_conflicting_objectives() {
         sp.validate().unwrap();
     }
 }
+
+#[test]
+fn native_expansion_authoring_controls_and_bundled_recipes() {
+    let dir = tmp_dir("native_recipes");
+    let call = |name: &str, args: Value| -> Value {
+        let r: Value = serde_json::from_str(&mcp::handle_line_in_root(
+            &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":args}}).to_string(), &dir,
+        ).unwrap()).unwrap();
+        r["result"].clone()
+    };
+    let payload = |r: Value| -> Value {
+        assert_eq!(r["isError"], false, "{r}");
+        serde_json::from_str(r["content"][0]["text"].as_str().unwrap()).unwrap()
+    };
+    for engine in makenes::engine::ENGINES {
+        let example = payload(call("makenes_example", json!({"genre":engine.genre})));
+        assert_eq!(example["genre"], engine.genre);
+        assert_eq!(example["spec"]["genre"],engine.genre);
+        assert!(example["replay"]["frames"].is_number());
+        assert_eq!(example["verification"], "source-example-only");
+        assert_eq!(example["level_data"].is_null(), engine.genre == "pseudo3d");
+    }
+    for bad in [json!({}), json!({"genre":"bad"}), json!({"genre":3}), json!({"genre":"jrpg","extra":true})] {
+        assert_eq!(call("makenes_example",bad)["isError"],true);
+    }
+    for genre in ["jrpg", "tactics", "run-and-gun", "brawler"] {
+        let mut sp = spec::plan_for_genre("native", Some(1), genre).unwrap();
+        let turn_based = matches!(genre, "jrpg"|"tactics");
+        for (difficulty, hp) in [("easy", 1), ("normal", if turn_based {2} else {1}), ("hard",if turn_based {3} else {2})] {
+            sp.rules = Some(serde_json::from_value(json!({"difficulty":difficulty})).unwrap());
+            sp.validate().unwrap();
+            assert!(makenes::rules::emit_rules_config(&sp).contains(&format!("NATIVE_FOE_HP = {hp}")));
+        }
+        sp.rules = Some(serde_json::from_value(json!({"enemy_hp":4})).unwrap());
+        sp.validate().unwrap();
+        assert!(makenes::rules::emit_rules_config(&sp).contains("NATIVE_FOE_HP = 4"));
+    }
+    for (genre, bad) in [
+        ("platformer", json!({"enemy_hp":2})), ("tactics",json!({"starting_tonics":2})),
+        ("jrpg", json!({"enemy_hp":0})), ("jrpg",json!({"starting_tonics":10})),
+    ] {
+        let mut sp = spec::plan_for_genre("native", Some(1), genre).unwrap();
+        sp.rules = Some(serde_json::from_value(bad).unwrap());
+        assert!(sp.validate().is_err());
+    }
+    let mut sp = spec::plan_for_genre("native", Some(1), "jrpg").unwrap();
+    sp.rules = Some(serde_json::from_value(json!({"starting_tonics":0})).unwrap());
+    sp.validate().unwrap();
+    assert!(makenes::rules::emit_rules_config(&sp).contains("START_TONICS = 0"));
+    for genre in ["jrpg", "run-and-gun"] {
+        let early = level::Level::generate_for_genre(genre, 2, 0, 4, true);
+        let mut late = level::Level::generate_campaign_level(genre, 2, 4, 5, 4, true);
+        assert!(late.ents.len() > early.ents.len());
+        assert_eq!(serde_json::to_value(late.to_json_obj()).unwrap(), serde_json::to_value(level::Level::generate_campaign_level(genre, 2, 4, 5, 4, true).to_json_obj()).unwrap());
+        assert!(level::Level::generate_campaign_level(genre, 2, 4, 5, 4, false).ents.is_empty());
+        late.ents.push((0, 7));
+        assert!(level::lint_levels_for_genre(&[late], genre, None).iter().any(|issue| issue.kind == "foe_spawn_blocked"));
+    }
+    let _ = fs::remove_dir_all(dir);
+}

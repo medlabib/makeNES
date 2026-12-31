@@ -138,10 +138,10 @@ P19: browser regression acceptance, including real native Gridiron Blitz two-con
 - P21: native single-unit grid tactics, discrete moves and alternating action turns.
 - P22: native run-and-gun co-op, two independent controllers and ranged combat.
 - P23: native scrolling brawler, traversal and close-range combat gates.
-- P24: genre-aware authoring controls and precise diagnostics.
-- P25: richer authored campaigns and enemy/pickup progression.
-- P26: independent difficulty and balance evidence across the new modes.
-- P27: agent-friendly capability discovery, examples and replay recipes.
+- P24: genre-aware authoring controls and precise diagnostics (implementation: distinct map families, controller contracts, blocked-foe diagnostics).
+- P25: richer authored campaigns and enemy/pickup progression (implementation: deterministic staged encounter starters).
+- P26: independent difficulty and balance evidence across the new modes (implementation: bounded ordinary foe HP and JRPG tonic stock).
+- P27: agent-friendly capability discovery, examples and replay recipes (implementation: bundled `makenes_example` for all native engines).
 - P28: browser player support for accepted new engines.
 - P29: hardware budget, deterministic build and replay regression matrix.
 - P30: documentation, release packaging and final independent acceptance.
