@@ -200,3 +200,5 @@ they never rewrite a GameSpec, relax hardware ceilings, or guarantee that a
 suggested optimization will fix a scene. Runtime evidence is scoped to the
 sampled replay, not all possible input sequences or physical NES operation.
 A linked map supplied by a caller is descriptive, not proof that it is authentic.
+A structurally valid external cartridge outside the native layouts can return a
+null ledger instead of an inaccurate makeNES-specific allocation.

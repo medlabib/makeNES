@@ -220,6 +220,33 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
     assert_eq!(payload["budget"]["resources"]["logic_cycles"]["used"], Value::Null);
     assert_eq!(fs::read(dir.join("shots/locked.png")).unwrap(), png);
 
+    // A structurally valid external mapper layout is not a makeNES allocation
+    // contract. Even a failed replay must not fabricate a native budget for it.
+    let mut external = vec![0u8; 16 + 32768 + 8192];
+    external[..4].copy_from_slice(b"NES\x1a");
+    external[4] = 2;
+    external[5] = 1;
+    external[6] = 0x40;
+    external[16 + 0x7ffa..16 + 0x8000].copy_from_slice(&[0, 0xc0, 0, 0xc0, 0, 0xc0]);
+    assert!(validate::validate_static(&external, Some(""), None, None).iter().all(|c| c.status == "pass"));
+    fs::write(dir.join("external.nes"), &external).unwrap();
+    fs::write(dir.join("external.dbg"), "").unwrap();
+    let request = json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+        "name":"makenes_playtest","arguments":{"rom":"external.nes","replay":{"frames":1}}
+    }});
+    let mut child = Command::new(env!("CARGO_BIN_EXE_makenes"))
+        .args(["mcp","--root",dir.to_str().unwrap()])
+        .env("MESEN_BIN", &stopped)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    writeln!(child.stdin.take().unwrap(), "{request}").unwrap();
+    let response = child.wait_with_output().unwrap();
+    assert!(response.status.success());
+    let rpc: Value = serde_json::from_slice(&response.stdout).unwrap();
+    assert_eq!(rpc["result"]["isError"], false);
+    let payload: Value = serde_json::from_str(rpc["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(payload["passed"], false);
+    assert_eq!(payload["budget"], Value::Null);
+
     let raw = validate::parse_replay(r#"{"frames":1}"#).unwrap();
     let err = validate::run_replay_with_snapshots(&rom_path, Some(&debug), &raw, Some(&fake), &[(1, dir.join("shots/locked.png"))]).unwrap_err();
     assert!(err.contains("snapshot frame 1"), "{err}");
