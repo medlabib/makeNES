@@ -500,6 +500,10 @@ pub fn build_rom_with_tools(
             levels.len(),
             spec.room_cols.unwrap_or(0)
         );
+        // Export compiler accounting in the ld65 debug map only. These are
+        // absolute constants, not data or instructions in the cartridge.
+        let _ = writeln!(config_inc, "MN_BUDGET_BG_USED = {}\nMN_BUDGET_BG_LIMIT = {}\nMN_BUDGET_SPR_USED = {}\nMN_BUDGET_OAM_LIMIT = {}", chr.bg_tiles_used, spec.tile_budget, chr.spr_tiles_used, spec.sprite_budget);
+        config_inc.push_str(".export MN_BUDGET_BG_USED, MN_BUDGET_BG_LIMIT, MN_BUDGET_SPR_USED, MN_BUDGET_OAM_LIMIT\n");
         if banked_chr_ram || is_m4 {
             let _ = writeln!(config_inc, "PRG_BANKS = {prg_banks}");
         }

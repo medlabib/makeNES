@@ -111,6 +111,7 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
     assert_eq!(first["budget"]["replay_complete"], true);
     assert_eq!(first["budget"]["resources"]["lag_nmis"]["used"], 0);
     assert_eq!(first["budget"]["resources"]["logic_cycles"]["evidence"], "measured");
+    assert_eq!(first["budget"]["resources"]["background_tiles"], built["budget"]["resources"]["background_tiles"]);
     assert_eq!(first["budget"]["resources"]["logic_cycles"]["used"], first["check"]["replay_metrics"]["runtime"]["max_logic_cycles"]);
     assert_ne!(first["snapshots"][0]["sha256"], first["snapshots"][1]["sha256"]);
     let png = fs::read(dir.join("shots/locked.png")).unwrap();
@@ -154,9 +155,14 @@ fn agent_inspection_playtest_and_rebuild_have_matching_evidence() {
 
     let mut changed = sp;
     changed["mechanics"]["animation"]["player_ticks"] = json!(16);
+    changed["sprite_budget"] = json!(8);
     let changed = success(&dir, "makenes_build", json!({"spec":changed,"levels":"map.txt","output":"sky.nes"}));
     assert_ne!(changed["sha256"], built["sha256"]);
     rejected(&dir, "makenes_playtest", request, "SHA-256 changed");
+    let tighter = success(&dir, "makenes_playtest", json!({"rom":"sky.nes","replay":replay}));
+    assert_eq!(tighter["passed"], false);
+    assert_eq!(tighter["budget"]["resources"]["visible_oam_sprites"]["limit"], 8);
+    assert_eq!(tighter["budget"]["resources"]["visible_oam_sprites"]["status"], "over");
 
     for (snapshots, reason) in [
         (json!([{"frame":0,"output":"bad.png"}]), "within the replay"),
@@ -271,6 +277,9 @@ fn agent_live_budget_probe_and_comparison() {
             assert_eq!(audit["budget"]["resources"]["prg_bank_0_bytes"]["evidence"], "lower_bound");
             assert_eq!(r["prg_bank_0_bytes"]["evidence"], "estimated");
             assert_eq!(linked_r["prg_bank_0_bytes"]["used"], r["prg_bank_0_bytes"]["used"]);
+            let extra = success(&dir, "makenes_check", json!({"spec":sp,"level_data":format!("{}\n---\n{}",map.trim_end(),map)}));
+            let delta = success(&dir, "makenes_compare_budget", json!({"before":budget,"after":extra["budget"]}));
+            assert_eq!(delta["resources"]["prg_bank_0_bytes"]["used_delta"], r["prg_bank_0_bytes"]["used"].as_i64().unwrap() - if mapper == "mmc3" {0} else {8192});
         } else {
             assert_eq!(r["fixed_prg_bytes"]["evidence"], "lower_bound");
             assert_eq!(r["fixed_prg_bytes"]["remaining"], Value::Null);
@@ -279,7 +288,8 @@ fn agent_live_budget_probe_and_comparison() {
         assert_eq!(built["sha256"], linked_budget["rom_sha256"]);
         let inspected = success(&dir, "makenes_inspect", json!({"rom":"probe.nes"}));
         assert_eq!(built["budget"]["resources"]["bss_bytes"], inspected["budget"]["resources"]["bss_bytes"]);
-        assert_eq!(inspected["budget"]["resources"]["background_tiles"]["used"], Value::Null);
+        assert_eq!(inspected["budget"]["resources"]["background_tiles"], built["budget"]["resources"]["background_tiles"]);
+        assert_eq!(inspected["budget"]["resources"]["sprite_pattern_tiles"], built["budget"]["resources"]["sprite_pattern_tiles"]);
         let rom = fs::read(dir.join("probe.nes")).unwrap();
         let no_dbg = makenes::budget::Budget::for_rom(&rom, None).unwrap();
         assert!(no_dbg.resources["bss_bytes"].used.is_none());

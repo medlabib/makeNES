@@ -186,15 +186,12 @@ limit. Zero lag is a separate zero-limit check. Null means unknown, not zero.
    unit and evidence must match. Lower bounds and unknown values do not produce
    numeric deltas. Caller-provided reports are not independently verified.
 4. Build the accepted spec. The ROM SHA from a matching link probe and build
-   should agree. Inspect to see the linked RAM allocation again; the debug map
-   cannot recover compiler-only art counts or the authored sprite budget. Use
-   the earlier build ledger for those values. Do not infer free stack bytes,
+   should agree. Inspect to see the linked RAM allocation again; new debug maps also retain compiler-only art counts and the authored OAM ceiling as exported absolute constants, consuming no ROM or RAM. Older maps lack those fields; use the earlier build ledger instead. Do not infer free stack bytes,
    spare SRAM, or additional freely allocatable graphics from these numbers.
 5. Run the same full controller replay with `makenes_playtest`. The ledger
    includes the hash of the exact replay specification (including effective
    expectations), completed-frame count, ROM hash and debug-map hash. Missing
-   metrics or incomplete replays leave runtime margins unknown. Set a tighter
-   `expect.max_oam` when the author chose a smaller sprite budget. Runtime
+   metrics or incomplete replays leave runtime margins unknown. The authored OAM ceiling from a new debug map is applied to strict controller replays. An explicit tighter `expect.max_oam` still takes precedence; older maps default to the hardware ceiling. Runtime
    deltas require matching complete replay hashes; change the replay and the
    comparison is intentionally nonnumeric. Finish with strict validation.
 

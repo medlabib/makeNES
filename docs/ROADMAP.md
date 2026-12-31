@@ -155,7 +155,7 @@ Every change must retain the project's existing test and coverage gates. A new e
 ## P31–P35 — Resource-aware agent iteration
 
 - **P31:** One versioned resource ledger in audit, check, build, inspect,
-  playtest and validation responses. Each resource carries limit, used, signed
+  playtest and validation responses. Debug-only absolute constants preserve compiled tile counts and authored OAM limits across linked tools, without cartridge bytes. Each resource carries limit, used, signed
   headroom, evidence and status; unknown values are explicit.
 - **P32:** Static tile and mapper bank accounting using the actual packed stage
   maps, plus an optional isolated temporary link probe for zero-page, BSS,

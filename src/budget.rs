@@ -159,10 +159,27 @@ impl Budget {
         Some(b)
     }
 
+    /// Authored OAM ceiling carried in an exported debug-only constant.
+    pub fn authored_oam_limit(dbg: &str) -> Option<u8> {
+        validate::parse_dbg_symbols(dbg).get("MN_BUDGET_OAM_LIMIT").copied()
+            .filter(|n| (1..=64).contains(n)).map(|n| n as u8)
+    }
+
     /// ld65's supplied debug map is descriptive, not proof of provenance.
     pub fn apply_link(&mut self, rom: &[u8], dbg: &str) {
         self.rom_sha256 = Some(build::sha256_hex(rom));
         self.dbg_sha256 = Some(build::sha256_hex(dbg.as_bytes()));
+        let symbols = validate::parse_dbg_symbols(dbg);
+        if let Some((used, limit)) = symbols.get("MN_BUDGET_BG_USED").copied().zip(symbols.get("MN_BUDGET_BG_LIMIT").copied())
+            .filter(|(used, limit)| *used <= 256 && (1..=256).contains(limit)) {
+            self.resources.insert("background_tiles".into(), resource(Some(used), limit, "tiles", "compiled", BG_ADVICE));
+        }
+        if let Some(used) = symbols.get("MN_BUDGET_SPR_USED").copied().filter(|n| *n <= 256) {
+            self.resources.insert("sprite_pattern_tiles".into(), resource(Some(used), 256, "tiles", "compiled", SPR_ADVICE));
+        }
+        if let Some(limit) = Self::authored_oam_limit(dbg) {
+            self.resources.insert("visible_oam_sprites".into(), resource(None, u32::from(limit), "sprites", "unknown", OAM_ADVICE));
+        }
         let segments = iteration::segment_sizes(dbg);
         let size = |name: &str| segments.get(name).and_then(|n| u32::try_from(*n).ok());
         for (key, name, limit, advice) in [
@@ -196,7 +213,7 @@ impl Budget {
         self.resources.insert("logic_cycles".into(), resource(m.and_then(|m| samples(m.runtime.logic_samples, m.runtime.max_logic_cycles)), replay.expect.max_logic_cycles.unwrap_or(validate::NTSC_FRAME_CYCLES).min(validate::NTSC_FRAME_CYCLES), "cycles", "measured", LOGIC_ADVICE));
         self.resources.insert("nmi_cycles".into(), resource(m.and_then(|m| samples(m.runtime.nmi_samples, m.runtime.max_nmi_cycles)), replay.expect.max_nmi_cycles.unwrap_or(validate::NTSC_VBLANK_CYCLES).min(validate::NTSC_VBLANK_CYCLES), "cycles", "measured", NMI_ADVICE));
         self.resources.insert("sprites_per_scanline".into(), resource(m.and_then(|m| samples(m.runtime.sprite_samples, Some(u32::from(m.max_scanline_sprites)))), u32::from(replay.expect.max_sprites.unwrap_or(8).min(8)), "sprites", "measured", SCAN_ADVICE));
-        self.resources.insert("visible_oam_sprites".into(), resource(m.and_then(|m| samples(m.runtime.sprite_samples, m.runtime.max_visible_sprites.map(u32::from))), u32::from(replay.expect.max_oam.unwrap_or(64).min(64)), "sprites", "measured", OAM_ADVICE));
+        self.resources.insert("visible_oam_sprites".into(), resource(m.and_then(|m| samples(m.runtime.sprite_samples, m.runtime.max_visible_sprites.map(u32::from))), u32::from(replay.expect.max_oam.unwrap_or(64).min(64)).min(self.resources["visible_oam_sprites"].limit), "sprites", "measured", OAM_ADVICE));
         self.resources.insert("lag_nmis".into(), resource(m.and_then(|m| samples(m.runtime.nmi_samples, m.lag)), 0, "frames", "measured", LAG_ADVICE));
     }
 }

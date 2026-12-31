@@ -645,7 +645,7 @@ fn playtest_tool(root: &Path, args: &Value) -> Result<Value, String> {
     }
     let mut replay = replay_argument(root, &json!({"replay":req.replay}))?.ok_or("replay is required")?;
     // The playtest tool always checks hardware limits, even without user expectations.
-    replay.expect.require_hardware(64);
+    replay.expect.require_hardware(crate::budget::Budget::authored_oam_limit(&dbg).unwrap_or(64));
     if req.snapshots.len() > 8 {
         return Err("playtest supports at most 8 snapshots".into());
     }
@@ -863,7 +863,7 @@ fn call_tool(name: &str, args: &Value, root: &Path) -> Value {
             let strict = args.get("strict").and_then(Value::as_bool).unwrap_or(false);
             if strict {
                 if let Some(ref mut replay) = replay_spec {
-                    replay.expect.require_hardware(64);
+                    replay.expect.require_hardware(dbg_text.as_deref().and_then(crate::budget::Budget::authored_oam_limit).unwrap_or(64));
                 }
             }
             match validate::validate_rom_with_mesen(
